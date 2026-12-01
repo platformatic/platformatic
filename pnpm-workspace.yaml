@@ -99,7 +99,7 @@ overrides:
   # tests. It pins vulnerable ranges that cannot be updated upstream. Remove when dropping Remix 2.
   #   @platformatic/remix (dev) > @remix-run/react@2.17.5 pins react-router-dom@6.30.4 and
   #   react-router@6.30.4 exactly
-  'react-router@<6.30.6': 6.30.6
+  'react-router@<6.30.6': 7.18.0
   'react-router-dom@<6.30.6': 6.30.6
   #   @platformatic/remix (dev) > @remix-run/dev@2.17.5 > @vanilla-extract/integration@6.5.0
   #   > vite-node@1.6.1 > vite@^5, which is EOL
