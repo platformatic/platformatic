@@ -103,13 +103,13 @@ overrides:
   'react-router-dom@<6.30.6': 6.30.6
   #   @platformatic/remix (dev) > @remix-run/dev@2.17.5 > @vanilla-extract/integration@6.5.0
   #   > vite-node@1.6.1 > vite@^5, which is EOL
-  'vite@<6.4.4': 8.4.0
+  'vite@<6.4.4': 8.4.1
   #   @platformatic/remix (dev) > @remix-run/dev@2.17.5 > remark-mdx-frontmatter@1.1.1
   #   wants toml@^3 and estree-util-value-to-estree@^1
   toml: 5.0.1
   estree-util-value-to-estree: 3.5.0
   #   @platformatic/remix (dev) > @remix-run/dev@2.17.5 > cacache@17.1.4 > tar@^6
-  'cacache@17>tar': 8.0.2
+  'cacache@17>tar': 8.0.5
   # katex: platformatic (dev) > markdownlint-cli2@0.24.2 > markdownlint@0.42.2
   # > micromark-extension-math@3.1.0 wants katex@^0.16, which is vulnerable, and has no newer release.
   'katex@<0.18.2': 0.19.1
