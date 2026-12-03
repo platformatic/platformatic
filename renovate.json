@@ -57,6 +57,13 @@
       "allowedVersions": "<2"
     },
     {
+      // Remix 2 requires react-router-dom v6. Block major updates of
+      // react-router and react-router-dom (including pnpm overrides) while on Remix 2.
+      "matchPackageNames": ["react-router", "react-router-dom"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
       "matchUpdateTypes": [
         "minor",
         "patch",
