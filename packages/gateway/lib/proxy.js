@@ -163,6 +163,20 @@ function applyHeaders (headers, changes) {
   return headers
 }
 
+// The headers of the upgrade request that the WebSocket client of the proxy sets itself,
+// or that are hop-by-hop: forwarding them would break the handshake with the upstream.
+const wsHandshakeHeaders = new Set([
+  'connection',
+  'content-length',
+  'host',
+  'http2-settings',
+  'keep-alive',
+  'proxy-connection',
+  'te',
+  'transfer-encoding',
+  'upgrade'
+])
+
 let metrics
 
 async function proxyPlugin (app, opts) {
@@ -448,6 +462,35 @@ async function proxyPlugin (app, opts) {
         onPong: ws?.hooks?.onPong,
         onIncomingMessage: ws?.hooks?.onIncomingMessage,
         onOutgoingMessage: ws?.hooks?.onOutgoingMessage
+      },
+
+      // @fastify/http-proxy forwards only the cookie of an upgrade request by default. Forward
+      // the headers as the hooks left them and as proxy.headers changes them, like an HTTP request.
+      wsClientOptions: {
+        rewriteRequestHeaders: (headers, request) => {
+          const rewritten = { ...headers }
+          for (const [name, value] of Object.entries(request.headers)) {
+            if (!wsHandshakeHeaders.has(name) && !name.startsWith('sec-websocket-')) {
+              rewritten[name] = value
+            }
+          }
+
+          rewritten['x-forwarded-for'] = request.ip
+          rewritten['x-forwarded-host'] = request.host
+          rewritten['x-forwarded-proto'] = request.protocol
+
+          if (requestHeaders) {
+            applyHeaders(rewritten, requestHeaders)
+          }
+
+          // As for an HTTP request, the overrides of custom.getHeadersOverride go last.
+          const overrides = request[kHeadersOverride]?.request
+          if (overrides) {
+            applyHeaders(rewritten, Object.entries(overrides))
+          }
+
+          return rewritten
+        }
       },
 
       undici: dispatcher,
