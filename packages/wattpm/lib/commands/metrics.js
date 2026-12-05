@@ -1,6 +1,5 @@
 import { getMatchingRuntime, RuntimeApiClient } from '@platformatic/control'
 import { ensureLoggableError, logFatalError, parseArgs } from '@platformatic/foundation'
-import { bold } from 'colorette'
 
 export async function metricsCommand (logger, args) {
   const client = new RuntimeApiClient({ logger, socket: this.socket })
@@ -11,8 +10,6 @@ export async function metricsCommand (logger, args) {
     const metrics = await client.getRuntimeMetrics(runtime.pid, { format: values.format })
     const result = values.format === 'text' ? metrics : JSON.stringify(metrics, null, 2)
     console.log(result)
-
-    logger.done(`Runtime ${bold(runtime.packageName)} have been stopped.`)
   } catch (error) {
     if (error.code === 'PLT_CTR_RUNTIME_NOT_FOUND') {
       return logFatalError(logger, 'Cannot find a matching runtime.')
