@@ -12,6 +12,7 @@ import { InvalidCustomHandlerError, WsNoTcpUpstreamError } from './errors.js'
 import { headersOverrideHandler, kHeadersOverride, prepareHeadersOverride } from './headers-override.js'
 import { kGatewayProxyResponseHandler } from './symbols.js'
 import { initMetrics } from './metrics.js'
+import { withoutHopByHopHeaders } from './utils.js'
 import { WsUpstreams } from './ws-upstreams.js'
 
 const kProxyRoute = Symbol('plt.gateway.proxy.route')
@@ -533,7 +534,9 @@ async function proxyPlugin (app, opts) {
           // Response handlers own sending and disposal; tracing still completes once per upstream acquisition.
           const responseHandler = reply[kGatewayProxyResponseHandler]
           if (responseHandler) {
-            responseHandler.onResponse(res)
+            // Hop-by-hop headers describe the connection to the upstream rather than the response: a handler
+            // copying them onto the reply would close the connection of the client or misreport its framing.
+            responseHandler.onResponse({ ...res, headers: withoutHopByHopHeaders(res.headers) })
             return
           }
           send(reply.request, reply, res.stream)

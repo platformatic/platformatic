@@ -9,6 +9,7 @@ import { PassThrough } from 'node:stream'
 import stringify from 'safe-stable-stringify'
 import { kGatewayProxyResponseHandler } from '../symbols.js'
 import { applyResponseHeadersOverride, sharedResponseHeaders } from '../headers-override.js'
+import { withoutHopByHopHeaders } from '../utils.js'
 import { MemoryDeduplicationStorage } from './memory-storage.js'
 import { ValkeyDeduplicationStorage } from './valkey-storage.js'
 
@@ -262,7 +263,12 @@ export async function createDeduplicationHandler ({
           body.destroy()
           return handler(request, reply, dest, options)
         }
-        responseHandler.onResponse({ statusCode: response.statusCode, headers: response.upstreamHeaders, stream: body })
+        // Stripped here rather than when stored, as records written by older gateway workers hold all of them.
+        responseHandler.onResponse({
+          statusCode: response.statusCode,
+          headers: withoutHopByHopHeaders(response.upstreamHeaders),
+          stream: body
+        })
         return reply
       }
       reply.code(response.statusCode)

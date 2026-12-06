@@ -453,6 +453,9 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
   metadata describes the upstream bytes, not an already-started client response. The gateway completes its original
   tracing callback but does not send the body again or replace an already-started reply's status or headers.
 
+  `headers` holds the upstream headers without those that describe the connection to the upstream: `Connection`,
+  `Keep-Alive`, `Proxy-Connection`, `TE`, `Transfer-Encoding`, `Upgrade` and the headers that `Connection` names.
+
   The response handler owns consuming or destroying its per-client stream, including after cancellation. Its callback is not
   awaited. A wrapper must preserve and invoke original `options.onResponse`/`options.onError` callbacks when overriding
   them. With a response handler installed, the standard gateway error handler logs but does not send again: the wrapper must
