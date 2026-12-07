@@ -3238,6 +3238,13 @@ export class Runtime extends EventEmitter {
         throw error
       }
 
+      // The runtime was stopped or closed while the worker was being initialized (and exited because of that):
+      // do not spawn a new worker, as nobody would ever stop it and it would keep the process alive.
+      if (this.#isStoppingOrStopped()) {
+        this.#workers.delete(workerId)
+        throw e
+      }
+
       if (e.code !== 'PLT_RUNTIME_APPLICATION_WORKER_EXIT') {
         this.logger.error(
           { err: ensureLoggableError(e) },
@@ -3263,6 +3270,15 @@ export class Runtime extends EventEmitter {
     this.emitAndNotify('application:worker:init', eventPayload)
 
     return worker
+  }
+
+  #isStoppingOrStopped () {
+    return (
+      this.#status === 'stopping' ||
+      this.#status === 'stopped' ||
+      this.#status === 'closing' ||
+      this.#status === 'closed'
+    )
   }
 
   #startHealthMetricsCollectionIfNeeded () {
@@ -4204,8 +4220,8 @@ export class Runtime extends EventEmitter {
 
       newWorker?.terminate?.()
 
-      // The replica was removed in the meanwhile, the new worker was meant to be discarded anyway
-      if (signal.aborted) {
+      // The replica was removed or the runtime was stopped in the meanwhile, the new worker was meant to be discarded anyway
+      if (signal.aborted || this.#isStoppingOrStopped()) {
         return
       }
 
