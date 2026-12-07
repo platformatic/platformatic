@@ -278,8 +278,8 @@ importers:
   packages/basic:
     dependencies:
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@platformatic/foundation':
         specifier: workspace:*
         version: link:../foundation
@@ -407,8 +407,8 @@ importers:
   packages/control:
     dependencies:
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@platformatic/foundation':
         specifier: workspace:*
         version: link:../foundation
@@ -581,8 +581,8 @@ importers:
         specifier: ^3.0.0
         version: 3.2.4
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@fastify/static':
         specifier: ^11.0.0
         version: 11.0.0
@@ -741,8 +741,8 @@ importers:
   packages/db-authorization:
     dependencies:
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@fastify/jwt':
         specifier: ^10.0.0
         version: 10.2.9
@@ -845,8 +845,8 @@ importers:
         specifier: ^3.0.0
         version: 3.2.4
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@iarna/toml':
         specifier: ^2.2.5
         version: 2.2.5
@@ -924,8 +924,8 @@ importers:
         specifier: ^9.3.0
         version: 9.3.1
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@fastify/http-proxy':
         specifier: ^11.6.3
         version: 11.7.2
@@ -1102,8 +1102,8 @@ importers:
   packages/generators:
     dependencies:
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@platformatic/foundation':
         specifier: workspace:*
         version: link:../foundation
@@ -1179,8 +1179,8 @@ importers:
   packages/itc:
     dependencies:
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1518,8 +1518,8 @@ importers:
   packages/nuxt:
     dependencies:
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@platformatic/basic':
         specifier: workspace:*
         version: link:../basic
@@ -1749,8 +1749,8 @@ importers:
         specifier: ^6.0.0
         version: 6.3.1
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@fastify/websocket':
         specifier: ^11.0.0
         version: 11.3.8
@@ -1966,8 +1966,8 @@ importers:
         specifier: ^3.0.0
         version: 3.2.4
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@fastify/static':
         specifier: ^11.0.0
         version: 11.0.0
@@ -2123,8 +2123,8 @@ importers:
   packages/sql-events:
     dependencies:
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       camelcase:
         specifier: ^6.3.0
         version: 6.3.0
@@ -2166,8 +2166,8 @@ importers:
   packages/sql-graphql:
     dependencies:
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@mercuriusjs/federation':
         specifier: ^5.0.0
         version: 5.1.1
@@ -2285,8 +2285,8 @@ importers:
         specifier: ^3.3.0
         version: 3.3.0
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@hapi/topo':
         specifier: ^6.0.2
         version: 6.0.2
@@ -2340,8 +2340,8 @@ importers:
         specifier: ^3.0.0
         version: 3.2.4
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@fastify/swagger':
         specifier: ^9.0.0
         version: 9.9.5(supports-color@10.2.2)
@@ -2641,8 +2641,8 @@ importers:
   packages/wattpm:
     dependencies:
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@fastify/websocket':
         specifier: ^11.0.0
         version: 11.3.8
@@ -2708,8 +2708,8 @@ importers:
         specifier: ^5.3.0
         version: 5.21.0
       '@fastify/error':
-        specifier: ^4.0.0
-        version: 4.3.0
+        specifier: ^5.0.0
+        version: 5.0.0
       '@platformatic/globals':
         specifier: workspace:*
         version: link:../globals
@@ -3555,6 +3555,9 @@ packages:
 
   '@fastify/error@4.3.0':
     resolution: {integrity: sha512-mtIdc4R7HnUMOuUDQgnJkEF+Omr2p3JrSSJ44+RME/eAQ5TqdDy5MvXAjze/RyVHhJckuJKkXnMhKfPmFMKqyA==}
+
+  '@fastify/error@5.0.0':
+    resolution: {integrity: sha512-f4/7r4hRbG3rh8a5psj+li3JqwNMRSz4DXpEFqCXGaftdoC8pKUB1lZrg7jfyLikf29fzln41udh9IiIWZ6V7Q==}
 
   '@fastify/express@4.0.14':
     resolution: {integrity: sha512-Qke1fXX9+ertEm6EGN1w+PYgBwvMbs8VWCGsIAIXtobgcEUEhLGj44xbJ2rX9lrxfaU4Mud87fmWfCqLUlOqjA==}
@@ -13207,6 +13210,8 @@ snapshots:
   '@fastify/deepmerge@3.2.4': {}
 
   '@fastify/error@4.3.0': {}
+
+  '@fastify/error@5.0.0': {}
 
   '@fastify/express@4.0.14(supports-color@10.2.2)':
     dependencies:

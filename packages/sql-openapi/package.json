@@ -41,7 +41,7 @@
   },
   "dependencies": {
     "@fastify/deepmerge": "^3.0.0",
-    "@fastify/error": "^4.0.0",
+    "@fastify/error": "^5.0.0",
     "@fastify/swagger": "^9.0.0",
     "@platformatic/foundation": "workspace:*",
     "@platformatic/globals": "workspace:*",
