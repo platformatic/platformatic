@@ -23,7 +23,7 @@
   },
   "keywords": [],
   "dependencies": {
-    "@fastify/error": "^4.0.0",
+    "@fastify/error": "^5.0.0",
     "@platformatic/foundation": "workspace:*",
     "change-case-all": "^2.1.0",
     "execa": "^10.0.0",
