@@ -198,6 +198,55 @@ export const deduplication = {
   additionalProperties: false
 }
 
+export const loadShedding = {
+  type: 'object',
+  properties: {
+    enabled: { type: 'boolean', default: true },
+    classifier: {
+      type: 'string',
+      resolvePath: true,
+      description:
+        'Path to a module exporting a function which receives the request and returns the name of its priority.'
+    },
+    priorities: {
+      type: 'object',
+      description:
+        'The priorities which can be shed, by name. Requests with any other priority are always proxied.',
+      additionalProperties: {
+        type: 'object',
+        properties: {
+          maxELU: {
+            type: 'number',
+            minimum: 0,
+            maximum: 1,
+            description:
+              'Requests with this priority are rejected while the mean event loop utilization of the workers ' +
+              'of the application they target is above this value.'
+          }
+        },
+        required: ['maxELU'],
+        additionalProperties: false
+      }
+    },
+    statusCode: { type: 'integer', minimum: 400, maximum: 599, default: 503 },
+    retryAfter: {
+      type: 'integer',
+      minimum: 0,
+      default: 10,
+      description: 'The value of the Retry-After header of rejected requests, in seconds. 0 omits the header.'
+    },
+    maxAge: {
+      type: 'integer',
+      minimum: 0,
+      default: 5000,
+      description:
+        'How old the load of an application can be, in milliseconds, before it is ignored and no request is rejected.'
+    }
+  },
+  required: ['classifier', 'priorities'],
+  additionalProperties: false
+}
+
 export const compression = {
   anyOf: [
     { type: 'boolean' },
@@ -374,6 +423,7 @@ export const gateway = {
     handler: { type: 'string' },
     wrappingHandler: { type: 'string' },
     deduplication,
+    loadShedding,
     compression,
     openapi: openApiBase,
     graphql: graphqlComposerOptions,
@@ -425,6 +475,7 @@ export const schemaComponents = {
   deduplicationRoute,
   deduplicationStorage,
   deduplication,
+  loadShedding,
   compression,
   gateway,
   types

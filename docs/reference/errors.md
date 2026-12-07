@@ -48,6 +48,10 @@
 
 **Message:** getHeadersOverride must return request and response header objects with string, string-array or null values.
 
+### PLT_GATEWAY_INVALID_LOAD_SHEDDING_CLASSIFIER
+
+**Message:** The load shedding classifier "%s" must export a function.
+
 ### PLT_GATEWAY_INVALID_OPENAPI_SCHEMA
 
 **Message:** Failed to compose OpenAPI schemas: %s

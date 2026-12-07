@@ -19,6 +19,24 @@ export interface HealthSignal {
   timestamp?: number
 }
 
+export interface ApplicationHealth {
+  /** Mean event loop utilization of the workers of the application, between 0 and 1. */
+  elu: number
+  /** Highest event loop utilization among the workers of the application, between 0 and 1. */
+  maxELU: number
+  /** Number of workers the utilization was measured on. */
+  workers: number
+  /** When the runtime published the data, in milliseconds since the epoch. */
+  updatedAt: number
+}
+
+/** Returns null when no data newer than `maxAge` milliseconds (5000 by default) is available. */
+export type ApplicationHealthReader = (maxAge?: number) => ApplicationHealth | null
+
+export interface ApplicationsHealth {
+  getReader (applicationId: string): Promise<ApplicationHealthReader>
+}
+
 export interface SharedContext {
   get (): any
   update (contextUpdate: object, options?: { overwrite?: boolean }): any
@@ -176,6 +194,7 @@ export interface PlatformaticGlobal {
   sharedContext: SharedContext
   management: Management
   sendHealthSignal (signal: HealthSignal): Promise<void>
+  applicationsHealth: ApplicationsHealth
   telemetryReady: Promise<void>
   tracerProvider: TracerProvider
   notifyConfig (config: object): void
@@ -341,6 +360,9 @@ export declare function getManagement (options: GlobalGetterOptions): Platformat
 export declare function getSendHealthSignal (options?: RequiredGlobalGetterOptions): PlatformaticGlobal['sendHealthSignal']
 export declare function getSendHealthSignal (options: OptionalGlobalGetterOptions): PlatformaticGlobal['sendHealthSignal'] | undefined
 export declare function getSendHealthSignal (options: GlobalGetterOptions): PlatformaticGlobal['sendHealthSignal'] | undefined
+export declare function getApplicationsHealth (options?: RequiredGlobalGetterOptions): PlatformaticGlobal['applicationsHealth']
+export declare function getApplicationsHealth (options: OptionalGlobalGetterOptions): PlatformaticGlobal['applicationsHealth'] | undefined
+export declare function getApplicationsHealth (options: GlobalGetterOptions): PlatformaticGlobal['applicationsHealth'] | undefined
 export declare function getTelemetryReady (options?: RequiredGlobalGetterOptions): PlatformaticGlobal['telemetryReady']
 export declare function getTelemetryReady (options: OptionalGlobalGetterOptions): PlatformaticGlobal['telemetryReady'] | undefined
 export declare function getTelemetryReady (options: GlobalGetterOptions): PlatformaticGlobal['telemetryReady'] | undefined

@@ -38,6 +38,7 @@ test('initMetrics should return metrics object when prometheus is properly confi
   ok(metrics.deduplicationFallback, 'deduplicationFallback metric should exist')
   ok(metrics.deduplicationError, 'deduplicationError metric should exist')
   ok(metrics.deduplicationSkip, 'deduplicationSkip metric should exist')
+  ok(metrics.loadSheddingShed, 'loadSheddingShed metric should exist')
 })
 
 test('activeWsConnections should be configured as Gauge with correct properties', async () => {

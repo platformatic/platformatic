@@ -251,6 +251,10 @@ export function getSendHealthSignal (options) {
   return getField('sendHealthSignal', options)
 }
 
+export function getApplicationsHealth (options) {
+  return getField('applicationsHealth', options)
+}
+
 export function getTelemetryReady (options) {
   return getField('telemetryReady', options)
 }

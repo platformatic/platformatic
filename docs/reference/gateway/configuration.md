@@ -419,6 +419,29 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
 
   Custom gateway handlers that override `onResponse` or `onError` can call `options.deduplicateResponse(request, reply, res)` and `options.deduplicateError(reply, error)` to keep duplicate requests coordinated. See [Request Deduplication](./deduplication.md#custom-gateway-handlers) for examples.
 
+- **`loadShedding`** (`object`) - Rejects low priority requests while the application they target is busy. It is experimental. See [Prioritized Load Shedding](./load-shedding.md) for behavior details and the complete reference.
+
+  - **`classifier`** (`string`, required) - Path to a module exporting a function which receives the request and returns the name of its priority.
+  - **`priorities`** (`object`, required) - The priorities which can be rejected, by name. Each one has a **`maxELU`** (`number`): requests with that priority are rejected while the mean event loop utilization of the workers of the application they target is above it.
+  - **`enabled`** (`boolean`) - Default: `true`.
+  - **`statusCode`** (`number`) - The status code of the response to a rejected request. Default: `503`.
+  - **`retryAfter`** (`number`) - The value of the `Retry-After` header of the response to a rejected request, in seconds. Default: `10`.
+  - **`maxAge`** (`number`) - How old the load of an application can be, in milliseconds, before it is ignored. Default: `5000`.
+
+  ```json
+  {
+    "gateway": {
+      "loadShedding": {
+        "classifier": "./classify.js",
+        "priorities": {
+          "crawler": { "maxELU": 0.6 },
+          "anonymous": { "maxELU": 0.85 }
+        }
+      }
+    }
+  }
+  ```
+
 - **`wrappingHandler`** (`string`) - Path to a module that wraps the complete proxy pipeline for each request. It is
   configured independently from `handler`, and can be used with or without a custom inner handler. Relative paths are
   resolved from the application root. The module exports either a named `handler` function or a default function;
