@@ -40,7 +40,7 @@
     "yaml": "^2.4.1"
   },
   "dependencies": {
-    "@fastify/deepmerge": "^3.0.0",
+    "@fastify/deepmerge": "^4.0.0",
     "@fastify/error": "^5.0.0",
     "@fastify/swagger": "^9.0.0",
     "@platformatic/foundation": "workspace:*",
