@@ -21,6 +21,7 @@ export declare const kGatewayProxyResponseHandler: unique symbol
 
 export interface ProxyResponse {
   statusCode: number
+  /** The upstream headers, without the hop-by-hop ones and those named by its Connection header. */
   headers: OutgoingHttpHeaders
   stream: Readable
 }
