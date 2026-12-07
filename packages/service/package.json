@@ -63,7 +63,7 @@
     "@platformatic/metrics": "workspace:*",
     "@platformatic/scalar-theme": "workspace:*",
     "@platformatic/tracing": "workspace:*",
-    "@scalar/fastify-api-reference": "1.86.2",
+    "@scalar/fastify-api-reference": "1.87.0",
     "@types/node": "^26.0.0",
     "@types/ws": "^8.5.10",
     "ajv": "^8.12.0",

@@ -191,7 +191,7 @@ overrides:
   vite@<6.4.4: 8.4.1
   toml: 5.0.1
   estree-util-value-to-estree: 3.5.0
-  cacache@17>tar: 8.1.2
+  cacache@17>tar: 8.1.3
   katex@<0.18.2: 0.19.1
 
 importers:
@@ -809,8 +809,8 @@ importers:
         specifier: workspace:*
         version: link:../tracing
       '@scalar/fastify-api-reference':
-        specifier: 1.86.2
-        version: 1.86.2
+        specifier: 1.87.0
+        version: 1.87.0
       ajv:
         specifier: ^8.12.0
         version: 8.20.0
@@ -1775,8 +1775,8 @@ importers:
         specifier: workspace:*
         version: link:../tracing
       '@scalar/fastify-api-reference':
-        specifier: 1.86.2
-        version: 1.86.2
+        specifier: 1.87.0
+        version: 1.87.0
       '@types/node':
         specifier: ^26.0.0
         version: 26.6.11
@@ -2134,8 +2134,8 @@ importers:
         specifier: workspace:*
         version: link:../sql-json-schema-mapper
       '@scalar/fastify-api-reference':
-        specifier: 1.86.2
-        version: 1.86.2
+        specifier: 1.87.0
+        version: 1.87.0
       ajv:
         specifier: ^8.12.0
         version: 8.20.0
@@ -5227,28 +5227,28 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@scalar/client-side-rendering@0.4.28':
-    resolution: {integrity: sha512-9ARwNLtOsF+FXfyMCaegV43CibNp8qfpMSMv9Bb6js63ROhDwykizJ1DUfExRGoL1u4UtUf91wpwW1H5QXA6nA==}
+  '@scalar/client-side-rendering@0.4.29':
+    resolution: {integrity: sha512-qAwGjjYXdUrZ+pxI+7evZoW43T+ZhtC5+7kz9dzVOTqstXvLNTWGWbW9q+9AvF3OSrEBboPdrPkW/d4I21M+DQ==}
     engines: {node: '>=22'}
 
-  '@scalar/fastify-api-reference@1.86.2':
-    resolution: {integrity: sha512-3h+FsyhxL9p2y4bO7/UqIBVSukCH1GDqZXiy0HIYC0iIHyEX1T46436E70oI6gHN6Xpyktaz62Y+cq2JkOucpg==}
+  '@scalar/fastify-api-reference@1.87.0':
+    resolution: {integrity: sha512-VEbgRp/yeslFgIa221MP+C2ibwngI9utbVwLf/5Zap0B7/6LOY9mPlN9Ml6vwWLSqozJeRJ5TZ0b0hJhcovUAA==}
     engines: {node: '>=22'}
 
-  '@scalar/helpers@0.21.1':
-    resolution: {integrity: sha512-VrrDzr0hqZbz7MYwCCY98qPb4vYOFVborqqwmyFhtSpM7ETGLzIbyNFCYr9rk8bQvbov0FotiYXgfUBASduGog==}
+  '@scalar/helpers@0.21.2':
+    resolution: {integrity: sha512-chB1k4RMUNfZZozfn8tQpgX//s1yKd5rTqBAwdeiAvbqU71mhf6mAGG4o7EFMdy/Fs1/X2yoNF/7Zbc2014UHw==}
     engines: {node: '>=22'}
 
-  '@scalar/json-magic@0.24.1':
-    resolution: {integrity: sha512-dY6uF3pO1CnxFBaYVj1W/vjJg2PJyZZVqA1TaO8/0VWRU0LCdrVozdloPp/fQr5q3oRjrcjWCiskly/3P1+uGg==}
+  '@scalar/json-magic@0.24.2':
+    resolution: {integrity: sha512-sWCfXoO8CFoK6N1mSWys7rPb51f/tL92hiYdrG6zZlw2PoQU7ROPdj5Z2cNffl3BL0NCBhwZQyVJlnn9oNy7NA==}
     engines: {node: '>=22.19.0'}
 
-  '@scalar/schemas@0.22.2':
-    resolution: {integrity: sha512-LWGO/SIpQU5dp+axKRmwvPvGQy1fctiV2JGljnCo+0O86ccKTNcbr6R4atv4VdsR2LLsoNA2HjCcuDmh/KQDGw==}
+  '@scalar/schemas@0.23.0':
+    resolution: {integrity: sha512-sFu77YCAi7CcRcQWix2q1V2xDWfR8GWBi/Rgxbstru3Gm3niw7u6g4g06lpGtZqN3GEn40exBht0iAbFBAVdBQ==}
     engines: {node: '>=22'}
 
-  '@scalar/types@0.34.2':
-    resolution: {integrity: sha512-8dLigkQbwngZzClqP7RJngjeF/MpXjqfj/8Cfs3WJClJZcKC1dS1Dq4t00ZRLX5zmSRGAp/DZq9qH5wvVwENgQ==}
+  '@scalar/types@0.35.0':
+    resolution: {integrity: sha512-1GM06JR70vA+31veU5bClLE4zZJt5/amHg8WG4wsBWRN+rL6M4UKT+2ERlRGvglNBjUUIe6gojGsHhENq5xBDQ==}
     engines: {node: '>=22'}
 
   '@scalar/validation@0.6.9':
@@ -10523,10 +10523,6 @@ packages:
     resolution: {integrity: sha512-MFO/QzvtAOmJbkhOaCTvbGcFN9L9b+JunIsDwaKljSOdcLMea3NJ1k9Usz/rjdfSXTq4dfzfeS7W4p4YOAAHeA==}
     engines: {node: '>=18'}
 
-  tar@8.1.2:
-    resolution: {integrity: sha512-yzdgDKPqRFlEYBtTJVP91hT2zyTwadRzAALlGccmGhNYucV2iJyShQLTdSAh/YY9efLmjNjkktsvAwhVg6Sifw==}
-    engines: {node: '>=22'}
-
   tar@8.1.3:
     resolution: {integrity: sha512-fHIMw03Uyq1N9ZKZhNjz3lEgr/vvZ8FtkVMxkXVSNFnNGZiSeEelLsP3RkVEq8kZbyT7u8schJSKAuMZpyOIEg==}
     engines: {node: '>=22'}
@@ -14500,39 +14496,39 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.65.0':
     optional: true
 
-  '@scalar/client-side-rendering@0.4.28':
+  '@scalar/client-side-rendering@0.4.29':
     dependencies:
-      '@scalar/helpers': 0.21.1
-      '@scalar/schemas': 0.22.2
-      '@scalar/types': 0.34.2
+      '@scalar/helpers': 0.21.2
+      '@scalar/schemas': 0.23.0
+      '@scalar/types': 0.35.0
       '@scalar/validation': 0.6.9
 
-  '@scalar/fastify-api-reference@1.86.2':
+  '@scalar/fastify-api-reference@1.87.0':
     dependencies:
-      '@scalar/client-side-rendering': 0.4.28
-      '@scalar/json-magic': 0.24.1
+      '@scalar/client-side-rendering': 0.4.29
+      '@scalar/json-magic': 0.24.2
       fastify-plugin: 6.0.1
       github-slugger: 2.0.0
       yaml: 2.9.1
 
-  '@scalar/helpers@0.21.1': {}
+  '@scalar/helpers@0.21.2': {}
 
-  '@scalar/json-magic@0.24.1':
+  '@scalar/json-magic@0.24.2':
     dependencies:
-      '@scalar/helpers': 0.21.1
+      '@scalar/helpers': 0.21.2
       pathe: 2.0.3
       undici: 8.14.1
       yaml: 2.9.1
 
-  '@scalar/schemas@0.22.2':
+  '@scalar/schemas@0.23.0':
     dependencies:
-      '@scalar/helpers': 0.21.1
-      '@scalar/types': 0.34.2
+      '@scalar/helpers': 0.21.2
+      '@scalar/types': 0.35.0
       '@scalar/validation': 0.6.9
 
-  '@scalar/types@0.34.2':
+  '@scalar/types@0.35.0':
     dependencies:
-      '@scalar/helpers': 0.21.1
+      '@scalar/helpers': 0.21.2
       nanoid: 6.0.2
       type-fest: 5.10.0
       zod: 4.6.7
@@ -15893,7 +15889,7 @@ snapshots:
       minipass-pipeline: 1.2.4
       p-map: 4.0.0
       ssri: 10.0.6
-      tar: 8.1.2
+      tar: 8.1.3
       unique-filename: 3.0.0
 
   cache-content-type@1.0.1:
@@ -21134,8 +21130,6 @@ snapshots:
       minipass: 7.1.3
       minizlib: 3.1.0
       yallist: 5.0.0
-
-  tar@8.1.2: {}
 
   tar@8.1.3: {}
 

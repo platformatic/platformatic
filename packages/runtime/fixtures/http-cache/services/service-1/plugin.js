@@ -3,6 +3,11 @@
 const { request } = require('undici')
 const compress = require('@fastify/compress')
 
+// Do not forward the Host header: undici's cache interceptor bypasses requests whose Host differs from the origin
+function forwardedHeaders ({ host, ...headers }) {
+  return headers
+}
+
 module.exports = async function (fastify) {
   let counter = 0
   let noCacheHeaderCounter = 0
@@ -34,7 +39,7 @@ module.exports = async function (fastify) {
   fastify.get('/service-3/cached-req-counter', async (req, reply) => {
     const res = await request('http://service-3.plt.local/cached-req-counter', {
       query: req.query,
-      headers: req.headers
+      headers: forwardedHeaders(req.headers)
     })
 
     reply.status(res.statusCode)

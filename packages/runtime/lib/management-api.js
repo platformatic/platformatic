@@ -245,6 +245,9 @@ export async function managementApiPlugin (app, opts) {
     const { id, '*': requestUrl } = request.params
     app.log.debug({ id, requestUrl }, 'proxy request')
 
+    // The Host header refers to the management API, not to the target application.
+    // Forwarding it would make the HTTP cache bypass the request (undici >= 7.30.4).
+    delete request.headers.host
     delete request.headers.connection
     delete request.headers['content-length']
     delete request.headers['content-encoding']
