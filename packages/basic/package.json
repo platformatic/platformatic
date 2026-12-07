@@ -35,7 +35,7 @@
   },
   "homepage": "https://github.com/platformatic/platformatic#readme",
   "dependencies": {
-    "@fastify/error": "^4.0.0",
+    "@fastify/error": "^5.0.0",
     "@platformatic/foundation": "workspace:*",
     "@platformatic/globals": "workspace:*",
     "@platformatic/itc": "workspace:*",
@@ -44,7 +44,7 @@
     "execa": "^10.0.0",
     "fast-json-patch": "^3.1.1",
     "pino": "^10.1.0",
-    "pino-abstract-transport": "^2.0.0",
+    "pino-abstract-transport": "^3.0.0",
     "semver": "^7.6.3",
     "split2": "^4.2.0",
     "undici": "^8.5.0",

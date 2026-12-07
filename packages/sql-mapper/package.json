@@ -40,7 +40,7 @@
     "@databases/mysql": "^7.0.0",
     "@databases/pg": "^6.0.0",
     "@databases/sql": "^3.3.0",
-    "@fastify/error": "^4.0.0",
+    "@fastify/error": "^5.0.0",
     "@hapi/topo": "^6.0.2",
     "@matteo.collina/sqlite-pool": "^1.0.0",
     "@platformatic/foundation": "workspace:*",

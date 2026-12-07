@@ -37,7 +37,7 @@
     "skills"
   ],
   "dependencies": {
-    "@fastify/error": "^4.0.0",
+    "@fastify/error": "^5.0.0",
     "@fastify/websocket": "^11.0.0",
     "@platformatic/control": "workspace:*",
     "@platformatic/foundation": "workspace:*",

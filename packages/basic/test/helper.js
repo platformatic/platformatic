@@ -832,14 +832,19 @@ export async function connectWebSocketWithRetry (wsUrl, protocol, timeoutMs = 20
 
 export async function verifyJSONViaHTTP (baseUrl, path, expectedCode, expectedContent) {
   const dispatcher = new Agent().compose(interceptors.redirect({ maxRedirections: 1 }))
-  const { statusCode, body } = await requestWithRetry(baseUrl + path, { dispatcher })
-  strictEqual(statusCode, expectedCode)
 
-  if (typeof expectedContent === 'function') {
-    return expectedContent(await body.json())
+  try {
+    const { statusCode, body } = await requestWithRetry(baseUrl + path, { dispatcher })
+    strictEqual(statusCode, expectedCode)
+
+    if (typeof expectedContent === 'function') {
+      return expectedContent(await body.json())
+    }
+
+    deepStrictEqual(await body.json(), expectedContent)
+  } finally {
+    await dispatcher.close()
   }
-
-  deepStrictEqual(await body.json(), expectedContent)
 }
 
 export async function verifyJSONViaHTTPS (baseUrl, path, expectedCode, expectedContent, dispatcher) {
@@ -866,21 +871,26 @@ export async function verifyJSONViaInject (app, applicationId, method, url, expe
 
 export async function verifyHTMLViaHTTP (baseUrl, path, contents) {
   const dispatcher = new Agent().compose(interceptors.redirect({ maxRedirections: 1 }))
-  const { statusCode, headers, body } = await requestWithRetry(baseUrl + path, { dispatcher })
-  const html = await body.text()
 
-  deepStrictEqual(statusCode, 200)
-  ok(headers['content-type']?.startsWith('text/html'))
+  try {
+    const { statusCode, headers, body } = await requestWithRetry(baseUrl + path, { dispatcher })
+    const html = await body.text()
 
-  if (typeof contents === 'function') {
-    return contents(html)
-  }
+    deepStrictEqual(statusCode, 200)
+    ok(headers['content-type']?.startsWith('text/html'))
 
-  for (const content of contents) {
-    ok(
-      content instanceof RegExp ? content.test(html) : html.includes(content),
-      `Pattern: ${content.toString()}, Actual: ${html}`
-    )
+    if (typeof contents === 'function') {
+      return contents(html)
+    }
+
+    for (const content of contents) {
+      ok(
+        content instanceof RegExp ? content.test(html) : html.includes(content),
+        `Pattern: ${content.toString()}, Actual: ${html}`
+      )
+    }
+  } finally {
+    await dispatcher.close()
   }
 }
 
@@ -1359,7 +1369,7 @@ export async function verifyReusePort (t, configuration, integrityCheck, additio
 
   // The round robin may take a few attempts to use all workers
   while (usedWorkers.size > 0 && attempts++ < workers * 5) {
-    const res = await request(url + '/', requestOptions)
+    const res = await requestWithRetry(url + '/', requestOptions)
     await integrityCheck?.(res)
 
     const worker = res.headers['x-plt-worker-id']
