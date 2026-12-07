@@ -37,7 +37,7 @@
     "self-cert": "^2.1.0",
     "split2": "^4.2.0",
     "typescript": "~6.0.3",
-    "undici": "7.30.3",
+    "undici": "7.30.5",
     "vscode-json-languageservice": "^5.3.9",
     "why-is-node-running": "^3.0.0",
     "yaml": "^2.4.1"
@@ -58,7 +58,7 @@
     "@platformatic/metrics": "workspace:*",
     "@platformatic/scalar-theme": "workspace:*",
     "@platformatic/telemetry": "workspace:*",
-    "@scalar/fastify-api-reference": "1.86.2",
+    "@scalar/fastify-api-reference": "1.87.0",
     "@types/node": "^26.0.0",
     "@types/ws": "^8.5.10",
     "ajv": "^8.12.0",
