@@ -8,12 +8,6 @@ export const InvalidCustomHandlerError = createError(
   500
 )
 
-export const InvalidLoadSheddingClassifierError = createError(
-  `${ERROR_PREFIX}_INVALID_LOAD_SHEDDING_CLASSIFIER`,
-  'The load shedding classifier "%s" must export a function.',
-  500
-)
-
 export const InvalidHeadersOverrideError = createError(
   `${ERROR_PREFIX}_INVALID_HEADERS_OVERRIDE`,
   'getHeadersOverride must return request and response header objects with string, string-array or null values.',

@@ -37,18 +37,6 @@ export function initMetrics (prometheus) {
       name: 'gateway_deduplication_skip_count',
       help: 'Number of gateway requests that skipped deduplication',
       registers: [registry]
-    }),
-    loadSheddingShed: new client.Counter({
-      name: 'gateway_load_shedding_shed_count',
-      help: 'Number of gateway requests rejected because the application they target was busy',
-      labelNames: ['application', 'priority'],
-      registers: [registry]
-    }),
-    loadSheddingQueued: new client.Counter({
-      name: 'gateway_load_shedding_queued_count',
-      help: 'Number of gateway requests which waited because the application they target was busy',
-      labelNames: ['application', 'priority'],
-      registers: [registry]
     })
   }
 }

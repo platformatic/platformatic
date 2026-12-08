@@ -10,9 +10,8 @@ import { registerCompression, resolveCompression, sendCompressed } from './compr
 import { createDeduplicationHandler } from './deduplication/index.js'
 import { InvalidCustomHandlerError, WsNoTcpUpstreamError } from './errors.js'
 import { headersOverrideHandler, kHeadersOverride, prepareHeadersOverride } from './headers-override.js'
-import { createLoadShedding } from './load-shedding.js'
-import { initMetrics } from './metrics.js'
 import { kGatewayProxyResponseHandler } from './symbols.js'
+import { initMetrics } from './metrics.js'
 import { withoutHopByHopHeaders } from './utils.js'
 import { WsUpstreams } from './ws-upstreams.js'
 
@@ -180,7 +179,6 @@ async function proxyPlugin (app, opts) {
 
   const handler = await loadHandler(root, opts.handler)
   const wrappingHandler = await loadHandler(root, opts.wrappingHandler)
-  let loadShedding
 
   for (const application of opts.applications) {
     if (!application.proxy) {
@@ -392,18 +390,6 @@ async function proxyPlugin (app, opts) {
       preHandler.push(wsGuardPreHandler)
     }
 
-    // Requests are shed before anything else is done for them. The runtime only knows
-    // the load of its own applications, so the others are never shed.
-    if (opts.loadShedding && isLocalApplication(application)) {
-      if (loadShedding === undefined) {
-        loadShedding = await createLoadShedding({ config: opts.loadShedding, root, logger: app.log, metrics })
-      }
-
-      if (loadShedding) {
-        preHandler.push(await loadShedding.createPreHandler(application))
-      }
-    }
-
     if (getHeadersOverride) {
       if (!app.hasRequestDecorator(kHeadersOverride)) {
         app.decorateRequest(kHeadersOverride, null)
@@ -591,14 +577,6 @@ async function proxyPlugin (app, opts) {
     }
 
     await app.register(httpProxy, options)
-  }
-
-  if (loadShedding) {
-    // Requests waiting for an application to be less busy would keep the server open
-    const waiting = loadShedding
-    app.addHook('preClose', async () => {
-      waiting.close()
-    })
   }
 
   if (wsUpstreams) {
