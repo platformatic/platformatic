@@ -43,6 +43,12 @@ export function initMetrics (prometheus) {
       help: 'Number of gateway requests rejected because the application they target was busy',
       labelNames: ['application', 'priority'],
       registers: [registry]
+    }),
+    loadSheddingQueued: new client.Counter({
+      name: 'gateway_load_shedding_queued_count',
+      help: 'Number of gateway requests which waited because the application they target was busy',
+      labelNames: ['application', 'priority'],
+      registers: [registry]
     })
   }
 }

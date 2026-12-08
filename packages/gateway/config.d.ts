@@ -435,9 +435,21 @@ export interface PlatformaticGatewayConfig {
       priorities: {
         [k: string]: {
           /**
-           * Requests with this priority are rejected while the mean event loop utilization of the workers of the application they target is above this value.
+           * Requests with this priority are limited while the mean event loop utilization of the workers of the application they target is above this value.
            */
           maxELU: number;
+          /**
+           * How many requests with this priority can be in flight to the application while it is above maxELU. With 0 they are all rejected.
+           */
+          concurrency?: number;
+          /**
+           * How long a request above the concurrency can wait for one in flight to complete, in milliseconds, before it is rejected. With 0 it is rejected right away.
+           */
+          maxWait?: number;
+          /**
+           * How many requests with this priority can wait at the same time, for each application.
+           */
+          maxQueue?: number;
         };
       };
       statusCode?: number;

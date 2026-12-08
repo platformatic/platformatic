@@ -593,6 +593,14 @@ async function proxyPlugin (app, opts) {
     await app.register(httpProxy, options)
   }
 
+  if (loadShedding) {
+    // Requests waiting for an application to be less busy would keep the server open
+    const waiting = loadShedding
+    app.addHook('preClose', async () => {
+      waiting.close()
+    })
+  }
+
   if (wsUpstreams) {
     const upstreams = wsUpstreams
     app.addHook('onClose', () => {
