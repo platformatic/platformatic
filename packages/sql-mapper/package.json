@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/sql-mapper",
-  "version": "minor",
+  "version": "3.81.0",
   "description": "A data mapper utility for SQL databases",
   "main": "index.js",
   "type": "module",

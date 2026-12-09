@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/metrics",
-  "version": "minor",
+  "version": "3.81.0",
   "description": "Platformatic Capability Metrics",
   "main": "index.js",
   "type": "module",

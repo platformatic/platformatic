@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/sql-graphql",
-  "version": "minor",
+  "version": "3.81.0",
   "description": "Map SQL dbs to GraphQL",
   "main": "index.js",
   "type": "module",

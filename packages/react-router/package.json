@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/react-router",
-  "version": "minor",
+  "version": "3.81.0",
   "description": "Platformatic React Router Capability",
   "main": "index.js",
   "type": "module",

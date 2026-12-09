@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/vite",
-  "version": "minor",
+  "version": "3.81.0",
   "description": "Platformatic Vite Capability",
   "main": "index.js",
   "type": "module",

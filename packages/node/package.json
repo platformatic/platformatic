@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/node",
-  "version": "minor",
+  "version": "3.81.0",
   "description": "Platformatic Node.js Capability",
   "main": "index.js",
   "type": "module",

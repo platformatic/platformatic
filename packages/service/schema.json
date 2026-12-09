@@ -1,6 +1,6 @@
 {
-  "$id": "https://schemas.platformatic.dev/@platformatic/service/minor.json",
-  "version": "minor",
+  "$id": "https://schemas.platformatic.dev/@platformatic/service/3.81.0.json",
+  "version": "3.81.0",
   "title": "Platformatic Service Config",
   "type": "object",
   "properties": {

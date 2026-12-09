@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/remix",
-  "version": "minor",
+  "version": "3.81.0",
   "description": "Platformatic Remix Capability",
   "main": "index.js",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/foundation",
-  "version": "minor",
+  "version": "3.81.0",
   "description": "Platformatic Foundation",
   "main": "index.js",
   "types": "index.d.ts",

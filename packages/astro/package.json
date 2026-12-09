@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/astro",
-  "version": "minor",
+  "version": "3.81.0",
   "description": "Platformatic Astro Capability",
   "main": "index.js",
   "type": "module",
