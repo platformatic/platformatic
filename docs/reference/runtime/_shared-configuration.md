@@ -743,6 +743,23 @@ It's important to note that `IDP` stands for Identity Provider, and its token `u
 
 The number of milliseconds to wait when invoking another application using the its `plt.local` before considering the request timed out. Default: `300000` (5 minutes).
 
+### `loadBalancing`
+
+How the requests sent to another application through its `plt.local` domain are distributed among the workers of that application. It has no effect on applications with a single worker.
+
+- `round-robin` (default): each worker receives the same number of requests, in turn.
+- `least-inflight`: each request goes to the worker with the fewest requests still waiting for a response. When the workers are equally busy the requests are distributed in turn, as with `round-robin`.
+
+`least-inflight` helps when the requests have very different costs, for instance when a few pages take much longer to render than the others. A worker which is busy with an expensive request answers later, so it has more requests waiting and receives fewer new ones, rather than having them queue up while other workers are idle. When all the requests cost about the same the two strategies behave alike.
+
+Each thread only counts the requests it sent itself, and a request stops being counted as soon as its response starts. The choice is therefore made independently by each worker of the calling application, for instance by each worker of a gateway.
+
+```json title="Example configuration"
+{
+  "loadBalancing": "least-inflight"
+}
+```
+
 ### `messagingTimeout`
 
 The number of milliseconds to wait when invoking another application using the messaging API before considering the request timed out. Default: `300000` (5 minutes).

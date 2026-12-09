@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schemas.platformatic.dev/@platformatic/runtime/3.0.0.json",
+  "entrypoint": "caller",
+  "watch": false,
+  "applications": [
+    { "id": "caller", "path": "./services/caller" },
+    { "id": "target", "path": "./services/target", "workers": 2 }
+  ],
+  "logger": {
+    "level": "error"
+  },
+  "server": {
+    "hostname": "127.0.0.1",
+    "port": 0
+  },
+  "health": {
+    "enabled": false
+  }
+}

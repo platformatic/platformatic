@@ -67,6 +67,7 @@ import { createManagementHandlers } from './management-handlers.js'
 import { OpenTelemetryMetricsForwarder } from './opentelemetry-metrics.js'
 import { createChannelCreationHook } from './policies.js'
 import { startHealthProbesServer, startPrometheusServer } from './prom-server.js'
+import { createTargetSelector } from './routing.js'
 import { startScheduler } from './scheduler.js'
 import { createSharedStore } from './shared-http-cache.js'
 import { topologicalLevels, topologicalSort } from './utils.js'
@@ -267,6 +268,7 @@ export class Runtime extends EventEmitter {
       domain: '.plt.local',
       timeout: this.#config.applicationTimeout,
       meshTimeout: this.#context.meshTimeout ?? true,
+      selectTarget: createTargetSelector(this.#config.loadBalancing),
       onChannelCreation: this.#channelCreationHook,
       onError: this.#onMeshInterceptorError.bind(this)
     })

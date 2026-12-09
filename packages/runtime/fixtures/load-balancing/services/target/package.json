@@ -1,0 +1,7 @@
+{
+  "name": "target",
+  "private": true,
+  "dependencies": {
+    "@platformatic/service": "workspace:*"
+  }
+}
