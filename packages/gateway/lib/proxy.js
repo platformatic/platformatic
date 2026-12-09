@@ -285,6 +285,7 @@ async function proxyPlugin (app, opts) {
     const customGetUpstream = getCustomHandler(application, 'getUpstream')
     const customRewriteHeaders = getCustomHandler(application, 'rewriteHeaders')
     const customOnError = getCustomHandler(application, 'onError')
+    const customWsRewriteRequestHeaders = getCustomHandler(application, 'wsRewriteRequestHeaders')
     const getHeadersOverride = getCustomHandler(application, 'getHeadersOverride')
     const customPreRewrite = getCustomHandler(application, 'preRewrite')
     const customPreValidation = getCustomHandler(application, 'preValidation')
@@ -423,6 +424,11 @@ async function proxyPlugin (app, opts) {
       // leave wsUpstream undefined so that getUpstream is used to select the upstream per-connection
       wsUpstream: ws?.upstream ?? (getUpstream ? undefined : (url ?? origin)),
       wsReconnect: ws?.reconnect,
+      wsBackpressureTimeout: ws?.backpressureTimeout === 'Infinity' ? Infinity : ws?.backpressureTimeout,
+      // Unset keeps the default of @fastify/http-proxy, which forwards only the cookie of the upgrade request.
+      wsClientOptions: customWsRewriteRequestHeaders
+        ? { rewriteRequestHeaders: customWsRewriteRequestHeaders }
+        : undefined,
       wsHooks: {
         onConnect: (...args) => {
           // The gauge counts links, not callbacks. A proxied link is torn down

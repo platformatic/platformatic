@@ -927,7 +927,7 @@ importers:
         specifier: ^5.0.0
         version: 5.0.0
       '@fastify/http-proxy':
-        specifier: ^11.6.3
+        specifier: ^11.7.0
         version: 11.7.2
       '@fastify/reply-from':
         specifier: ^12.0.0
