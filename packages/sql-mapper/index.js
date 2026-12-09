@@ -2,6 +2,7 @@ import { findNearestString } from '@platformatic/foundation'
 import fp from 'fastify-plugin'
 import { access, constants } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
+import { inspect } from 'node:util'
 import { setupCache } from './lib/cache.js'
 import { buildCleanUp } from './lib/clean-up.js'
 import { getConnectionInfo } from './lib/connection-info.js'
@@ -10,6 +11,9 @@ import {
   CannotAccessDatabaseFileError,
   CannotFindEntityError,
   ConnectionStringRequiredError,
+  IgnoredRelationColumnAmbiguousError,
+  IgnoredRelationColumnInvalidError,
+  IgnoredRelationColumnNotFoundError,
   SpecifyProtocolError,
   TableMustBeAStringError
 } from './lib/errors.js'
@@ -99,6 +103,82 @@ function markForeignKeysReferencingPrimaryKeys (entities) {
       if (foreignEntity?.primaryKeys.has(relation.foreign_column_name)) {
         entity.fields[relation.column_name].stringifyOutput = true
       }
+    }
+  }
+}
+
+function describeRelationColumn ({ schema, table, column }) {
+  return JSON.stringify({ schema, table, column })
+}
+
+function matchesRelationSource ({ schema, table }, source) {
+  return (table === undefined || source.table === table) && (schema === undefined || source.schema === schema)
+}
+
+// Marks the relations whose source column is listed in `ignoreRelationColumns`.
+// A marked relation keeps describing the foreign key (the mapper still reads it
+// for projections, output types and the clean up order) and is skipped by the
+// API generators, which build no route, link or field to navigate it.
+// The mark is set on a copy, because the relation is the constraint row of
+// `dbschema` and that object is what a schema lock stores.
+function markIgnoredRelationColumns (entities, dbschema, ignoreRelationColumns) {
+  if (!Array.isArray(ignoreRelationColumns)) {
+    throw new IgnoredRelationColumnInvalidError(inspect(ignoreRelationColumns, { depth: 1, breakLength: Infinity }))
+  }
+  const list = Object.values(entities)
+
+  for (const selector of ignoreRelationColumns) {
+    if (selector === null || typeof selector !== 'object') {
+      throw new IgnoredRelationColumnInvalidError(inspect(selector, { depth: 1, breakLength: Infinity }))
+    }
+    const { schema, table, column, ...unknown } = selector
+    // A misspelled "table" would otherwise widen the entry to every table.
+    if (
+      typeof column !== 'string' ||
+      (table !== undefined && typeof table !== 'string') ||
+      (schema !== undefined && typeof schema !== 'string') ||
+      Object.keys(unknown).length > 0
+    ) {
+      throw new IgnoredRelationColumnInvalidError(inspect(selector, { depth: 1, breakLength: Infinity }))
+    }
+    const matches = []
+
+    for (const entity of list) {
+      if (!matchesRelationSource(selector, entity)) {
+        continue
+      }
+      for (let i = 0; i < entity.relations.length; i++) {
+        if (entity.relations[i].column_name === column) {
+          matches.push({ entity, i })
+        }
+      }
+    }
+
+    if (matches.length === 0) {
+      // A foreign key of the database that made no relation, because its table
+      // or its column is not mapped, has nothing to navigate: the entry is met.
+      const inDatabase = dbschema.some(
+        wrap =>
+          matchesRelationSource(selector, wrap) &&
+          wrap.constraints.some(
+            constraint => constraint.constraint_type === 'FOREIGN KEY' && constraint.column_name === column
+          )
+      )
+      if (inDatabase) {
+        continue
+      }
+      throw new IgnoredRelationColumnNotFoundError(describeRelationColumn(selector))
+    }
+
+    if (table !== undefined && schema === undefined) {
+      const schemas = new Set(matches.map(({ entity }) => entity.schema))
+      if (schemas.size > 1) {
+        throw new IgnoredRelationColumnAmbiguousError(describeRelationColumn(selector), [...schemas].sort().join(', '))
+      }
+    }
+
+    for (const { entity, i } of matches) {
+      entity.relations[i] = { ...entity.relations[i], ignored: true }
     }
   }
 }
@@ -244,6 +324,7 @@ export async function connect ({
   poolSize,
   include = {},
   ignore = {},
+  ignoreRelationColumns = [],
   autoTimestamp = true,
   hooks = {},
   schema,
@@ -419,6 +500,7 @@ export async function connect ({
     }
 
     markForeignKeysReferencingPrimaryKeys(entities)
+    markIgnoredRelationColumns(entities, dbschema, ignoreRelationColumns)
 
     const res = {
       db,

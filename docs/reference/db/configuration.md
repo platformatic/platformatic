@@ -316,6 +316,31 @@ postgres://user:password@my-database:5432/db-name
   }
   ```
 
+- **`ignoreRelationColumns`** (`array`, default: `[]`) — Foreign key columns that the generated REST and GraphQL APIs do not navigate. Each entry names a `column` of the table that holds the foreign key, and optionally its `table` and `schema`; without `table` the entry applies to that column in every table. The column stays a field of the entity and the foreign key stays in [`entity.relations`](../sql-mapper/entities/relations.md#ignored-relation-columns), marked with `ignored: true`.
+
+  The mapper represents each foreign key it navigates with one relation per column. With a composite foreign key that repeats a column shared by every table, such as `FOREIGN KEY (author_id, org_id) REFERENCES authors (id, org_id)`, the `org_id` pair names no single row: it adds a `/posts/{id}/org` route that returns some author of that organization and a `/authors/{id}/postOrgId` route. Listing the column removes the routes, the links and the GraphQL field built from it:
+
+  ```json title="Example Object"
+  {
+    "db": {
+      ...
+      "ignoreRelationColumns": [
+        { "column": "org_id" } // "org_id" in every table
+      ]
+    }
+  }
+  ```
+
+  An entry can also name one table: `{ "table": "posts", "column": "org_id" }`. A `schema` narrows an entry with or without a `table`.
+
+  In GraphQL the relation field goes away and the column is exposed as a scalar: `Post.org: Author` becomes `Post.orgId: ID`, when `graphql.ignore` leaves the field enabled and no remaining relation takes that name. A custom GraphQL schema that already adds a field of that name has to drop it or ignore the generated one.
+
+  The other routes keep their paths: the reverse route of `author_id` is still `/authors/{id}/postAuthorId`, the name it has because `posts` holds two foreign key columns to `authors`.
+
+  Entries are checked when the application starts, against the schema read from the database or against the schema lock when one is loaded: an entry that matches no foreign key column there stops the start with an error, and so does an entry with a `table` and no `schema` when the relations it matches are in more than one schema. An entry for a foreign key of a table that `ignore` or `include` leave out is accepted and does nothing.
+
+  The relation of the other column is still resolved by that column alone. From `posts` to `authors`, REST and GraphQL look the author up by the referenced column. From `authors` to `posts`, REST compares `posts.author_id` with the primary key in the path and GraphQL with the `id` of the author. Keep the relation when the referenced column is the single column primary key `id` of its table and the columns of the key are `NOT NULL`; otherwise list every column of the key.
+
 - **`include`** (`object`) — Key/value object that defines which entities should be exposed.
 
   ```json title="Example Object"

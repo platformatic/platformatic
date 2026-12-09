@@ -10,6 +10,9 @@ import { capitalize, generateArgs, getFieldsForEntity, rootEntityRoutes } from '
 function getEntityLinksForEntity (app, entity) {
   const entityLinks = {}
   for (const relation of entity.relations) {
+    if (relation.ignored) {
+      continue
+    }
     const ownField = camelcase(relation.column_name)
     const relatedEntity = app.platformatic.entities[relation.foreignEntityName]
     const relatedEntityPrimaryKeyCamelcase = camelcase(relatedEntity.primaryKeys.values().next().value)
@@ -25,6 +28,9 @@ function getEntityLinksForEntity (app, entity) {
 
   for (const relationship of entity.reverseRelationships) {
     const relation = relationship.relation
+    if (relation.ignored) {
+      continue
+    }
     const theirField = camelcase(relation.column_name)
     const ownField = camelcase(relation.foreign_column_name)
     const relatedEntity = app.platformatic.entities[relation.entityName]
@@ -197,6 +203,12 @@ export async function entityPlugin (app, opts) {
       mapRoutePathNamesReverseRelations.set(routePathName, true)
     }
 
+    // An ignored relation gets no route. It is skipped here, after the names
+    // were given, so that every other route keeps the name it has without it.
+    if (reverseRelationship.relation.ignored) {
+      continue
+    }
+
     const reverseOpenapiPath = `${app.prefix}/{${camelcase(primaryKey)}}/${routePathName}`
     const ignoredReversedGETRoute = ignoreRoutes.find(ignoreRoute => {
       return ignoreRoute.path === reverseOpenapiPath && ignoreRoute.method === 'GET'
@@ -304,8 +316,6 @@ export async function entityPlugin (app, opts) {
   for (const relation of entity.relations) {
     const targetEntityName = relation.foreignEntityName
     const targetEntity = app.platformatic.entities[targetEntityName]
-    const targetForeignKeyCamelcase = camelcase(relation.foreign_column_name)
-    const targetColumnCamelcase = camelcase(relation.column_name)
     // In this case, we navigate the relationship so we MUST use the column_name otherwise we will fail in case of recursive relationships
     // (or multiple relationships between the same entities). We might want to specify this in documentation, because can be confusing
     let targetRelation = relation.column_name.replace(/_id$/, '')
@@ -315,6 +325,14 @@ export async function entityPlugin (app, opts) {
     } else {
       mapRoutePathNamesRelations.set(targetRelation, true)
     }
+
+    // As above: skipped after the names were given, and before the referenced
+    // entity and column are used.
+    if (relation.ignored) {
+      continue
+    }
+    const targetForeignKeyCamelcase = camelcase(relation.foreign_column_name)
+    const targetColumnCamelcase = camelcase(relation.column_name)
 
     const targetEntitySchema = {
       $ref: targetEntity.name + '#'
