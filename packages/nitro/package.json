@@ -43,7 +43,7 @@
     "@platformatic/foundation": "workspace:*",
     "@platformatic/globals": "workspace:*",
     "@platformatic/vite": "workspace:*",
-    "light-my-request": "^6.6.0",
+    "light-my-request": "^7.0.0",
     "semver": "^7.6.3"
   },
   "devDependencies": {
