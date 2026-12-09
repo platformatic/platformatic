@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/db-authorization",
-  "version": "3.80.2",
+  "version": "minor",
   "description": "Platformatic DB authorization",
   "main": "index.js",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/wattpm-pprof-capture",
-  "version": "3.80.2",
+  "version": "minor",
   "description": "pprof profiling capture for wattpm",
   "main": "index.js",
   "type": "module",

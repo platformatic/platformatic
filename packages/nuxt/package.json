@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/nuxt",
-  "version": "3.80.2",
+  "version": "minor",
   "description": "Platformatic Nuxt Capability",
   "main": "index.js",
   "type": "module",

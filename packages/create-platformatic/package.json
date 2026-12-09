@@ -1,6 +1,6 @@
 {
   "name": "create-platformatic",
-  "version": "3.80.2",
+  "version": "minor",
   "description": "Create platformatic application interactive tool",
   "repository": {
     "type": "git",

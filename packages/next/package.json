@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/next",
-  "version": "3.80.2",
+  "version": "minor",
   "description": "Platformatic Next.js Capability",
   "main": "index.js",
   "type": "module",
