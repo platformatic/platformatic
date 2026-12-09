@@ -3052,7 +3052,9 @@ export class Runtime extends EventEmitter {
 
       // The event loop utilization of the workers of each application, to be
       // published in the shared health once all of them have been collected.
-      const applicationsELU = new Map()
+      // Nothing is gathered when no application has a slot: one requested while
+      // this collection is in flight is published by the next one.
+      const applicationsELU = this.#sharedHealth.size > 0 ? new Map() : null
 
       // Collect health from all workers in parallel so that a slow ITC
       // round-trip (e.g. subprocess timeout) does not block every other worker.
@@ -3096,18 +3098,23 @@ export class Runtime extends EventEmitter {
             // Drive the ELU gating of the continuous profiler.
             this.#applyProfilingELUGates(worker, health.elu)
 
-            const applicationELU = applicationsELU.get(id)
-            if (applicationELU) {
-              applicationELU.push(health.elu)
-            } else {
-              applicationsELU.set(id, [health.elu])
+            if (applicationsELU) {
+              const applicationELU = applicationsELU.get(id)
+              if (applicationELU) {
+                applicationELU.push(health.elu)
+              } else {
+                applicationsELU.set(id, [health.elu])
+              }
             }
           }
         })())
       }
 
       await Promise.allSettled(pending)
-      this.#publishSharedHealth(applicationsELU)
+
+      if (applicationsELU) {
+        this.#publishSharedHealth(applicationsELU)
+      }
 
       // Reschedule the next check. We are not using .refresh() because it's more
       // expensive (weird).
