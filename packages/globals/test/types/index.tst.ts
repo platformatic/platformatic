@@ -131,6 +131,7 @@ test("getters", () => {
   expect(globals.getSharedContext()).type.toBe<PlatformaticGlobal['sharedContext']>()
   expect(globals.getManagement()).type.toBe<PlatformaticGlobal['management']>()
   expect(globals.getSendHealthSignal()).type.toBe<PlatformaticGlobal['sendHealthSignal']>()
+  expect(globals.getApplicationsHealth()).type.toBe<PlatformaticGlobal['applicationsHealth']>()
   expect(globals.getTelemetryReady()).type.toBe<PlatformaticGlobal['telemetryReady']>()
   expect(globals.getTracerProvider()).type.toBe<PlatformaticGlobal['tracerProvider']>()
   expect(globals.getNotifyConfig()).type.toBe<PlatformaticGlobal['notifyConfig']>()

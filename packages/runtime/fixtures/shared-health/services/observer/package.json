@@ -1,0 +1,8 @@
+{
+  "name": "observer",
+  "private": true,
+  "dependencies": {
+    "@platformatic/globals": "workspace:*",
+    "@platformatic/service": "workspace:*"
+  }
+}

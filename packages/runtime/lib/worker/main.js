@@ -25,6 +25,7 @@ import { threadId, workerData } from 'node:worker_threads'
 import pino from 'pino'
 import { install as installUndiciGlobals } from 'undici'
 import { exitCodes } from '../errors.js'
+import { createApplicationsHealth } from '../shared-health.js'
 import { Controller } from './controller.js'
 import { initHealthSignalsApi, startEventLoopDelayMonitor } from './health-signals.js'
 import { setDispatcher } from './interceptors.js'
@@ -354,6 +355,10 @@ async function main () {
   // Setup interaction with parent port
   const itc = await setupITC(controller, applicationConfig, threadDispatcher, sharedContext)
   updateGlobals({ itc })
+
+  if (workerData.sharedHealth) {
+    updateGlobals({ applicationsHealth: createApplicationsHealth(workerData.sharedHealth, itc) })
+  }
 
   // Setup management client for privileged applications
   if (applicationConfig.management) {
