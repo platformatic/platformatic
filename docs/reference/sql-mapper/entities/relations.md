@@ -101,4 +101,6 @@ console.log(pageEntity.relations[0].column_name, pageEntity.relations[0].ignored
 // category_id true
 ```
 
+The reverse routes of the relations that remain keep the names they have without the option. Set [`openapi.countIgnoredRelations`](../../db/configuration.md#db) to `false` to give the plain name to the reverse route of a table that holds more than one relation to the parent and keeps exactly one once the ignored columns are left out.
+
 A plugin that builds navigation from `relations` should skip the ones marked `ignored`.

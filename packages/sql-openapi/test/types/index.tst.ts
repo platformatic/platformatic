@@ -32,6 +32,10 @@ test('SQLOpenApiPluginOptions', () => {
   })
 
   expect<SQLOpenApiPluginOptions>().type.toBeAssignableFrom({
+    countIgnoredRelations: false
+  })
+
+  expect<SQLOpenApiPluginOptions>().type.toBeAssignableFrom({
     info: {
       title: 'Test swagger',
       description: 'testing the fastify swagger api',
