@@ -1253,8 +1253,8 @@ importers:
         specifier: ^7.1.0
         version: 7.2.0
       light-my-request:
-        specifier: ^6.0.0
-        version: 6.8.1
+        specifier: ^7.0.0
+        version: 7.0.0
       pino-http:
         specifier: ^11.0.0
         version: 11.0.0
@@ -1335,8 +1335,8 @@ importers:
         specifier: ^0.4.0
         version: 0.4.0(supports-color@10.2.2)
       light-my-request:
-        specifier: ^6.0.0
-        version: 6.8.1
+        specifier: ^7.0.0
+        version: 7.0.0
       msgpackr:
         specifier: ^2.0.0
         version: 2.1.4
@@ -1408,8 +1408,8 @@ importers:
         specifier: workspace:*
         version: link:../vite
       light-my-request:
-        specifier: ^6.6.0
-        version: 6.8.1
+        specifier: ^7.0.0
+        version: 7.0.0
       semver:
         specifier: ^7.6.3
         version: 7.8.6
@@ -1472,8 +1472,8 @@ importers:
         specifier: ^2.2.3
         version: 2.2.3
       light-my-request:
-        specifier: ^6.0.0
-        version: 6.8.1
+        specifier: ^7.0.0
+        version: 7.0.0
     devDependencies:
       '@platformatic/gateway':
         specifier: workspace:*
@@ -1533,8 +1533,8 @@ importers:
         specifier: workspace:*
         version: link:../vite
       light-my-request:
-        specifier: ^6.6.0
-        version: 6.8.1
+        specifier: ^7.0.0
+        version: 7.0.0
       semver:
         specifier: ^7.6.3
         version: 7.8.6
@@ -8998,6 +8998,9 @@ packages:
   light-my-request@6.8.1:
     resolution: {integrity: sha512-20biUK0HAIPG9BZOK3/4s8uVAkAoi1+qW55lciHZCR0puTWipBgyMPEUjqXDWLjsZeqfO6DGsuwW5eyfsTGtyg==}
 
+  light-my-request@7.0.0:
+    resolution: {integrity: sha512-GRhX+JeUpNQthy0rkNZotq2XSz/JCgYWZvAXOPE6tu/e+15eaed6d2z+C8oIBk5Uoz4JNCvcFhOC+d/B0BpAjw==}
+
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
     engines: {node: '>= 12.0.0'}
@@ -10494,6 +10497,9 @@ packages:
   process-warning@5.1.1:
     resolution: {integrity: sha512-oCkNVj4OKnKEcocVBcDfiIugN1/cE6rgfT3nCtzeqZPA8+rIxMaQ0xXzIkGP8Gj2qUaP1UR7uhJ1VD8lUCpzCg==}
 
+  process-warning@6.0.0:
+    resolution: {integrity: sha512-tyNk6jHeLvTGc6Qk8vbdrIqXl4jEMcWsURIFxOBj6sIXEahHAb/GXRrbLF3aCIFzhTduQm1MoEfjbRDI79VSOw==}
+
   process@0.11.10:
     resolution: {integrity: sha512-cdGef/drWFoydD1JsMzuFf8100nZl+GT+yacc2bEced5f9Rjk4z+WtFUTBu9PhOi9j/jfmBPu0mMEY4wIdAF8A==}
     engines: {node: '>= 0.6.0'}
@@ -11019,6 +11025,9 @@ packages:
 
   set-cookie-parser@3.2.1:
     resolution: {integrity: sha512-Npd1Pt+4zb3BrSZDPd2qFwRpS6b1EUEasRrO8xS0zMJi0fApXXK5YuzP0minyJnxwnFHoVoJwA55q0A0cu63gQ==}
+
+  set-cookie-parser@4.0.0:
+    resolution: {integrity: sha512-B7qK2v4dYyZCwpvJceZHlx6b40AFv6LvNq8btHNERdMrBArAOiwnD5s9gGrKctQiSNpp/D8v8OJpaEBtoSjLMA==}
 
   set-function-length@1.2.2:
     resolution: {integrity: sha512-pgRc4hJ4/sNjWCSS9AmnS40x3bNMDTknHgL5UaMBTMyJnU90EgWh1Rz+MC9eFu4BuN/UwZjKQuY/1v3rM7HMfg==}
@@ -19312,6 +19321,13 @@ snapshots:
       process-warning: 5.1.1
       set-cookie-parser: 3.2.1
 
+  light-my-request@7.0.0:
+    dependencies:
+      '@fastify/deepmerge': 4.0.0
+      cookie: 2.0.2
+      process-warning: 6.0.0
+      set-cookie-parser: 4.0.0
+
   lightningcss-android-arm64@1.33.0:
     optional: true
 
@@ -21574,6 +21590,8 @@ snapshots:
 
   process-warning@5.1.1: {}
 
+  process-warning@6.0.0: {}
+
   process@0.11.10: {}
 
   proggy@4.0.0: {}
@@ -22175,6 +22193,8 @@ snapshots:
   set-cookie-parser@2.7.2: {}
 
   set-cookie-parser@3.2.1: {}
+
+  set-cookie-parser@4.0.0: {}
 
   set-function-length@1.2.2:
     dependencies:
