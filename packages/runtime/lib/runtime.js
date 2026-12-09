@@ -69,6 +69,7 @@ import { createChannelCreationHook } from './policies.js'
 import { startHealthProbesServer, startPrometheusServer } from './prom-server.js'
 import { createTargetSelector } from './routing.js'
 import { startScheduler } from './scheduler.js'
+import { SharedHealthWriter } from './shared-health.js'
 import { createSharedStore } from './shared-http-cache.js'
 import { topologicalLevels, topologicalSort } from './utils.js'
 import { version } from './version.js'
@@ -196,6 +197,7 @@ export class Runtime extends EventEmitter {
   #pinoCustomizedKeys
   #context
   #sharedContext
+  #sharedHealth
   #isProduction
   #concurrency
   #entrypointId
@@ -300,6 +302,7 @@ export class Runtime extends EventEmitter {
       invalidateHttpCache: this.invalidateHttpCache.bind(this),
       updateSharedContext: this.updateSharedContext.bind(this),
       getSharedContext: this.getSharedContext.bind(this),
+      getApplicationHealthSlot: this.#getApplicationHealthSlot.bind(this),
       sendHealthSignals: this.#processHealthSignals.bind(this)
     }
     this.#reservedITCHandlerNames = new Set(Object.keys(this.#workerITCHandlers))
@@ -312,6 +315,7 @@ export class Runtime extends EventEmitter {
     this.#extensionHealthRoutes = []
     this.#lastOverloadProfiles = new Map()
     this.#sharedContext = {}
+    this.#sharedHealth = new SharedHealthWriter()
 
     if (this.#isProduction) {
       this.#env.PLT_DEV = 'false'
@@ -2647,6 +2651,8 @@ export class Runtime extends EventEmitter {
         },
         inspectorOptions,
         dirname: this.#root,
+        // Where the main thread publishes the load of the applications, see shared-health.js
+        sharedHealth: this.#sharedHealth.buffer,
         // Keys of the worker environment which only come from an env file of the runtime:
         // the env file of the application is allowed to override those.
         envFileFallbackKeys: this.#env[kEnvFileFallbackKeys] ?? [],
@@ -3011,9 +3017,11 @@ export class Runtime extends EventEmitter {
     }
 
     // Need health metrics if dynamic workers scaler exists (for vertical scaling),
-    // if an extension subscribed to them, if any worker has health checks enabled
-    // or if any worker runs ELU-gated continuous profiling
-    let needsHealthMetrics = !!this.#dynamicWorkersScaler || this.#extensionsWantHealthMetrics
+    // if an extension subscribed to them, if a worker asked for the shared health of
+    // an application, if any worker has health checks enabled or if any worker runs
+    // ELU-gated continuous profiling
+    let needsHealthMetrics =
+      !!this.#dynamicWorkersScaler || this.#extensionsWantHealthMetrics || this.#sharedHealth.size > 0
 
     if (!needsHealthMetrics) {
       for (const worker of this.#workers.values()) {
@@ -3043,6 +3051,12 @@ export class Runtime extends EventEmitter {
         this.#healthMetricsCollectionActive = false
         return
       }
+
+      // The event loop utilization of the workers of each application, to be
+      // published in the shared health once all of them have been collected.
+      // Nothing is gathered when no application has a slot: one requested while
+      // this collection is in flight is published by the next one.
+      const applicationsELU = this.#sharedHealth.size > 0 ? new Map() : null
 
       // Collect health from all workers in parallel so that a slow ITC
       // round-trip (e.g. subprocess timeout) does not block every other worker.
@@ -3080,16 +3094,29 @@ export class Runtime extends EventEmitter {
             healthSignals
           })
 
-          // Drive the ELU gating of the continuous profiler. The first sample
-          // is skipped as it reports the utilization since the thread started
-          // rather than over the last collection interval.
+          // The first sample is skipped below as it reports the utilization since
+          // the thread started rather than over the last collection interval.
           if (health && previousELU != null) {
+            // Drive the ELU gating of the continuous profiler.
             this.#applyProfilingELUGates(worker, health.elu)
+
+            if (applicationsELU) {
+              const applicationELU = applicationsELU.get(id)
+              if (applicationELU) {
+                applicationELU.push(health.elu)
+              } else {
+                applicationsELU.set(id, [health.elu])
+              }
+            }
           }
         })())
       }
 
       await Promise.allSettled(pending)
+
+      if (applicationsELU) {
+        this.#publishSharedHealth(applicationsELU)
+      }
 
       // Reschedule the next check. We are not using .refresh() because it's more
       // expensive (weird).
@@ -3098,6 +3125,43 @@ export class Runtime extends EventEmitter {
 
     // Start the collection
     this.#healthMetricsTimer = setTimeout(collectHealthMetrics, 1000).unref()
+  }
+
+  // Publishes the load of the applications somebody asked for, see shared-health.js.
+  // An application without any measured worker is published with no workers, which
+  // tells the readers apart "nothing is running" from "the data is stale".
+  #publishSharedHealth (applicationsELU) {
+    for (const applicationId of this.#sharedHealth.applications()) {
+      const values = applicationsELU.get(applicationId)
+
+      if (!values) {
+        this.#sharedHealth.write(applicationId, { elu: 0, maxELU: 0, workers: 0 })
+        continue
+      }
+
+      let sum = 0
+      let max = 0
+      for (const value of values) {
+        sum += value
+        if (value > max) {
+          max = value
+        }
+      }
+
+      this.#sharedHealth.write(applicationId, { elu: sum / values.length, maxELU: max, workers: values.length })
+    }
+  }
+
+  // Assigns the slot where the load of an application is published and makes sure that
+  // the health metrics are being collected, as nothing else might need them.
+  #getApplicationHealthSlot (applicationId) {
+    if (!this.#applications.has(applicationId)) {
+      return -1
+    }
+
+    const slot = this.#sharedHealth.getSlot(applicationId)
+    this.#startHealthMetricsCollectionIfNeeded()
+    return slot
   }
 
   // Drive the ELU gating of the continuous profiler from the main thread.

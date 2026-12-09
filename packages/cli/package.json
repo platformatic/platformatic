@@ -1,6 +1,6 @@
 {
   "name": "platformatic",
-  "version": "3.80.2",
+  "version": "3.81.0",
   "description": "Platformatic CLI",
   "type": "module",
   "bin": {

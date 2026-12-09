@@ -1,5 +1,5 @@
 {
-  "$id": "https://schemas.platformatic.dev/@platformatic/db/3.80.2.json",
+  "$id": "https://schemas.platformatic.dev/@platformatic/db/3.81.0.json",
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Platformatic Database Config",
   "type": "object",
@@ -929,6 +929,28 @@
           "type": "object",
           "additionalProperties": {
             "type": "boolean"
+          }
+        },
+        "ignoreRelationColumns": {
+          "type": "array",
+          "description": "Foreign key columns that the generated REST and GraphQL APIs do not navigate. Without \"table\" an entry applies to that column in every table.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "column": {
+                "type": "string"
+              },
+              "table": {
+                "type": "string"
+              },
+              "schema": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "column"
+            ],
+            "additionalProperties": false
           }
         },
         "limit": {

@@ -101,6 +101,10 @@ async function setupOpenAPI (app, opts) {
     for (const relation of Object.values(entity.relations)) {
       const targetEntityName = relation.foreignEntityName
       const targetEntity = app.platformatic.entities[targetEntityName]
+      // An ignored relation is not navigated: its table can be left out of the mapping.
+      if (relation.ignored && !targetEntity) {
+        continue
+      }
       const reverseRelationship = {
         sourceEntity: relation.entityName,
         relation
