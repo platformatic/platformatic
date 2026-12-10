@@ -280,12 +280,6 @@ const sidebars = {
             },
             {
               type: 'category',
-              label: 'Remix',
-              collapsed: true,
-              items: ['reference/remix/overview', 'reference/remix/configuration', 'reference/remix/caching']
-            },
-            {
-              type: 'category',
               label: 'Tanstack',
               collapsed: true,
               items: ['reference/tanstack/overview', 'reference/tanstack/configuration']

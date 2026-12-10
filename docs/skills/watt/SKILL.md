@@ -6,7 +6,7 @@ description: |
   replacing create-wattpm or import generators, multi-application workspaces, gateways,
   services, databases, wattpm commands, observability, cron jobs, CMS webhooks, Docker,
   Kubernetes, and cloud deployment. Covers Next.js, Nuxt, Nitro, React Router, TanStack
-  Start, Vite, Express, Fastify, Koa, Remix, Astro, and NestJS. PHP, WordPress, and Laravel
+  Start, Vite, Express, Fastify, Koa, Astro, and NestJS. PHP, WordPress, and Laravel
   use an external capability whose Watt 4 compatibility must be checked.
 argument-hint: "[init|create|migrate|deploy|status] [framework-hint]"
 allowed-tools: Read, Glob, Grep, Bash, Write, Edit

@@ -18,7 +18,6 @@ For frontend capabilities like `@platformatic/next` and `@platformatic/vite`, Ty
 - **Next.js**: Built-in TypeScript support with automatic compilation
 - **Vite**: Native TypeScript support through esbuild
 - **Astro**: Integrated TypeScript compilation
-- **Remix**: Built-in TypeScript support
 
 ## ⚡ Development Workflow
 

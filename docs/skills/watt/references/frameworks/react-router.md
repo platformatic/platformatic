@@ -2,7 +2,7 @@
 
 Use `@platformatic/react-router` for framework-mode apps detected through
 `react-router.config.*` or `@react-router/dev`, not client-only `react-router-dom`.
-React Router 7 and 8 are supported. React Router v7 continues Remix v2; classic Remix uses [remix.md](remix.md).
+React Router 7 and 8 are supported. React Router v7 is the continuation of Remix v2.
 Specific framework signals take precedence over `vite.config.*`.
 
 Install compatible Watt 4 `wattpm` and capability packages only with authorization.

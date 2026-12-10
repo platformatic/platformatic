@@ -47,7 +47,7 @@ npm start                  # Everything runs together
 
 **🎨 Framework Integration**
 
-- Native support for Astro, Next.js, Nitro, Nuxt, React Router, Remix, TanStack Start, Vite and NestJS applications
+- Native support for Astro, Next.js, Nitro, Nuxt, React Router, TanStack Start, Vite and NestJS applications
 - Integrates any existing Express, Fastify, or Node.js application
 - Unified routing and middleware across all applications
 
@@ -87,7 +87,7 @@ Watt fundamentally reimagines Node.js application architecture by providing a **
 
 **Worker Thread Applications** (Fast startup, low overhead):
 
-- **Frontend framework applications** - Next.js, Astro, Nuxt, Remix, React Router, TanStack Start and more, with SSR
+- **Frontend framework applications** - Next.js, Astro, Nuxt, React Router, TanStack Start and more, with SSR
 - **HTTP Applications** - Custom APIs built on Fastify
 - **Database Applications** - Auto-generated APIs from SQL schemas via Platformatic DB
 
@@ -360,7 +360,7 @@ Watt is the **application server** that orchestrates different types of applicat
 
 - **Next.js** (`@platformatic/next`) - React applications with SSR
 - **Astro** (`@platformatic/astro`) - Multi-framework static sites
-- **Remix** (`@platformatic/remix`) - Full-stack React framework
+- **React Router** (`@platformatic/react-router`) - Full-stack React framework
 - **Vite** (`@platformatic/vite`) - Modern build tool integration
 - **NestJS** (`@platformatic/nestjs`) - Progressive Node.js framework for scalable server-side applications
 

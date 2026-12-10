@@ -924,14 +924,12 @@ test('should properly configure the frontends on their paths if no gateway confi
   const nodeModulesRoot = resolve(import.meta.dirname, './proxy/fixtures/node/node_modules')
   const astroModulesRoot = resolve(import.meta.dirname, './proxy/fixtures/astro/node_modules')
   const nextModulesRoot = resolve(import.meta.dirname, './proxy/fixtures/next/node_modules')
-  const remixModulesRoot = resolve(import.meta.dirname, './proxy/fixtures/remix/node_modules')
 
   await ensureCleanup(t, [
     echoModulesRoot,
     nodeModulesRoot,
     astroModulesRoot,
     nextModulesRoot,
-    remixModulesRoot,
     resolve(import.meta.dirname, './proxy/fixtures/astro/.astro'),
     resolve(import.meta.dirname, './proxy/fixtures/next/.next')
   ])
@@ -955,11 +953,6 @@ test('should properly configure the frontends on their paths if no gateway confi
   // We can't simply specify it in the package.json due to circular dependencies.
   await createDirectory(resolve(nextModulesRoot, '@platformatic'))
   await symlink(resolve(import.meta.dirname, '../../next'), resolve(nextModulesRoot, '@platformatic/next'), 'dir')
-
-  // Make sure there is @platformatic/remix available in the next application.
-  // We can't simply specify it in the package.json due to circular dependencies.
-  await createDirectory(resolve(remixModulesRoot, '@platformatic'))
-  await symlink(resolve(import.meta.dirname, '../../remix'), resolve(remixModulesRoot, '@platformatic/remix'), 'dir')
 
   const runtime = await createGatewayInRuntime(
     t,
@@ -1595,83 +1588,6 @@ test('should rewrite Location headers for proxied applications https', async t =
 
     rawBody.dump()
   }
-})
-
-test('should properly strip runtime basePath from proxied applications', async t => {
-  const remixModulesRoot = resolve(import.meta.dirname, './proxy/fixtures/remix/node_modules')
-
-  await ensureCleanup(t, [remixModulesRoot, resolve(import.meta.dirname, './proxy/fixtures/remix/build')])
-
-  // Make sure there is @platformatic/remix available in the node application.
-  // We can't simply specify it in the package.json due to circular dependencies.
-  await createDirectory(resolve(remixModulesRoot, '@platformatic'))
-  await symlink(resolve(import.meta.dirname, '../../remix'), resolve(remixModulesRoot, '@platformatic/remix'), 'dir')
-
-  const runtime = await createGatewayInRuntime(
-    t,
-    'base-path-no-configuration',
-    {
-      gateway: {
-        refreshTimeout: REFRESH_TIMEOUT,
-        applications: [
-          {
-            id: 'remix'
-          }
-        ]
-      }
-    },
-    [
-      {
-        id: 'remix',
-        path: resolve(import.meta.dirname, './proxy/fixtures/remix')
-      }
-    ],
-    null,
-    {
-      basePath: '/base'
-    },
-    true,
-    async runtimeConfigPath => {
-      const devRuntime = await createRuntime(runtimeConfigPath)
-      await devRuntime.init()
-      await devRuntime.buildApplication('remix')
-      await devRuntime.close()
-    }
-  )
-
-  const { 'composer:0': address } = await runtime.start()
-
-  const { statusCode, body: rawBody } = await request(address, {
-    method: 'GET',
-    path: '/base/remix/'
-  })
-  assert.equal(statusCode, 200)
-
-  const body = await rawBody.text()
-
-  // Check the index works
-  assert.ok(body.match(/Hello from v<!-- -->\d+<\/div>/))
-
-  // Check that asset works
-  const scriptUrl = body.match(/<link rel="modulepreload" href="([a-z0-9.\-_/]+\.js)"\/>/i)[1]
-  assert.ok(scriptUrl.startsWith('/base/remix/'))
-
-  {
-    const { statusCode, headers } = await request(address, {
-      method: 'GET',
-      path: scriptUrl
-    })
-
-    assert.equal(statusCode, 200)
-    assert.ok(headers['content-type'].startsWith('application/javascript'))
-  }
-
-  const gatewayConfig = await runtime.getApplicationMeta('composer', 'getMeta')
-  const remixConfig = await runtime.getApplicationMeta('remix', 'getMeta')
-
-  assert.equal(gatewayConfig.gateway.proxies.remix.prefix, '/remix')
-  assert.equal(gatewayConfig.gateway.proxies.remix.rewritePrefix, '/base/remix/')
-  assert.equal(remixConfig.gateway.prefix, '/base/remix/')
 })
 
 test('should properly handle basePath root for generic applications', async t => {

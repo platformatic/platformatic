@@ -151,4 +151,4 @@ export default createNextConfig({
 - [Migrate from Fastify](../learn/migrations/from-fastify.md) - the same, with Fastify specifics
 - [Migrate to Watt v4](../guides/migrate-v4.md) - update Watt configuration, globals, listeners, interceptors, and application shutdown
 - [Watt Quick Start](/docs/getting-started/quick-start/)
-- [Framework Integration Guides](/docs/guides/frameworks) - Setup guides for Next.js, Astro, Remix, Vite, and more
+- [Framework Integration Guides](/docs/guides/frameworks) - Setup guides for Next.js, Astro, React Router, Vite, and more

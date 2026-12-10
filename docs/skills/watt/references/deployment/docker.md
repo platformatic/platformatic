@@ -54,7 +54,7 @@ second lockfile. Review production pruning and hoisting before narrowing copies.
   `next.standalone: true`, inspect the supported pack command, and retain Watt startup.
   `CMD ["node", "server.js"]` by itself is framework-only hosting, not this Watt deployment.
 - Nuxt/Nitro: copy complete `.output`, including server, public assets, and bundled deps.
-- React Router/Remix/TanStack: copy the actual server/client output and adapter dependencies.
+- React Router/TanStack: copy the actual server/client output and adapter dependencies.
 - Astro: include both server and client output matching its Node adapter.
 - NestJS: preserve compiled app module/shared setup, assets, and `@platformatic/nest`.
   Starting only `dist/main.js` bypasses the dedicated Watt capability.
