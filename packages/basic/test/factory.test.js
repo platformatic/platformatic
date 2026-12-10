@@ -54,16 +54,16 @@ test('flattening is defined over a list of blocks, not a single one', () => {
     properties: {
       module: { type: 'string' },
       vite: { type: 'object', properties: { configFile: { type: 'string' }, ssr: {} } },
-      remix: { type: 'object', properties: { outputDirectory: { type: 'string' } } }
+      reactRouter: { type: 'object', properties: { outputDirectory: { type: 'string' } } }
     }
   }
 
-  const remix = defineCapabilityFactory('@platformatic/remix', schema, { flatten: ['vite', 'remix'] })
+  const reactRouter = defineCapabilityFactory('@platformatic/react-router', schema, { flatten: ['vite', 'reactRouter'] })
 
-  deepStrictEqual(remix({ configFile: './vite.config.ts', outputDirectory: 'build' }), {
-    module: '@platformatic/remix',
+  deepStrictEqual(reactRouter({ configFile: './vite.config.ts', outputDirectory: 'build' }), {
+    module: '@platformatic/react-router',
     vite: { configFile: './vite.config.ts' },
-    remix: { outputDirectory: 'build' }
+    reactRouter: { outputDirectory: 'build' }
   })
 })
 

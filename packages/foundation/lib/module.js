@@ -13,7 +13,6 @@ export const defaultPackageManager = 'npm'
 export const applicationTypes = [
   { name: '@platformatic/nest', label: 'NestJS', dependencies: ['@nestjs/core'] },
   { name: '@platformatic/next', label: 'Next.js', dependencies: ['next'] },
-  { name: '@platformatic/remix', label: 'Remix', dependencies: ['@remix-run/dev'] },
   { name: '@platformatic/astro', label: 'Astro', dependencies: ['astro'] },
   { name: '@platformatic/react-router', label: 'React Router', dependencies: ['@react-router/dev'] },
   { name: '@platformatic/nuxt', label: 'Nuxt', dependencies: ['nuxt'] },

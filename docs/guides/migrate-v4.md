@@ -160,7 +160,9 @@ export default createServiceConfig({
 })
 ```
 
-Each capability exports a factory named after it — `node`, `next`, `vite`, `astro`, `remix`, `nest`, `nitro`, `nuxt`, `reactRouter`, `tanstack`, `service`, `db`, `gateway`. The factory is a convenience, not the format: any capability can be named directly instead, and a capability that ships no factory has to be.
+The legacy `@platformatic/remix` capability is not available in Watt 4. React Router 7, the continuation of Remix v2, is supported through `@platformatic/react-router`; migrating an application requires moving it to React Router, which Watt does not do automatically. See [React Router with Watt 4](../skills/watt/references/frameworks/react-router.md).
+
+Each capability exports a factory named after it — `node`, `next`, `vite`, `astro`, `nest`, `nitro`, `nuxt`, `reactRouter`, `tanstack`, `service`, `db`, `gateway`. The factory is a convenience, not the format: any capability can be named directly instead, and a capability that ships no factory has to be.
 
 ```ts config
 export default {

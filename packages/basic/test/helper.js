@@ -109,7 +109,6 @@ const capabilities = new Set([
   '@platformatic/node',
   '@platformatic/nuxt',
   '@platformatic/react-router',
-  '@platformatic/remix',
   '@platformatic/service',
   '@platformatic/tanstack',
   '@platformatic/vite'

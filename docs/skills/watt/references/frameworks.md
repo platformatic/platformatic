@@ -10,7 +10,6 @@ precedence over shared Vite infrastructure, even when `vite.config.*` is present
 | Standalone `nitro`/`nitropack`, after specific framework checks | `@platformatic/nitro` | [Nitro](frameworks/nitro.md) |
 | `react-router.config.*` or `@react-router/dev` | `@platformatic/react-router` | [React Router](frameworks/react-router.md) |
 | `@tanstack/react-start`; inspect older `@tanstack/start` projects | `@platformatic/tanstack` | [TanStack](frameworks/tanstack.md) |
-| `remix.config.*` or `@remix-run/dev` | `@platformatic/remix` | [Remix](frameworks/remix.md) |
 | `astro.config.*` or `astro` | `@platformatic/astro` | [Astro](frameworks/astro.md) |
 | `nest-cli.json` or `@nestjs/core` | `@platformatic/nest` | [NestJS](frameworks/nestjs.md) |
 | Vite without a more specific match | `@platformatic/vite` | [Vite](frameworks/vite.md) |

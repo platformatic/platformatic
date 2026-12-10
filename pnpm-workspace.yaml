@@ -91,9 +91,8 @@ nodeLinker: hoisted
 # esbuild: with the hoisted linker, a tree containing several esbuild versions can end up with the
 # `esbuild` package and the hoisted `@esbuild/<platform>` binary at different versions, which
 # makes esbuild refuse to start ("Host version ... does not match binary version ...").
-# Keeping a single version avoids the mismatch. Ranges requested in the tree: @remix-run/dev
-# (0.17), @vanilla-extract/integration (0.17-0.19), vite@6 (0.25), vite@8 (0.27-0.28), tsx and
-# nitropack (0.28). Probably removable together with the Remix 2 group below (untested).
+# Keeping a single version avoids the mismatch. Ranges requested in the tree:
+# @vanilla-extract/integration (0.17-0.19), vite@6 (0.25), vite@8 (0.27-0.28), tsx and nitropack (0.28).
 overrides:
   esbuild: 0.28.2
   # schema-utils@4.8.1 requires webpack@^5.112.0, but @nestjs/cli pins 5.106.2.
@@ -101,21 +100,8 @@ overrides:
   'schema-utils@^4.0.0': 4.3.3
   'undici@7.29.0': ^8.5.0
   'undici-oidc-interceptor>undici': ^8.5.0
-  # Remix 2: @remix-run/dev@2.17.5 is the last Remix 2 release and is still needed by the remix
-  # tests. It pins vulnerable ranges that cannot be updated upstream. Remove when dropping Remix 2.
-  #   @platformatic/remix (dev) > @remix-run/react@2.17.5 pins react-router-dom@6.30.4 and
-  #   react-router@6.30.4 exactly
-  'react-router@<6.30.6': 7.18.7
-  'react-router-dom@<6.30.6': 6.30.6
-  #   @platformatic/remix (dev) > @remix-run/dev@2.17.5 > @vanilla-extract/integration@6.5.0
-  #   > vite-node@1.6.1 > vite@^5, which is EOL
+  # Vite 5 is EOL; keep transitive consumers on the supported Vite release.
   'vite@<6.4.4': 8.4.2
-  #   @platformatic/remix (dev) > @remix-run/dev@2.17.5 > remark-mdx-frontmatter@1.1.1
-  #   wants toml@^3 and estree-util-value-to-estree@^1
-  toml: 5.0.1
-  estree-util-value-to-estree: 3.5.0
-  #   @platformatic/remix (dev) > @remix-run/dev@2.17.5 > cacache@17.1.4 > tar@^6
-  'cacache@17>tar': 8.1.5
   # katex: platformatic (dev) > markdownlint-cli2@0.24.2 > markdownlint@0.42.2
   # > micromark-extension-math@3.1.0 wants katex@^0.16, which is vulnerable, and has no newer release.
   'katex@<0.18.2': 0.19.1

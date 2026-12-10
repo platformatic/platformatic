@@ -17,7 +17,6 @@ export const packages = [
   '@platformatic/node',
   '@platformatic/nuxt',
   '@platformatic/react-router',
-  '@platformatic/remix',
   '@platformatic/runtime',
   '@platformatic/scalar-theme',
   '@platformatic/service',

@@ -147,7 +147,7 @@ Since Watt uses Fastify under the hood, the question is: **"What does Watt add t
 - **Service Orchestration**: Run multiple Fastify instances as unified application
 - **Auto-generated APIs**: Database schemas → REST/GraphQL endpoints
 - **Built-in Observability**: Structured logging, metrics, tracing without setup
-- **Framework Integration**: Native support for ten frameworks, including Next.js, Astro, Nuxt, Remix and TanStack Start
+- **Framework Integration**: Native support for multiple frameworks, including Next.js, Astro, Nuxt, React Router and TanStack Start
 - **Unified Configuration**: Single configuration for entire application stack
 
 #### When to Choose Fastify

@@ -17,7 +17,7 @@ Watt transforms complex Node.js application development into a unified experienc
 
 **Full-Stack Web Applications**
 
-- Next.js, Astro, or Remix frontends with Node.js APIs
+- Next.js, Astro, or React Router frontends with Node.js APIs
 - Service-driven applications with complex business logic
 - Need unified deployment of frontend and backend
 
@@ -95,7 +95,7 @@ Watt transforms complex Node.js application development into a unified experienc
 ├────────────────────────────────────────────────────────────────┤
 │ ┌──────────────┐ ┌─────────────┐ ┌─────────────┐ ┌───────────┐ │
 │ │  Gateway     │ │  Frontend   │ │ WebSocket   │ │ Analytics │ │
-│ │ (Entrypoint) │ │  (Remix)    │ │  Service    │ │ Dashboard │ │
+│ │ (Entrypoint) │ │(React Router)│ │  Service    │ │ Dashboard │ │
 │ │              │ │             │ │ (Real-time) │ │  (Vite)   │ │
 │ └──────────────┘ └─────────────┘ └─────────────┘ └───────────┘ │
 │                  ┌─────────────┐ ┌─────────────┐ ┌───────────┐ │
@@ -230,7 +230,7 @@ export default async function  (app) {
 └──────────────┘    │ │ Frontend   │  │   API    │ │
                     │ │  (Next.js/ │  │ Services │ │
                     │ │  Astro/    │  │          │ │
-                    │ │  Remix)    │  │          │ │
+                    │ │ React Router│  │          │ │
                     │ └────────────┘  └──────────┘ │
                     │ ┌────────────┐  ┌──────────┐ │
                     │ │ Fastify    │  │  Assets  │ │
