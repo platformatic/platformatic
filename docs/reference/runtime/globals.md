@@ -316,6 +316,7 @@ const currentContext = sharedContext.get()
 | `getEvents(options?)` | Returns the application `PlatformaticEvents` event emitter. |
 | `registerCloseCallback(callback)` | Registers an asynchronous resource cleanup callback. |
 | `getSendHealthSignal(options?)` | Returns the function used to send a health signal from the application to the runtime. |
+| `getApplicationsHealth(options?)` | Returns the API used to read how busy another application of the runtime is. |
 | `setCustomHealthCheck(healthCheck)` | Sets a custom health check. |
 | `setCustomReadinessCheck(readinessCheck)` | Sets a custom readiness check. |
 
@@ -375,6 +376,33 @@ Health signals are objects with the following properties:
 | `value` | Optional signal value. |
 | `description` | Optional signal description. |
 | `timestamp` | Optional signal timestamp. |
+
+### Applications health API
+
+`getApplicationsHealth()` gives an application the load of any application of the runtime, as measured by the runtime once per second. The runtime publishes it in memory shared with all the workers, so reading it is synchronous and exchanges no messages: it is cheap enough to be done for each request, and it keeps working when the event loop of the application being observed is blocked.
+
+```js
+import { getApplicationsHealth } from '@platformatic/globals'
+
+// Resolve the reader once, for instance when the application starts
+const readFrontendHealth = await getApplicationsHealth().getReader('frontend')
+
+export function isFrontendBusy () {
+  const health = readFrontendHealth()
+  return health !== null && health.workers > 0 && health.elu > 0.9
+}
+```
+
+`getReader(applicationId)` returns a promise of a function `(maxAge?) => health`. The function returns `null` when the runtime has not published anything in the last `maxAge` milliseconds (`5000` by default), which is also the case during the first couple of seconds after the reader is created, and always for an application the runtime does not know. Treat `null` as "unknown", not as "idle". Otherwise it returns an object with the following properties:
+
+| Property | Description |
+| --- | --- |
+| `elu` | Mean event loop utilization of the workers of the application over the last collection interval, between `0` and `1`. |
+| `maxELU` | Highest event loop utilization among the workers of the application, between `0` and `1`. |
+| `workers` | Number of workers the utilization was measured on. It is `0` when the application has no running workers, or none which has been running for more than one collection interval. |
+| `updatedAt` | When the runtime published the data, in milliseconds since the epoch. |
+
+This API is not available in applications started as a separate process with a custom command.
 
 ## Schema and connection metadata setters
 

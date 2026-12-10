@@ -280,6 +280,7 @@ async function proxyPlugin (app, opts) {
     let getUpstream = getCustomHandler(application, 'getUpstream')
     const customRewriteHeaders = getCustomHandler(application, 'rewriteHeaders')
     const customOnError = getCustomHandler(application, 'onError')
+    const customWsRewriteRequestHeaders = getCustomHandler(application, 'wsRewriteRequestHeaders')
     const getHeadersOverride = getCustomHandler(application, 'getHeadersOverride')
     const customPreRewrite = getCustomHandler(application, 'preRewrite')
     const customPreValidation = getCustomHandler(application, 'preValidation')
@@ -357,9 +358,6 @@ async function proxyPlugin (app, opts) {
       handler: proxyHandler,
       preRewrite: customPreRewrite ?? preRewrite,
       preValidation: customPreValidation,
-      wsClientOptions: upgradeAgent
-        ? { agent: upgradeAgent }
-        : undefined,
       // false stops @fastify/http-proxy from registering its catch-all content
       // type parsers, which hand a custom getUpstream an unparsed stream.
       // Without this, supplying a preValidation hook that does nothing is the
@@ -372,6 +370,16 @@ async function proxyPlugin (app, opts) {
       // leave wsUpstream undefined so that getUpstream is used to select the upstream per-connection
       wsUpstream: ws?.upstream ?? (getUpstream ? undefined : wsOrigin),
       wsReconnect: ws?.reconnect,
+      wsBackpressureTimeout: ws?.backpressureTimeout === 'Infinity' ? Infinity : ws?.backpressureTimeout,
+      // Without a custom wsRewriteRequestHeaders, the default of @fastify/http-proxy forwards only the cookie of
+      // the upgrade request.
+      wsClientOptions:
+        upgradeAgent || customWsRewriteRequestHeaders
+          ? {
+              ...(upgradeAgent ? { agent: upgradeAgent } : {}),
+              ...(customWsRewriteRequestHeaders ? { rewriteRequestHeaders: customWsRewriteRequestHeaders } : {})
+            }
+          : undefined,
       wsHooks: {
         onConnect: (...args) => {
           // The gauge counts links, not callbacks. A proxied link is torn down

@@ -393,7 +393,8 @@ export interface Entity<EntityFields = any> {
    */
   camelCasedFields: { [columnName: string]: DBEntityField },
   /**
-   * Relations with other database entities.
+   * Relations with other database entities, one for each column of a foreign key.
+   * A relation listed in `ignoreRelationColumns` carries `ignored: true`.
    */
   relations: any[],
   /**
@@ -520,6 +521,16 @@ export interface SQLMapperPluginOptions extends BasePoolOptions {
     } | boolean
   },
   /**
+   * Foreign key columns that the generated REST and GraphQL APIs do not navigate.
+   * The relation stays in `entity.relations`, marked with `ignored: true`.
+   * Without `table` an entry applies to that column in every table.
+   */
+  ignoreRelationColumns?: Array<{
+    column: string,
+    table?: string,
+    schema?: string
+  }>,
+  /**
    * For each entity name (like `Page`) you can customize any of the entity API function. Your custom function will receive the original function as first parameter, and then all the other parameters passed to it.
    */
   hooks?: {
@@ -600,6 +611,9 @@ export namespace errors {
   export const SpecifyProtocolError: () => FastifyError
   export const ConnectionStringRequiredError: () => FastifyError
   export const TableMustBeAStringError: (table: any) => FastifyError
+  export const IgnoredRelationColumnNotFoundError: (entry: string) => FastifyError
+  export const IgnoredRelationColumnInvalidError: (entry: string) => FastifyError
+  export const IgnoredRelationColumnAmbiguousError: (entry: string, schemas: string) => FastifyError
   export const UnknownFieldError: (key: string) => FastifyError
   export const InputNotProvidedError: () => FastifyError
   export const UnsupportedWhereClauseError: (where: string) => FastifyError

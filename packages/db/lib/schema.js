@@ -228,6 +228,21 @@ export const db = {
         type: 'boolean'
       }
     },
+    ignoreRelationColumns: {
+      type: 'array',
+      description:
+        'Foreign key columns that the generated REST and GraphQL APIs do not navigate. Without "table" an entry applies to that column in every table.',
+      items: {
+        type: 'object',
+        properties: {
+          column: { type: 'string' },
+          table: { type: 'string' },
+          schema: { type: 'string' }
+        },
+        required: ['column'],
+        additionalProperties: false
+      }
+    },
     limit: {
       type: 'object',
       properties: {

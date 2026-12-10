@@ -229,6 +229,10 @@ export interface PlatformaticGatewayConfig {
             compression?: boolean;
             ws?: {
               upstream?: string;
+              /**
+               * Milliseconds a WebSocket link may flush nothing, while the gateway holds back one side for the other, before the gateway drops it. "Infinity" never drops a stalled link. When unset, the default of @fastify/http-proxy applies.
+               */
+              backpressureTimeout?: number | "Infinity";
               reconnect?: {
                 pingInterval?: number;
                 maxReconnectionRetries?: number;

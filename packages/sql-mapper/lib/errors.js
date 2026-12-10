@@ -15,6 +15,18 @@ export const TableMustBeAStringError = createError(
   `${ERROR_PREFIX}_TABLE_MUST_BE_A_STRING`,
   'Table must be a string, got %s'
 )
+export const IgnoredRelationColumnNotFoundError = createError(
+  `${ERROR_PREFIX}_IGNORED_RELATION_COLUMN_NOT_FOUND`,
+  'ignoreRelationColumns: %s matches no foreign key column'
+)
+export const IgnoredRelationColumnInvalidError = createError(
+  `${ERROR_PREFIX}_IGNORED_RELATION_COLUMN_INVALID`,
+  'ignoreRelationColumns must be a list of entries with a "column" and optionally a "table" and a "schema", all strings. Got %s'
+)
+export const IgnoredRelationColumnAmbiguousError = createError(
+  `${ERROR_PREFIX}_IGNORED_RELATION_COLUMN_AMBIGUOUS`,
+  'ignoreRelationColumns: %s matches a table in more than one schema (%s). Add "schema" to the entry'
+)
 export const UnknownFieldError = createError(`${ERROR_PREFIX}_UNKNOWN_FIELD`, 'Unknown field %s')
 export const InputNotProvidedError = createError(`${ERROR_PREFIX}_INPUT_NOT_PROVIDED`, 'Input not provided.')
 export const CannotAccessDatabaseFileError = createError(

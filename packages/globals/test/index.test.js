@@ -66,6 +66,7 @@ test('getters should return global fields', () => {
     sharedContext: {},
     management: {},
     sendHealthSignal: () => {},
+    applicationsHealth: { getReader: async () => () => null },
     tracingReady: Promise.resolve(),
     tracerProvider: {},
     notifyConfig: () => {}
@@ -124,6 +125,7 @@ test('getters should return global fields', () => {
   strictEqual(globals.getSharedContext(), values.sharedContext)
   strictEqual(globals.getManagement(), values.management)
   strictEqual(globals.getSendHealthSignal(), values.sendHealthSignal)
+  strictEqual(globals.getApplicationsHealth(), values.applicationsHealth)
   strictEqual(globals.getTracingReady(), values.tracingReady)
   strictEqual(globals.getTracerProvider(), values.tracerProvider)
   strictEqual(globals.getNotifyConfig(), values.notifyConfig)

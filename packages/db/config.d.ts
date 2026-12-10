@@ -265,6 +265,14 @@ export interface PlatformaticDatabaseConfig {
     ignore?: {
       [k: string]: boolean;
     };
+    /**
+     * Foreign key columns that the generated REST and GraphQL APIs do not navigate. Without "table" an entry applies to that column in every table.
+     */
+    ignoreRelationColumns?: {
+      column: string;
+      table?: string;
+      schema?: string;
+    }[];
     limit?: {
       default?: number;
       max?: number;

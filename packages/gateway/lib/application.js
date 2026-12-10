@@ -7,7 +7,7 @@ import { fetchOpenApiSchema } from './commands/openapi-fetch-schemas.js'
 import { gatewayHook } from './gateway-hook.js'
 import { openApiGateway, openApiGenerator } from './openapi-generator.js'
 import { proxy } from './proxy.js'
-import { isFetchable } from './utils.js'
+import { defaultPassthroughContentTypes, isFetchable } from './utils.js'
 
 async function detectApplicationsUpdate ({ app, applications, fetchOpenApiSchema }) {
   let changed
@@ -151,8 +151,7 @@ export async function platformaticGateway (app, capability) {
   await app.register(gatewayHook)
 
   // Register pass-through content type parsers from config
-  const passthroughTypes = config.gateway.passthroughContentTypes ||
-                          ['multipart/form-data', 'application/octet-stream']
+  const passthroughTypes = config.gateway.passthroughContentTypes || defaultPassthroughContentTypes
   for (const contentType of passthroughTypes) {
     if (!app.hasContentTypeParser(contentType)) {
       app.addContentTypeParser(contentType, function (req, body, done) {
