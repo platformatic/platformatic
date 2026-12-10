@@ -24,7 +24,7 @@
   "devDependencies": {
     "@platformatic/runtime": "workspace:*",
     "@platformatic/service": "workspace:*",
-    "cleaner-spec-reporter": "^2.0.0",
+    "cleaner-spec-reporter": "^3.0.0",
     "eslint": "10",
     "execa": "^10.0.0",
     "neostandard": "^0.14.0",

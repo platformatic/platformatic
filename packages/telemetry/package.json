@@ -19,7 +19,7 @@
     "@databases/pg": "^6.0.0",
     "@opentelemetry/instrumentation-express": "0.74.1",
     "@opentelemetry/instrumentation-pg": "0.79.1",
-    "cleaner-spec-reporter": "^2.0.0",
+    "cleaner-spec-reporter": "^3.0.0",
     "express": "^5.1.0",
     "fastify": "^5.0.0",
     "neostandard": "^0.14.0",
