@@ -248,8 +248,8 @@ importers:
         specifier: ^7.0.0
         version: 7.4.14(@types/node@26.6.11)(db0@0.3.4(better-sqlite3@13.0.3)(mysql2@3.24.6(@types/node@26.6.11)))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       cookie:
         specifier: ^2.0.1
         version: 2.0.2
@@ -321,8 +321,8 @@ importers:
         version: 8.23.1
     devDependencies:
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -361,8 +361,8 @@ importers:
         specifier: ^12.0.0
         version: 12.0.0
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -392,8 +392,8 @@ importers:
         specifier: ^12.0.0
         version: 12.0.0
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -438,8 +438,8 @@ importers:
         specifier: workspace:*
         version: link:../service
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -469,8 +469,8 @@ importers:
         version: link:../create-wattpm
     devDependencies:
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -539,8 +539,8 @@ importers:
         specifier: ^12.0.0
         version: 12.0.0
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       cross-env:
         specifier: ^10.0.0
         version: 10.1.0
@@ -699,8 +699,8 @@ importers:
         specifier: ^12.0.0
         version: 12.0.0
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -772,8 +772,8 @@ importers:
         specifier: workspace:*
         version: link:../sql-mapper
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -821,8 +821,8 @@ importers:
         version: 6.0.1
     devDependencies:
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -897,8 +897,8 @@ importers:
         specifier: ^12.0.0
         version: 12.0.0
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1057,8 +1057,8 @@ importers:
         specifier: ^12.0.0
         version: 12.0.0
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       dedent:
         specifier: ^1.5.1
         version: 1.7.2
@@ -1130,8 +1130,8 @@ importers:
         specifier: ^12.0.0
         version: 12.0.0
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1161,8 +1161,8 @@ importers:
         specifier: ^26.0.0
         version: 26.6.11
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1195,8 +1195,8 @@ importers:
         specifier: ^26.0.0
         version: 26.6.11
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1226,8 +1226,8 @@ importers:
         version: 0.3.0(@platformatic/prom-client@2.0.0)
     devDependencies:
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1281,8 +1281,8 @@ importers:
         specifier: workspace:*
         version: link:../service
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1363,8 +1363,8 @@ importers:
         specifier: ^19.1.7
         version: 19.3.0(@types/react@19.3.3)
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1421,8 +1421,8 @@ importers:
         specifier: workspace:*
         version: link:../service
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1482,8 +1482,8 @@ importers:
         specifier: workspace:*
         version: link:../service
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1549,8 +1549,8 @@ importers:
         specifier: workspace:*
         version: link:../service
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1622,8 +1622,8 @@ importers:
         specifier: ^19.1.7
         version: 19.3.0(@types/react@19.3.3)
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1707,8 +1707,8 @@ importers:
         specifier: ^19.1.7
         version: 19.3.0(@types/react@19.3.3)
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1897,8 +1897,8 @@ importers:
         specifier: ^12.0.0
         version: 12.0.0
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1948,8 +1948,8 @@ importers:
   packages/scalar-theme:
     devDependencies:
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
 
   packages/service:
     dependencies:
@@ -2084,8 +2084,8 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -2142,8 +2142,8 @@ importers:
         specifier: workspace:*
         version: link:../sql-mapper
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -2212,8 +2212,8 @@ importers:
         specifier: workspace:*
         version: link:../telemetry
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -2252,8 +2252,8 @@ importers:
         specifier: workspace:*
         version: link:../sql-mapper
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       dtsgenerator:
         specifier: ^4.0.0
         version: 4.0.4(supports-color@10.2.2)
@@ -2316,8 +2316,8 @@ importers:
         specifier: ^1.10.0
         version: 1.10.0
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -2389,8 +2389,8 @@ importers:
         specifier: workspace:*
         version: link:../sql-mapper
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -2450,8 +2450,8 @@ importers:
         specifier: ^6.0.0
         version: 6.3.1(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -2559,8 +2559,8 @@ importers:
         specifier: 0.79.1
         version: 0.79.1(@opentelemetry/api@1.10.0)(supports-color@10.2.2)
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       express:
         specifier: ^5.1.0
         version: 5.3.0(supports-color@10.2.2)
@@ -2608,8 +2608,8 @@ importers:
         specifier: workspace:*
         version: link:../service
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -2675,8 +2675,8 @@ importers:
         specifier: workspace:*
         version: link:../node
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -2779,8 +2779,8 @@ importers:
         specifier: workspace:*
         version: link:../node
       cleaner-spec-reporter:
-        specifier: ^2.0.0
-        version: 2.0.1
+        specifier: ^3.0.0
+        version: 3.0.1
       eslint:
         specifier: '10'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -7230,9 +7230,9 @@ packages:
     resolution: {integrity: sha512-4diC9HaTE+KRAMWhDhrGOECgWZxoevMc5TlkObMqNSsVU62PYzXZ/SMTjzyGAFF1YusgxGcSWTEXBhp0CPwQ1A==}
     engines: {node: '>=6'}
 
-  cleaner-spec-reporter@2.0.1:
-    resolution: {integrity: sha512-ayqqK85LkMwAZIRnL0WiLG8HU5gjmq9XNKpUK4F8xE1ydnJM/E6qbaYflOyhSUmxleC0wFJnzCHE8VNh5npnIA==}
-    engines: {node: '>= 22.21.0'}
+  cleaner-spec-reporter@3.0.1:
+    resolution: {integrity: sha512-rufikKjPug56jOgr17HMv2HyAudEKCSs6USzmq/s218uDjGdWlDCDUi2WxMg4xDS9vf1MO7gPbVyx+o/JRZ39A==}
+    engines: {node: '>= 24.0.0'}
 
   cli-cursor@3.1.0:
     resolution: {integrity: sha512-I/zHAwsKf9FqGoXM4WWRACob9+SNukZTd94DWF57E4toouRulbCxcUh6RKUEOQlYTHJnzkPMySvPNaaSLNfLZw==}
@@ -17628,7 +17628,7 @@ snapshots:
 
   clean-stack@2.2.0: {}
 
-  cleaner-spec-reporter@2.0.1: {}
+  cleaner-spec-reporter@3.0.1: {}
 
   cli-cursor@3.1.0:
     dependencies:
