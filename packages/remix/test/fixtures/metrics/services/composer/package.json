@@ -1,6 +1,0 @@
-{
-  "name": "gateway",
-  "dependencies": {
-    "@platformatic/gateway": ">=3.0.0"
-  }
-}

@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/itc",
-  "version": "3.81.0",
+  "version": "4.0.0-alpha.3",
   "description": "Platformatic ITC",
   "main": "lib/index.js",
   "type": "module",
@@ -37,6 +37,6 @@
     "@watchable/unpromise": "^1.0.2"
   },
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=24.20.0"
   }
 }

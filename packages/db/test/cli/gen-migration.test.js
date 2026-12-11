@@ -12,10 +12,11 @@ import { getConnectionInfo } from '../helper.js'
 
 test('generates next file correctly with empty dir', async t => {
   const cwd = await mkdtemp(join(tmpdir(), 'gen-migration-test-'))
-  const configFilePath = join(cwd, 'gen-migration.json')
+  const configFilePath = join(cwd, 'watt.config.mjs')
   const migrationsDirPath = join(cwd, 'migrations')
 
   const config = {
+    module: '@platformatic/db',
     server: {
       hostname: '127.0.0.1',
       port: 0,
@@ -29,7 +30,8 @@ test('generates next file correctly with empty dir', async t => {
     }
   }
 
-  await writeFile(configFilePath, JSON.stringify(config))
+  // The configuration is a program, so it is written as one.
+  await writeFile(configFilePath, `export default ${JSON.stringify(config, null, 2)}\n`)
   await createDirectory(migrationsDirPath)
 
   const logger = pino({ level: 'fatal' })
@@ -43,10 +45,11 @@ test('generates next file correctly with empty dir', async t => {
 
 test('generates next file correctly with existing files', async t => {
   const cwd = await mkdtemp(join(tmpdir(), 'gen-migration-test-'))
-  const configFilePath = join(cwd, 'gen-migration.json')
+  const configFilePath = join(cwd, 'watt.config.mjs')
   const migrationsDirPath = join(cwd, 'migrations')
 
   const config = {
+    module: '@platformatic/db',
     server: {
       hostname: '127.0.0.1',
       port: 0,
@@ -60,7 +63,8 @@ test('generates next file correctly with existing files', async t => {
     }
   }
 
-  await writeFile(configFilePath, JSON.stringify(config))
+  // The configuration is a program, so it is written as one.
+  await writeFile(configFilePath, `export default ${JSON.stringify(config, null, 2)}\n`)
   await createDirectory(migrationsDirPath)
 
   const logger = pino({ level: 'fatal' })
@@ -77,9 +81,10 @@ test('generates next file correctly with existing files', async t => {
 
 test('throws if there is no migrations in the config', async t => {
   const cwd = await mkdtemp(join(tmpdir(), 'gen-migration-test-'))
-  const configFilePath = join(cwd, 'gen-migration.json')
+  const configFilePath = join(cwd, 'watt.config.mjs')
 
   const config = {
+    module: '@platformatic/db',
     server: {
       hostname: '127.0.0.1',
       port: 0
@@ -89,7 +94,8 @@ test('throws if there is no migrations in the config', async t => {
     }
   }
 
-  await writeFile(configFilePath, JSON.stringify(config))
+  // The configuration is a program, so it is written as one.
+  await writeFile(configFilePath, `export default ${JSON.stringify(config, null, 2)}\n`)
 
   let errorMessage = ''
   const logger = {
@@ -108,10 +114,11 @@ test('throws if there is no migrations in the config', async t => {
 
 test('creates the migrations directory if it does not exist', async t => {
   const cwd = await mkdtemp(join(tmpdir(), 'gen-migration-test-'))
-  const configFilePath = join(cwd, 'gen-migration.json')
+  const configFilePath = join(cwd, 'watt.config.mjs')
   const migrationsDirPath = join(cwd, 'nested', 'migrations')
 
   const config = {
+    module: '@platformatic/db',
     server: {
       hostname: '127.0.0.1',
       port: 0,
@@ -125,7 +132,8 @@ test('creates the migrations directory if it does not exist', async t => {
     }
   }
 
-  await writeFile(configFilePath, JSON.stringify(config))
+  // The configuration is a program, so it is written as one.
+  await writeFile(configFilePath, `export default ${JSON.stringify(config, null, 2)}\n`)
 
   let errorMessage = ''
   const logger = pino({ level: 'fatal' })
@@ -144,14 +152,24 @@ test('creates the migrations directory if it does not exist', async t => {
 
 const context = { colorette: { bold: str => str } }
 
+// The configuration is a program, so it is written as one.
+async function writeConfig (configFilePath, config) {
+  await writeFile(configFilePath, `export default ${JSON.stringify(config, null, 2)}\n`)
+}
+
+async function readConfig (configFilePath) {
+  return JSON.parse((await readFile(configFilePath, 'utf8')).replace(/^export default /, ''))
+}
+
 async function setupTimestampNaming (t, db = { connectionString: 'sqlite://db.sqlite' }) {
   const cwd = await mkdtemp(join(tmpdir(), 'gen-migration-test-'))
   t.after(() => rm(cwd, { recursive: true, force: true }))
 
-  const configFilePath = join(cwd, 'gen-migration.json')
+  const configFilePath = join(cwd, 'watt.config.mjs')
   const migrationsDirPath = join(cwd, 'migrations')
 
   const config = {
+    module: '@platformatic/db',
     server: {
       hostname: '127.0.0.1',
       port: 0,
@@ -164,7 +182,7 @@ async function setupTimestampNaming (t, db = { connectionString: 'sqlite://db.sq
     }
   }
 
-  await writeFile(configFilePath, JSON.stringify(config))
+  await writeConfig(configFilePath, config)
 
   const errors = []
   const logger = pino({ level: 'fatal' })
@@ -425,11 +443,11 @@ test('naming: "timestamp" files are applied in version order after the numbered 
 
 test('the default naming does not change', async t => {
   const { configFilePath, logger, errors, migrationFiles } = await setupTimestampNaming(t)
-  const config = JSON.parse(await readFile(configFilePath, 'utf8'))
+  const config = await readConfig(configFilePath)
 
   for (const naming of [undefined, 'sequence']) {
     config.migrations.naming = naming
-    await writeFile(configFilePath, JSON.stringify(config))
+    await writeConfig(configFilePath, config)
     await createMigrations(logger, configFilePath, [], context)
   }
 
@@ -439,9 +457,9 @@ test('the default naming does not change', async t => {
 
 test('an unknown naming is refused by the configuration schema', async t => {
   const { configFilePath, logger, errors } = await setupTimestampNaming(t)
-  const config = JSON.parse(await readFile(configFilePath, 'utf8'))
+  const config = await readConfig(configFilePath)
   config.migrations.naming = 'date'
-  await writeFile(configFilePath, JSON.stringify(config))
+  await writeConfig(configFilePath, config)
 
   await assert.rejects(createMigrations(logger, configFilePath, [], context), /naming/)
   assert.deepEqual(errors, [])

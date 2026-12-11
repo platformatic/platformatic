@@ -1,7 +1,5 @@
-import { loadConfiguration } from '@platformatic/foundation'
-import { transform } from '../config.js'
 import { getStatus } from '../migrator.js'
-import { schema } from '../schema.js'
+import { resolveCommandConfiguration } from './configuration.js'
 
 const labels = {
   applied: 'applied',
@@ -24,9 +22,9 @@ function formatStatus ({ databaseVersion, migrations }) {
   ].join('\n')
 }
 
-export async function migrationsStatus (logger, configFile, args, context) {
+export async function migrationsStatus (logger, configuration, args, context) {
   const { parseArgs, logFatalError } = context
-  const config = await loadConfiguration(configFile, schema, { transform })
+  const config = await resolveCommandConfiguration(configuration, context)
 
   const {
     values: { json }

@@ -52,23 +52,6 @@
       "allowedVersions": "<17"
     },
     {
-      // undici 8 is only used on v4 (#5124). Keep main (v3) on undici 7 until v4 is merged.
-      "matchPackageNames": ["undici"],
-      "allowedVersions": "<8"
-    },
-    {
-      // undici-thread-interceptor 2 is only used on v4 (#5124). Keep main (v3) on undici-thread-interceptor 1 until v4 is merged.
-      "matchPackageNames": ["undici-thread-interceptor"],
-      "allowedVersions": "<2"
-    },
-    {
-      // Remix 2 requires react-router-dom v6. Block major updates of
-      // react-router and react-router-dom (including pnpm overrides) while on Remix 2.
-      "matchPackageNames": ["react-router", "react-router-dom"],
-      "matchUpdateTypes": ["major"],
-      "enabled": false
-    },
-    {
       "matchUpdateTypes": [
         "minor",
         "patch",

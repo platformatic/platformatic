@@ -32,7 +32,7 @@ export function normalizePrefix (prefix) {
  * @returns {boolean}
  */
 export function isFetchable (application) {
-  return Boolean((application?.openapi && application.openapi.url) || (application?.graphql && !application.graphql.file))
+  return Boolean(application?.openapi && application.openapi.url)
 }
 
 // The headers that describe a connection rather than the response received on it (RFC 9110, section 7.6.1).

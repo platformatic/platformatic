@@ -9,6 +9,5 @@ export default [
     'test/fixtures/*/dist/**/*',
     '**/dist/*',
     'tmp/**/*',
-    'test/proxy/fixtures/remix/app/**'
   ])
 ]
