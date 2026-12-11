@@ -85,7 +85,7 @@ test('subscription - crud', async t => {
     }`
     client.write(
       JSON.stringify({
-        id: 1,
+        id: 2,
         type: 'start',
         payload: {
           query
@@ -180,7 +180,7 @@ test('subscription - crud', async t => {
     const [chunk] = (await messages.next()).value
     const data = JSON.parse(chunk)
     same(data, {
-      id: '1',
+      id: 2,
       type: 'data',
       payload: {
         data: {
