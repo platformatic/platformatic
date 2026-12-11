@@ -69,7 +69,7 @@ test('subscription - crud when there is a primary key to be camelised', async t 
     }`
     client.write(
       JSON.stringify({
-        pageId: 1,
+        id: 1,
         type: 'start',
         payload: {
           query
@@ -86,7 +86,7 @@ test('subscription - crud when there is a primary key to be camelised', async t 
     }`
     client.write(
       JSON.stringify({
-        pageId: 1,
+        id: 2,
         type: 'start',
         payload: {
           query
@@ -119,6 +119,7 @@ test('subscription - crud when there is a primary key to be camelised', async t 
     const [chunk] = (await messages.next()).value
     const data = JSON.parse(chunk)
     same(data, {
+      id: 1,
       type: 'data',
       payload: {
         data: {
@@ -149,6 +150,7 @@ test('subscription - crud when there is a primary key to be camelised', async t 
     const [chunk] = (await messages.next()).value
     const data = JSON.parse(chunk)
     same(data, {
+      id: 1,
       type: 'data',
       payload: {
         data: {
@@ -179,6 +181,7 @@ test('subscription - crud when there is a primary key to be camelised', async t 
     const [chunk] = (await messages.next()).value
     const data = JSON.parse(chunk)
     same(data, {
+      id: 2,
       type: 'data',
       payload: {
         data: {
