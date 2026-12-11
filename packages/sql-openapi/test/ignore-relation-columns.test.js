@@ -1,7 +1,7 @@
 import sqlMapper from '@platformatic/sql-mapper'
 import camelcase from 'camelcase'
 import fastify from 'fastify'
-import { deepEqual, equal } from 'node:assert/strict'
+import { deepEqual, equal, match, rejects } from 'node:assert/strict'
 import { test } from 'node:test'
 import sqlOpenAPI from '../index.js'
 import { clear, connInfo, isSQLite } from './helper.js'
@@ -37,8 +37,8 @@ async function createTables (db, sql) {
     (11, 1, 101, 7, 'a'), (12, 1, 102, 7, 'b'), (13, 1, 102, NULL, 'c'), (21, 2, 1, NULL, 'd');`)
 }
 
-async function setup (t, mapperOptions = {}) {
-  const app = fastify()
+async function setup (t, mapperOptions = {}, openapiOptions = {}, fastifyOptions = {}) {
+  const app = fastify(fastifyOptions)
   app.register(sqlMapper, {
     ...connInfo,
     async onDatabaseLoad (db, sql) {
@@ -47,7 +47,7 @@ async function setup (t, mapperOptions = {}) {
     },
     ...mapperOptions
   })
-  app.register(sqlOpenAPI)
+  app.register(sqlOpenAPI, openapiOptions)
   t.after(() => app.close())
   await app.ready()
   return app
@@ -63,6 +63,15 @@ function navigationPaths (spec) {
   return Object.keys(spec.paths)
     .filter(path => /^\/(posts|authors|categories)\/\{id\}\/.+/.test(path))
     .sort()
+}
+
+// A logger that keeps the errors it is given, to read the router error that
+// the plugin logs before it throws its own.
+function errorLog () {
+  const lines = []
+  const logger = { level: 'error', stream: { write: line => lines.push(JSON.parse(line)) } }
+  const duplicated = () => lines.filter(line => line.err?.code === 'FST_ERR_DUPLICATED_ROUTE').map(line => line.err.message)
+  return { logger, duplicated }
 }
 
 function ids (rows) {
@@ -316,4 +325,385 @@ test('an ignored relation can reference a table without naming its column', { sk
 
   deepEqual(navigationPaths(spec), [])
   equal(Number((await getJSON(app, '/posts/11')).authorId), 101)
+})
+
+test('countIgnoredRelations false names the reverse route as if the ignored relation did not exist', async t => {
+  const app = await setup(t, { ignoreRelationColumns: [{ column: 'org_id' }] }, { countIgnoredRelations: false })
+  const spec = await getJSON(app, '/documentation/json')
+
+  deepEqual(navigationPaths(spec), [
+    '/authors/{id}/posts',
+    '/categories/{id}/posts',
+    '/posts/{id}/author',
+    '/posts/{id}/category'
+  ])
+  equal(spec.paths['/authors/{id}/posts'].get.operationId, 'getPostsForAuthor')
+
+  deepEqual(ids(await getJSON(app, '/authors/101/posts')), [11])
+  deepEqual(ids(await getJSON(app, '/authors/102/posts')), [12, 13])
+  deepEqual(ids(await getJSON(app, '/authors/1/posts')), [21])
+  equal((await app.inject({ method: 'GET', url: '/authors/102/postAuthorId' })).statusCode, 404)
+  equal((await app.inject({ method: 'GET', url: '/authors/102/postOrgId' })).statusCode, 404)
+})
+
+test('countIgnoredRelations false gives the plain name whichever column of the key is ignored', async t => {
+  for (const [column, forward] of [
+    ['org_id', '/posts/{id}/author'],
+    ['author_id', '/posts/{id}/org']
+  ]) {
+    const app = await setup(t, { ignoreRelationColumns: [{ column }] }, { countIgnoredRelations: false })
+    const spec = await getJSON(app, '/documentation/json')
+
+    deepEqual(
+      navigationPaths(spec),
+      ['/authors/{id}/posts', '/categories/{id}/posts', forward, '/posts/{id}/category'].sort(),
+      column
+    )
+    await app.close()
+  }
+})
+
+test('countIgnoredRelations true or left out gives the same document', async t => {
+  const mapperOptions = { ignoreRelationColumns: [{ column: 'org_id' }] }
+  const leftOut = await setup(t, mapperOptions)
+  const explicit = await setup(t, mapperOptions, { countIgnoredRelations: true })
+
+  deepEqual(await getJSON(explicit, '/documentation/json'), await getJSON(leftOut, '/documentation/json'))
+})
+
+test('countIgnoredRelations false changes no path when no relation is ignored', async t => {
+  const byDefault = await setup(t)
+  const withOption = await setup(t, {}, { countIgnoredRelations: false })
+
+  deepEqual(
+    navigationPaths(await getJSON(withOption, '/documentation/json')),
+    navigationPaths(await getJSON(byDefault, '/documentation/json'))
+  )
+})
+
+test('countIgnoredRelations false leaves no route when every column of the key is ignored', async t => {
+  const app = await setup(
+    t,
+    { ignoreRelationColumns: [{ column: 'org_id' }, { table: 'posts', column: 'author_id' }] },
+    { countIgnoredRelations: false }
+  )
+
+  deepEqual(navigationPaths(await getJSON(app, '/documentation/json')), ['/categories/{id}/posts', '/posts/{id}/category'])
+})
+
+test('countIgnoredRelations false keeps the column names while two relations to the table are navigated', async t => {
+  // posts has three relations to authors: author_id and org_id from the
+  // composite key, and reviewer_id.
+  async function onDatabaseLoad (db, sql) {
+    await clear(db, sql)
+    await db.query(sql`CREATE TABLE authors (
+      id INTEGER PRIMARY KEY,
+      org_id INTEGER NOT NULL,
+      UNIQUE (id, org_id)
+    );`)
+    await db.query(sql`CREATE TABLE posts (
+      id INTEGER PRIMARY KEY,
+      org_id INTEGER NOT NULL,
+      author_id INTEGER NOT NULL,
+      reviewer_id INTEGER,
+      CONSTRAINT posts_author_fk FOREIGN KEY (author_id, org_id) REFERENCES authors (id, org_id),
+      CONSTRAINT posts_reviewer_fk FOREIGN KEY (reviewer_id) REFERENCES authors (id)
+    );`)
+  }
+  const app = await setup(
+    t,
+    { onDatabaseLoad, ignoreRelationColumns: [{ column: 'org_id' }] },
+    { countIgnoredRelations: false }
+  )
+  const spec = await getJSON(app, '/documentation/json')
+
+  deepEqual(
+    Object.keys(spec.paths).filter(path => /^\/authors\/\{id\}\/.+/.test(path)).sort(),
+    ['/authors/{id}/postAuthorId', '/authors/{id}/postReviewerId']
+  )
+})
+
+// The tables of 'a reverse route keeps its number when the relation before it
+// is ignored', replayed in a fixed order: post_author_id gives authors the
+// reverse route "postAuthorId", so the route of posts.author_id is
+// "postAuthorId2" by default.
+async function numberedSetup (t, mapperOptions, openapiOptions, order = ['authors', 'post_author_id', 'posts']) {
+  async function onDatabaseLoad (db, sql) {
+    await clear(db, sql)
+    await db.query(sql`CREATE TABLE authors (
+      id INTEGER PRIMARY KEY
+    );`)
+    await db.query(sql`CREATE TABLE post_author_id (
+      id INTEGER PRIMARY KEY,
+      owner_id INTEGER NOT NULL,
+      CONSTRAINT post_author_id_owner_fk FOREIGN KEY (owner_id) REFERENCES authors (id)
+    );`)
+    await db.query(sql`CREATE TABLE posts (
+      id INTEGER PRIMARY KEY,
+      author_id INTEGER NOT NULL,
+      reviewer_id INTEGER,
+      CONSTRAINT posts_author_fk FOREIGN KEY (author_id) REFERENCES authors (id),
+      CONSTRAINT posts_reviewer_fk FOREIGN KEY (reviewer_id) REFERENCES authors (id)
+    );`)
+    await db.query(sql`INSERT INTO authors (id) VALUES (101);`)
+    await db.query(sql`INSERT INTO posts (id, author_id) VALUES (11, 101);`)
+  }
+  const first = await setup(t, { onDatabaseLoad })
+  const dbschema = JSON.parse(JSON.stringify(first.platformatic.dbschema))
+  await first.close()
+  dbschema.sort((a, b) => order.indexOf(a.table) - order.indexOf(b.table))
+  return setup(t, { onDatabaseLoad, dbschema, ...mapperOptions }, openapiOptions)
+}
+
+function authorPaths (spec) {
+  return Object.keys(spec.paths)
+    .filter(path => /^\/authors\/\{id\}\/.+/.test(path))
+    .sort()
+}
+
+test('countIgnoredRelations false renames a route that has a number by default', async t => {
+  const mapperOptions = { ignoreRelationColumns: [{ table: 'posts', column: 'reviewer_id' }] }
+  const byDefault = await numberedSetup(t, mapperOptions)
+  deepEqual(authorPaths(await getJSON(byDefault, '/documentation/json')), [
+    '/authors/{id}/postAuthorId',
+    '/authors/{id}/postAuthorId2'
+  ])
+  await byDefault.close()
+
+  const app = await numberedSetup(t, mapperOptions, { countIgnoredRelations: false })
+  deepEqual(authorPaths(await getJSON(app, '/documentation/json')), [
+    '/authors/{id}/postAuthorId',
+    '/authors/{id}/posts'
+  ])
+  deepEqual(ids(await getJSON(app, '/authors/101/posts')), [11])
+  await app.close()
+
+  // An ignoreRoutes entry written for the numbered default path still hides it.
+  const hidden = await numberedSetup(t, mapperOptions, {
+    countIgnoredRelations: false,
+    ignoreRoutes: [{ method: 'GET', path: '/authors/{id}/postAuthorId2' }]
+  })
+  deepEqual(authorPaths(await getJSON(hidden, '/documentation/json')), ['/authors/{id}/postAuthorId'])
+  equal((await hidden.inject({ method: 'GET', url: '/authors/101/posts' })).statusCode, 404)
+})
+
+test('countIgnoredRelations false keeps the number of the route of a single foreign key', async t => {
+  // With posts first, the route of post_author_id.owner_id, its only foreign
+  // key, is "postAuthorId2": it has the name of its table and a number.
+  const order = ['authors', 'posts', 'post_author_id']
+  const byDefault = await numberedSetup(t, {}, {}, order)
+  const defaultPaths = authorPaths(await getJSON(byDefault, '/documentation/json'))
+  await byDefault.close()
+  deepEqual(defaultPaths, ['/authors/{id}/postAuthorId', '/authors/{id}/postAuthorId2', '/authors/{id}/postReviewerId'])
+
+  const app = await numberedSetup(t, {}, { countIgnoredRelations: false }, order)
+  deepEqual(authorPaths(await getJSON(app, '/documentation/json')), defaultPaths)
+  await app.close()
+
+  // With posts.reviewer_id ignored, posts.author_id takes the plain name and
+  // the route of post_author_id keeps its number.
+  const renamed = await numberedSetup(
+    t,
+    { ignoreRelationColumns: [{ table: 'posts', column: 'reviewer_id' }] },
+    { countIgnoredRelations: false },
+    order
+  )
+  deepEqual(authorPaths(await getJSON(renamed, '/documentation/json')), [
+    '/authors/{id}/postAuthorId2',
+    '/authors/{id}/posts'
+  ])
+})
+
+test('an ignoreRoutes entry hides a renamed reverse route by its default or its new path', async t => {
+  const mapperOptions = { ignoreRelationColumns: [{ column: 'org_id' }] }
+  for (const path of ['/authors/{id}/postAuthorId', '/authors/{id}/posts']) {
+    const app = await setup(t, mapperOptions, {
+      countIgnoredRelations: false,
+      ignoreRoutes: [{ method: 'GET', path }]
+    })
+    const spec = await getJSON(app, '/documentation/json')
+
+    deepEqual(navigationPaths(spec), ['/categories/{id}/posts', '/posts/{id}/author', '/posts/{id}/category'], path)
+    equal((await app.inject({ method: 'GET', url: '/authors/102/posts' })).statusCode, 404, path)
+    await app.close()
+  }
+
+  // A reverse route that was not renamed is not hidden by a column name path.
+  const app = await setup(t, mapperOptions, {
+    countIgnoredRelations: false,
+    ignoreRoutes: [{ method: 'GET', path: '/categories/{id}/postCategoryId' }]
+  })
+  deepEqual(ids(await getJSON(app, '/categories/7/posts')), [11, 12])
+})
+
+test('the router refuses a new name that is the path of a forward route', async t => {
+  // authors.posts_id gives authors a route /authors/{id}/posts of its own,
+  // the path the renamed reverse route of posts.author_id would take.
+  async function onDatabaseLoad (db, sql) {
+    await clear(db, sql)
+    await db.query(sql`CREATE TABLE categories (
+      id INTEGER PRIMARY KEY
+    );`)
+    await db.query(sql`CREATE TABLE authors (
+      id INTEGER PRIMARY KEY,
+      org_id INTEGER NOT NULL,
+      posts_id INTEGER,
+      UNIQUE (id, org_id),
+      CONSTRAINT authors_posts_fk FOREIGN KEY (posts_id) REFERENCES categories (id)
+    );`)
+    await db.query(sql`CREATE TABLE posts (
+      id INTEGER PRIMARY KEY,
+      org_id INTEGER NOT NULL,
+      author_id INTEGER NOT NULL,
+      CONSTRAINT posts_author_fk FOREIGN KEY (author_id, org_id) REFERENCES authors (id, org_id)
+    );`)
+  }
+
+  const mapperOptions = { onDatabaseLoad, ignoreRelationColumns: [{ column: 'org_id' }] }
+  const byDefault = await setup(t, mapperOptions)
+  deepEqual(navigationPaths(await getJSON(byDefault, '/documentation/json')), [
+    '/authors/{id}/postAuthorId',
+    '/authors/{id}/posts',
+    '/categories/{id}/authors',
+    '/posts/{id}/author'
+  ])
+  await byDefault.close()
+
+  // The renamed reverse route is registered first, so the forward route is
+  // the one the router refuses.
+  const log = errorLog()
+  await rejects(setup(t, mapperOptions, { countIgnoredRelations: false }, { logger: log.logger }), {
+    code: 'PLT_SQL_OPENAPI_UNABLE_CREATE_ROUTE_FOR_PK_COL_RELATIONSHIP'
+  })
+  equal(log.duplicated().length, 1)
+  match(log.duplicated()[0], /GET.*\/authors\/:id\/posts/)
+
+  // An ignoreRoutes entry for the default path hides the renamed route, and
+  // the forward route keeps the path.
+  const hidden = await setup(t, mapperOptions, {
+    countIgnoredRelations: false,
+    ignoreRoutes: [{ method: 'GET', path: '/authors/{id}/postAuthorId' }]
+  })
+  const hiddenSpec = await getJSON(hidden, '/documentation/json')
+  equal(hiddenSpec.paths['/authors/{id}/posts'].get.operationId, 'getCategoryForAuthor')
+  await hidden.close()
+
+  // With authors.posts_id ignored too, its route is gone and the name is free.
+  const free = await setup(
+    t,
+    { onDatabaseLoad, ignoreRelationColumns: [{ column: 'org_id' }, { table: 'authors', column: 'posts_id' }] },
+    { countIgnoredRelations: false }
+  )
+  deepEqual(navigationPaths(await getJSON(free, '/documentation/json')), ['/authors/{id}/posts', '/posts/{id}/author'])
+  await free.close()
+
+  // With ignoreAllReverseRoutes there are no reverse routes to name.
+  const none = await setup(t, mapperOptions, { countIgnoredRelations: false, ignoreAllReverseRoutes: true })
+  deepEqual(navigationPaths(await getJSON(none, '/documentation/json')), [])
+})
+
+test('the router refuses a new name that is the path of another reverse route', async t => {
+  // post_author_id has two relations to authors, so with owner_id ignored its
+  // reverse route would be "postAuthorId", the route of posts.author_id. The
+  // two orders of the tables give the two orders of the reverse routes.
+  async function onDatabaseLoad (db, sql) {
+    await clear(db, sql)
+    await db.query(sql`CREATE TABLE authors (
+      id INTEGER PRIMARY KEY
+    );`)
+    await db.query(sql`CREATE TABLE post_author_id (
+      id INTEGER PRIMARY KEY,
+      owner_id INTEGER,
+      editor_id INTEGER,
+      CONSTRAINT post_author_id_owner_fk FOREIGN KEY (owner_id) REFERENCES authors (id),
+      CONSTRAINT post_author_id_editor_fk FOREIGN KEY (editor_id) REFERENCES authors (id)
+    );`)
+    await db.query(sql`CREATE TABLE posts (
+      id INTEGER PRIMARY KEY,
+      author_id INTEGER,
+      reviewer_id INTEGER,
+      CONSTRAINT posts_author_fk FOREIGN KEY (author_id) REFERENCES authors (id),
+      CONSTRAINT posts_reviewer_fk FOREIGN KEY (reviewer_id) REFERENCES authors (id)
+    );`)
+  }
+  const first = await setup(t, { onDatabaseLoad })
+  const captured = JSON.parse(JSON.stringify(first.platformatic.dbschema))
+  await first.close()
+
+  for (const order of [
+    ['authors', 'post_author_id', 'posts'],
+    ['authors', 'posts', 'post_author_id']
+  ]) {
+    const mapperOptions = () => {
+      const dbschema = structuredClone(captured)
+      dbschema.sort((a, b) => order.indexOf(a.table) - order.indexOf(b.table))
+      return { onDatabaseLoad, dbschema, ignoreRelationColumns: [{ table: 'post_author_id', column: 'owner_id' }] }
+    }
+
+    const byDefault = await setup(t, mapperOptions())
+    equal(authorPaths(await getJSON(byDefault, '/documentation/json')).includes('/authors/{id}/postAuthorId'), true)
+    await byDefault.close()
+
+    const log = errorLog()
+    await rejects(
+      setup(t, mapperOptions(), { countIgnoredRelations: false }, { logger: log.logger }),
+      { code: 'PLT_SQL_OPENAPI_UNABLE_CREATE_ROUTE_FOR_REVERSE_RELATIONSHIP' },
+      order.join(',')
+    )
+    equal(log.duplicated().length, 1, order.join(','))
+    match(log.duplicated()[0], /GET.*\/authors\/:id\/postAuthorId\b/, order.join(','))
+
+    // With posts.author_id ignored too, it has no route and the name is free.
+    const options = mapperOptions()
+    options.ignoreRelationColumns.push({ table: 'posts', column: 'author_id' })
+    const free = await setup(t, options, { countIgnoredRelations: false })
+    deepEqual(
+      authorPaths(await getJSON(free, '/documentation/json')),
+      ['/authors/{id}/postAuthorId', '/authors/{id}/posts'],
+      order.join(',')
+    )
+    await free.close()
+  }
+})
+
+test('the router decides a collision that differs only in case', { skip: !isSQLite }, async t => {
+  // authors.Posts_id gives authors the forward route /authors/{id}/Posts. The
+  // renamed reverse route /authors/{id}/posts meets it only when the router
+  // ignores case.
+  async function onDatabaseLoad (db, sql) {
+    await clear(db, sql)
+    await db.query(sql`CREATE TABLE categories (
+      id INTEGER PRIMARY KEY
+    );`)
+    await db.query(sql`CREATE TABLE authors (
+      id INTEGER PRIMARY KEY,
+      org_id INTEGER NOT NULL,
+      Posts_id INTEGER,
+      UNIQUE (id, org_id),
+      CONSTRAINT authors_posts_fk FOREIGN KEY (Posts_id) REFERENCES categories (id)
+    );`)
+    await db.query(sql`CREATE TABLE posts (
+      id INTEGER PRIMARY KEY,
+      org_id INTEGER NOT NULL,
+      author_id INTEGER NOT NULL,
+      CONSTRAINT posts_author_fk FOREIGN KEY (author_id, org_id) REFERENCES authors (id, org_id)
+    );`)
+  }
+  const mapperOptions = { onDatabaseLoad, ignoreRelationColumns: [{ column: 'org_id' }] }
+
+  const sensitive = await setup(t, mapperOptions, { countIgnoredRelations: false })
+  deepEqual(navigationPaths(await getJSON(sensitive, '/documentation/json')), [
+    '/authors/{id}/Posts',
+    '/authors/{id}/posts',
+    '/categories/{id}/authors',
+    '/posts/{id}/author'
+  ])
+  await sensitive.close()
+
+  const log = errorLog()
+  await rejects(
+    setup(t, mapperOptions, { countIgnoredRelations: false }, { logger: log.logger, routerOptions: { caseSensitive: false } }),
+    { code: 'PLT_SQL_OPENAPI_UNABLE_CREATE_ROUTE_FOR_PK_COL_RELATIONSHIP' }
+  )
+  equal(log.duplicated().length, 1)
 })

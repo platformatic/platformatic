@@ -48,11 +48,62 @@ function getEntityLinksForEntity (app, entity) {
   return entityLinks
 }
 
+// The path name of every reverse route of the entity, ignored relations
+// included: an ignored relation gets no route but keeps its name, so that the
+// numbers given to repeated names stay the same.
+function reverseRoutePathNames (app, entity) {
+  const names = new Map()
+  const taken = new Map()
+  let idx = 1
+  for (const reverseRelationship of entity.reverseRelationships) {
+    const targetEntity = app.platformatic.entities[reverseRelationship.relation.entityName]
+    // Only disambiguate the route name when the target entity has more than
+    // one relation pointing to this entity, not just any relation
+    const relationsToThisEntity = targetEntity.relations.filter(
+      relation => relation.foreignEntityName === entity.singularName
+    )
+    let name =
+      relationsToThisEntity.length > 1
+        ? camelcase([reverseRelationship.sourceEntity, camelcase(reverseRelationship.relation.column_name)])
+        : targetEntity.pluralName
+    if (taken.get(name)) {
+      idx++
+      name += idx
+    } else {
+      taken.set(name, true)
+    }
+    names.set(reverseRelationship, name)
+  }
+  return names
+}
+
+// With countIgnoredRelations false, the reverse route of a table that holds
+// more than one relation to this entity, and keeps exactly one once the
+// ignored ones are left out, takes the name of the table: the name the route
+// of a single foreign key gets. Every other route keeps its name. A renamed
+// route takes no number: when its path is already taken, the router refuses
+// it, as it refuses any two routes on one path.
+function plainReverseRoutePathNames (app, entity, defaultNames) {
+  const names = new Map(defaultNames)
+  for (const reverseRelationship of entity.reverseRelationships) {
+    const targetEntity = app.platformatic.entities[reverseRelationship.relation.entityName]
+    const relationsToThisEntity = targetEntity.relations.filter(
+      relation => relation.foreignEntityName === entity.singularName
+    )
+    const navigated = relationsToThisEntity.filter(relation => !relation.ignored)
+    if (relationsToThisEntity.length > 1 && navigated.length === 1) {
+      names.set(reverseRelationship, targetEntity.pluralName)
+    }
+  }
+  return names
+}
+
 export async function entityPlugin (app, opts) {
   const entity = opts.entity
   const ignore = opts.ignore
   const ignoreRoutes = opts.ignoreRoutes
   const ignoreAllReverseRoutes = opts.ignoreAllReverseRoutes || false
+  const countIgnoredRelations = opts.countIgnoredRelations
 
   const entitySchema = {
     $ref: entity.name + '#'
@@ -172,10 +223,16 @@ export async function entityPlugin (app, opts) {
     )
   }
 
-  const mapRoutePathNamesReverseRelations = new Map()
-  let idxRoutePathNamesReverseRelations = 1
+  const defaultNames = reverseRoutePathNames(app, entity)
+  const reverseNames = countIgnoredRelations ? defaultNames : plainReverseRoutePathNames(app, entity, defaultNames)
   // For every reverse relationship we create: entity/:entity_Id/target_entity
   for (const reverseRelationship of entity.reverseRelationships) {
+    // An ignored relation gets no route. Its name was given above, so that
+    // every other route keeps the name it has without it.
+    if (reverseRelationship.relation.ignored) {
+      continue
+    }
+
     const targetEntityName = reverseRelationship.relation.entityName
     const targetEntity = app.platformatic.entities[targetEntityName]
     const targetForeignKeyCamelcase = camelcase(reverseRelationship.relation.column_name)
@@ -186,32 +243,17 @@ export async function entityPlugin (app, opts) {
     // e.g. getQuotesForMovie
     const operationId = `get${capitalize(targetEntity.pluralName)}For${capitalize(entity.singularName)}`
 
-    // Only disambiguate the route name when the target entity has more than
-    // one relation pointing to this entity, not just any relation
-    const relationsToThisEntity = targetEntity.relations.filter(
-      relation => relation.foreignEntityName === entity.singularName
-    )
-    let routePathName =
-      relationsToThisEntity.length > 1
-        ? camelcase([reverseRelationship.sourceEntity, targetForeignKeyCamelcase])
-        : targetEntity.pluralName
-
-    if (mapRoutePathNamesReverseRelations.get(routePathName)) {
-      idxRoutePathNamesReverseRelations++
-      routePathName += idxRoutePathNamesReverseRelations
-    } else {
-      mapRoutePathNamesReverseRelations.set(routePathName, true)
-    }
-
-    // An ignored relation gets no route. It is skipped here, after the names
-    // were given, so that every other route keeps the name it has without it.
-    if (reverseRelationship.relation.ignored) {
-      continue
-    }
+    const routePathName = reverseNames.get(reverseRelationship)
 
     const reverseOpenapiPath = `${app.prefix}/{${camelcase(primaryKey)}}/${routePathName}`
+    // A route renamed by countIgnoredRelations is still hidden by an entry
+    // written for the path it has by default.
+    const defaultOpenapiPath = `${app.prefix}/{${camelcase(primaryKey)}}/${defaultNames.get(reverseRelationship)}`
     const ignoredReversedGETRoute = ignoreRoutes.find(ignoreRoute => {
-      return ignoreRoute.path === reverseOpenapiPath && ignoreRoute.method === 'GET'
+      return (
+        (ignoreRoute.path === reverseOpenapiPath || ignoreRoute.path === defaultOpenapiPath) &&
+        ignoreRoute.method === 'GET'
+      )
     })
 
     if (!ignoredReversedGETRoute && !ignoreAllReverseRoutes) {

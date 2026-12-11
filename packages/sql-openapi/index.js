@@ -40,6 +40,7 @@ async function setupOpenAPI (app, opts) {
   const include = opts.include || []
   const ignoreRoutes = opts.ignoreRoutes || []
   const ignoreAllReverseRoutes = opts.ignoreAllReverseRoutes || false
+  const countIgnoredRelations = opts.countIgnoredRelations ?? true
   const paths = opts.paths || {}
 
   const routePrefix = opts.swaggerPrefix || '/documentation'
@@ -152,7 +153,8 @@ async function setupOpenAPI (app, opts) {
         prefix: localPrefix,
         ignore: ignore[entity.singularName] || {},
         ignoreRoutes,
-        ignoreAllReverseRoutes: true
+        ignoreAllReverseRoutes: true,
+        countIgnoredRelations
       })
     } else if (entity.primaryKeys.size === 1) {
       // TODO support ignore
@@ -161,7 +163,8 @@ async function setupOpenAPI (app, opts) {
         prefix: localPrefix,
         ignore: ignore[entity.singularName] || {},
         ignoreRoutes,
-        ignoreAllReverseRoutes
+        ignoreAllReverseRoutes,
+        countIgnoredRelations
       })
     } else {
       // TODO support ignore
