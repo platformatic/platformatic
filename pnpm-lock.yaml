@@ -1842,8 +1842,8 @@ importers:
         specifier: ^7.27.2
         version: 7.30.5
       undici-thread-interceptor:
-        specifier: github:platformatic/undici-thread-interceptor#d4d908c4da4b6cff1447f9d8dbbef1a7c0670acd
-        version: https://codeload.github.com/platformatic/undici-thread-interceptor/tar.gz/d4d908c4da4b6cff1447f9d8dbbef1a7c0670acd
+        specifier: ^1.6.0
+        version: 1.6.0
       ws:
         specifier: ^8.16.0
         version: 8.23.1
@@ -11618,9 +11618,8 @@ packages:
   undici-oidc-interceptor@0.9.0:
     resolution: {integrity: sha512-CK+OIoqoVXkDBTn53Az/qIDRkWuppI7wh7nsNFkPOS8gGMbyqvW0TK/MEbaywzygkMqEQ/UnW7OP4tdW03sg6g==}
 
-  undici-thread-interceptor@https://codeload.github.com/platformatic/undici-thread-interceptor/tar.gz/d4d908c4da4b6cff1447f9d8dbbef1a7c0670acd:
-    resolution: {gitHosted: true, integrity: sha512-V1wJUNfd6arc31BR0rxNF979XtWYyqsqgg0PJPB/F+WUsFeMaQVNghmbm9FnD5IPcaFrYE0mMvjePmoyh1RiTQ==, tarball: https://codeload.github.com/platformatic/undici-thread-interceptor/tar.gz/d4d908c4da4b6cff1447f9d8dbbef1a7c0670acd}
-    version: 1.5.0
+  undici-thread-interceptor@1.6.0:
+    resolution: {integrity: sha512-IKmtc51m+2agf1DBS+eOXv2fo6ObHaqXAB3JU3lfmj156qSLaSZEeS28qLL20jUF8pmvmxjFU5Gr2hslkYfr3g==}
 
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
@@ -22836,7 +22835,7 @@ snapshots:
       fast-jwt: 6.3.7
       undici: 7.30.5
 
-  undici-thread-interceptor@https://codeload.github.com/platformatic/undici-thread-interceptor/tar.gz/d4d908c4da4b6cff1447f9d8dbbef1a7c0670acd:
+  undici-thread-interceptor@1.6.0:
     dependencies:
       fastq: 1.20.3
       hyperid: 4.0.0
