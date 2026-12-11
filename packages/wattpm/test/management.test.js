@@ -324,6 +324,7 @@ test('config - should list configuration for the runtime', async t => {
       }
     ],
     applicationTimeout: 300000,
+    loadBalancing: 'round-robin',
     workers: {
       dynamic: false,
       static: 1

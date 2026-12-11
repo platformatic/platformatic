@@ -14,6 +14,7 @@ import { parentPort, workerData } from 'node:worker_threads'
 import { Agent, Client, Pool } from 'undici'
 import { wire } from 'undici-thread-interceptor'
 import { createChannelCreationHook } from '../policies.js'
+import { createTargetSelector } from '../routing.js'
 import { RemoteCacheStore, httpCacheInterceptor } from './http-cache.js'
 
 const kPlatformaticGlobalDispatcher = Symbol.for('platformatic.undici.globalDispatcher')
@@ -228,6 +229,7 @@ function createThreadInterceptor (runtimeConfig) {
     domain: '.plt.local',
     port: parentPort,
     timeout: runtimeConfig.applicationTimeout,
+    selectTarget: createTargetSelector(runtimeConfig.loadBalancing),
     onChannelCreation: createChannelCreationHook(runtimeConfig),
     ...telemetryHooks
   })

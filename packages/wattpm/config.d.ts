@@ -1150,6 +1150,7 @@ export type PlatformaticRuntimeConfig = {
     [k: string]: unknown;
   };
   applicationTimeout?: number | string;
+  loadBalancing?: "round-robin" | "least-inflight";
   startupConcurrency?: number | string;
   messagingTimeout?: number | string;
   resolvedApplicationsBasePath?: string;

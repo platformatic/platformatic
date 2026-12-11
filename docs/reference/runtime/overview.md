@@ -78,7 +78,7 @@ When a service makes a request to another service (e.g., `http://auth.plt.local/
 1. **Request Interception**: The undici-thread-interceptor captures the outgoing HTTP request
 2. **Domain Validation**: The system checks if the hostname ends with `.plt.local`
 3. **Service Resolution**: The hostname `auth` is mapped to the corresponding worker thread(s)
-4. **Load Balancing**: If multiple workers exist for the service, round-robin selection chooses the target
+4. **Load Balancing**: If multiple workers exist for the service, the target is chosen in round-robin or, when [`loadBalancing`](./configuration.md#loadbalancing) is set to `least-inflight`, as the worker with the fewest requests still waiting for a response
 5. **MessageChannel Communication**: The request is serialized and sent via Node.js MessageChannel
 6. **Worker Processing**: The target worker thread processes the request through its Fastify server
 7. **Response Streaming**: The response is streamed back through the MessageChannel to the requesting service

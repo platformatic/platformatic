@@ -84,6 +84,8 @@ minimumReleaseAgeExclude:
   - "@opentelemetry/sdk-trace@2.12.0"
   # Renovate security update: graphql-scalars@2.0.1
   - graphql-scalars@2.0.1
+  # undici-thread-interceptor@1.6.0 was published on 2026-12-11; it adds the selectTarget hook, used by the least-inflight load balancing
+  - undici-thread-interceptor@1.6.0
 nodeLinker: hoisted
 # Overrides, with the dependency chain that requires each one.
 #

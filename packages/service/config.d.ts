@@ -1235,6 +1235,7 @@ export interface PlatformaticServiceConfig {
       [k: string]: unknown;
     };
     applicationTimeout?: number | string;
+    loadBalancing?: "round-robin" | "least-inflight";
     startupConcurrency?: number | string;
     messagingTimeout?: number | string;
     env?: {
