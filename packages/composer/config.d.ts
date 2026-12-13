@@ -1434,7 +1434,12 @@ export interface PlatformaticComposerConfig {
             prefix?: string;
             rewritePrefix?: string;
             rewriteLocationHeader?: boolean;
-            hostname?: string;
+            hostname?:
+              | string
+              | {
+                  name: string;
+                  root?: boolean;
+                };
             proxyPayloads?: boolean;
             headers?: {
               [k: string]: string | null;
