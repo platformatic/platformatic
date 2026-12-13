@@ -53,17 +53,19 @@ async function upgradeHeaders (t, options, clientHeaders) {
 
 const clientHeaders = { authorization: 'Bearer token', cookie: 'session=abc', 'x-custom': 'custom' }
 
-test('a websocket upgrade forwards only the cookie to the upstream by default', async t => {
+test('a websocket upgrade forwards the headers of the request to the upstream by default', async t => {
   const headers = await upgradeHeaders(t, {}, clientHeaders)
   assert.equal(headers.cookie, 'session=abc')
-  assert.equal(headers.authorization, undefined)
+  assert.equal(headers.authorization, 'Bearer token')
+  assert.equal(headers['x-custom'], 'custom')
   assert.equal(headers['x-from-gateway'], undefined)
 })
 
-test('wsRewriteRequestHeaders sets the headers of the websocket upgrade sent to the upstream', async t => {
+test('wsRewriteRequestHeaders changes the headers of the websocket upgrade sent to the upstream', async t => {
   const headers = await upgradeHeaders(t, { custom: {} }, clientHeaders)
   assert.equal(headers.cookie, 'session=abc')
-  assert.equal(headers.authorization, 'Bearer token')
+  assert.equal(headers['x-custom'], 'custom')
+  assert.equal(headers.authorization, undefined)
   assert.equal(headers['x-from-gateway'], 'yes')
 })
 
