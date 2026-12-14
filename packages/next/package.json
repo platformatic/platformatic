@@ -37,7 +37,7 @@
     "@platformatic/foundation": "workspace:*",
     "@platformatic/globals": "workspace:*",
     "@platformatic/image-optimizer": "^0.2.1",
-    "amaro": "^1.0.0",
+    "amaro": "^2.0.0",
     "iovalkey": "^0.4.0",
     "light-my-request": "^7.0.0",
     "msgpackr": "^2.0.0",
