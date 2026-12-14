@@ -62,6 +62,11 @@
       "allowedVersions": "<2"
     },
     {
+      // light-my-request 7 is not wanted yet (#5421). Keep it on 6.x for now.
+      "matchPackageNames": ["light-my-request"],
+      "allowedVersions": "<7"
+    },
+    {
       // Remix 2 requires react-router-dom v6. Block major updates of
       // react-router and react-router-dom (including pnpm overrides) while on Remix 2.
       "matchPackageNames": ["react-router", "react-router-dom"],
