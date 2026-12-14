@@ -1253,8 +1253,8 @@ importers:
         specifier: ^7.1.0
         version: 7.2.0
       light-my-request:
-        specifier: ^7.0.0
-        version: 7.0.3
+        specifier: ^6.0.0
+        version: 6.8.4
       pino-http:
         specifier: ^11.0.0
         version: 11.0.0
@@ -1335,8 +1335,8 @@ importers:
         specifier: ^0.4.0
         version: 0.4.0(supports-color@10.2.2)
       light-my-request:
-        specifier: ^7.0.0
-        version: 7.0.3
+        specifier: ^6.0.0
+        version: 6.8.4
       msgpackr:
         specifier: ^2.0.0
         version: 2.1.4
@@ -1408,8 +1408,8 @@ importers:
         specifier: workspace:*
         version: link:../vite
       light-my-request:
-        specifier: ^7.0.0
-        version: 7.0.3
+        specifier: ^6.6.0
+        version: 6.8.4
       semver:
         specifier: ^7.6.3
         version: 7.8.6
@@ -1472,8 +1472,8 @@ importers:
         specifier: ^2.2.3
         version: 2.2.3
       light-my-request:
-        specifier: ^7.0.0
-        version: 7.0.3
+        specifier: ^6.0.0
+        version: 6.8.4
     devDependencies:
       '@platformatic/gateway':
         specifier: workspace:*
@@ -1533,8 +1533,8 @@ importers:
         specifier: workspace:*
         version: link:../vite
       light-my-request:
-        specifier: ^7.0.0
-        version: 7.0.3
+        specifier: ^6.6.0
+        version: 6.8.4
       semver:
         specifier: ^7.6.3
         version: 7.8.6
@@ -9154,9 +9154,6 @@ packages:
   light-my-request@6.8.4:
     resolution: {integrity: sha512-As7TK6TLedSWqXyRhISJw2BHXYFsxI7CzmuX2nyJYsh3S7GRoVg/zXpAMbl4SY3Masq8wE/Y0n7a5SSpiNqFAQ==}
 
-  light-my-request@7.0.3:
-    resolution: {integrity: sha512-ik11GXR0Vt+Pz3o6BTsRHmrHrb4K4dChKuNtSGVXwMsN7QXuZe4tDtXLwrv2VxJlI26kC662UxD839UAdqiRLw==}
-
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
     engines: {node: '>= 12.0.0'}
@@ -10655,9 +10652,6 @@ packages:
 
   process-warning@5.1.1:
     resolution: {integrity: sha512-oCkNVj4OKnKEcocVBcDfiIugN1/cE6rgfT3nCtzeqZPA8+rIxMaQ0xXzIkGP8Gj2qUaP1UR7uhJ1VD8lUCpzCg==}
-
-  process-warning@6.0.0:
-    resolution: {integrity: sha512-tyNk6jHeLvTGc6Qk8vbdrIqXl4jEMcWsURIFxOBj6sIXEahHAb/GXRrbLF3aCIFzhTduQm1MoEfjbRDI79VSOw==}
 
   process@0.11.10:
     resolution: {integrity: sha512-cdGef/drWFoydD1JsMzuFf8100nZl+GT+yacc2bEced5f9Rjk4z+WtFUTBu9PhOi9j/jfmBPu0mMEY4wIdAF8A==}
@@ -18668,7 +18662,7 @@ snapshots:
       avvio: 9.3.1
       fast-json-stringify: 7.4.1
       find-my-way: 9.10.2
-      light-my-request: 6.8.1
+      light-my-request: 6.8.4
       pino: 10.4.0
       process-warning: 5.1.1
       rfdc: 1.4.1
@@ -18686,7 +18680,7 @@ snapshots:
       avvio: 9.3.1
       fast-json-stringify: 7.4.1
       find-my-way: 9.10.2
-      light-my-request: 6.8.1
+      light-my-request: 6.8.4
       pino: 10.4.0
       process-warning: 5.1.1
       rfdc: 1.4.1
@@ -19721,13 +19715,6 @@ snapshots:
       '@fastify/deepmerge': 3.2.4
       cookie: 2.0.2
       process-warning: 5.1.1
-      set-cookie-parser: 4.0.0
-
-  light-my-request@7.0.3:
-    dependencies:
-      '@fastify/deepmerge': 4.0.0
-      cookie: 2.0.2
-      process-warning: 6.0.0
       set-cookie-parser: 4.0.0
 
   lightningcss-android-arm64@1.33.0:
@@ -21999,8 +21986,6 @@ snapshots:
   process-nextick-args@2.0.1: {}
 
   process-warning@5.1.1: {}
-
-  process-warning@6.0.0: {}
 
   process@0.11.10: {}
 
