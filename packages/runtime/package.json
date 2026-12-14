@@ -106,7 +106,7 @@
     "pino-pretty": "^13.0.0",
     "semgrator": "^0.3.0",
     "sonic-boom": "^5.0.0",
-    "systeminformation": "^5.27.11",
+    "systeminformation": "^6.0.0",
     "undici": "^7.27.2",
     "undici-thread-interceptor": "^1.6.1",
     "ws": "^8.16.0"
