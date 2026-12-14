@@ -249,6 +249,22 @@ postgres://user:password@my-database:5432/db-name
   }
   ```
 
+  With [`ignoreRelationColumns`](#db), set `countIgnoredRelations` to `false` to give the plain name to the reverse route of a table that holds more than one relation to the parent and keeps exactly one once the ignored relations are left out. By default an ignored relation still counts when a reverse route is named, so the other routes keep the paths they have without the option: with `org_id` ignored in the example of `ignoreRelationColumns`, `posts` keeps one navigated relation to `authors` and its reverse route stays `/authors/{id}/postAuthorId`. With `countIgnoredRelations: false` it is `/authors/{id}/posts`, the name the reverse route of a table with one mapped relation to `authors` gets. The option applies where the parent (`authors` here) has a single column primary key, the parents that have reverse routes; the child can have any key.
+
+  ```json title="Example Object"
+  {
+    "db": {
+      ...
+      "ignoreRelationColumns": [{ "column": "org_id" }],
+      "openapi": {
+        "countIgnoredRelations": false
+      }
+    }
+  }
+  ```
+
+  Every other route keeps its path, number included. An `ignoreRoutes` entry written for the default path of a renamed route still hides it, and so does an entry with the new path. An `openapi.paths` entry is matched by the registered path, so the key of an entry written for a renamed route has to be changed by hand to the new path (`/authors/:id/posts`). A renamed route takes no number: when another route of the parent already has its path, such as the route of a foreign key column `posts_id` of `authors`, the router refuses the second GET route on that path under its own rules (`caseSensitive` included) and the start stops, as it does for any two generated routes on one path.
+
   You can disable all reverse relationship and FK-navigation routes (e.g. `GET /owners/{id}/posts`, `GET /posts/{id}/owner`) with a single option:
 
   ```json title="Example Object"
@@ -335,7 +351,7 @@ postgres://user:password@my-database:5432/db-name
 
   In GraphQL the relation field goes away and the column is exposed as a scalar: `Post.org: Author` becomes `Post.orgId: ID`, when `graphql.ignore` leaves the field enabled and no remaining relation takes that name. A custom GraphQL schema that already adds a field of that name has to drop it or ignore the generated one.
 
-  The other routes keep their paths: the reverse route of `author_id` is still `/authors/{id}/postAuthorId`, the name it has because `posts` holds two foreign key columns to `authors`.
+  The other routes keep their paths: the reverse route of `author_id` is still `/authors/{id}/postAuthorId`, the name it has because `posts` holds two foreign key columns to `authors`. Set [`openapi.countIgnoredRelations`](#db) to `false` to name it `/authors/{id}/posts` instead.
 
   Entries are checked when the application starts, against the schema read from the database or against the schema lock when one is loaded: an entry that matches no foreign key column there stops the start with an error, and so does an entry with a `table` and no `schema` when the relations it matches are in more than one schema. An entry for a foreign key of a table that `ignore` or `include` leave out is accepted and does nothing.
 

@@ -41,6 +41,11 @@
       "minimumReleaseAge": null
     },
     {
+      // typescript-eslint does not support TypeScript 7.0 yet.
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    },
+    {
       // graphql 17 is blocked until @mercuriusjs/federation and @mercuriusjs/gateway support it
       // (mercurius-js/mercurius-federation#267). Keep allowing 16.x updates.
       "matchPackageNames": ["graphql"],
