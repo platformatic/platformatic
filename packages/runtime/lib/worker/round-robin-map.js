@@ -9,7 +9,8 @@ export class RoundRobinMap extends Map {
   set (key, worker) {
     const hasKey = super.has(key)
     if (!hasKey) {
-      const application = key.split(':')[0]
+      // Internal application IDs contain a colon before the worker index separator.
+      const application = key.slice(0, key.lastIndexOf(':'))
 
       if (!this.#instances[application]) {
         this.#instances[application] = { keys: [] }
@@ -25,7 +26,7 @@ export class RoundRobinMap extends Map {
     const removed = super.delete(key)
 
     if (removed) {
-      const application = key.split(':')[0]
+      const application = key.slice(0, key.lastIndexOf(':'))
 
       if (this.#instances[application]) {
         const keys = this.#instances[application].keys

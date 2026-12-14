@@ -156,13 +156,15 @@ export class BaseCapability extends EventEmitter {
       reuseTcpPorts: this.reuseTcpPorts
     })
 
-    const prometheus = getPrometheus({ throwOnMissing: false })
-
-    if (prometheus) {
-      this.metricsRegistry = prometheus.registry
-    } else {
-      this.metricsRegistry = new client.Registry()
-      this.registerGlobals({ prometheus: { client, registry: this.metricsRegistry } })
+    // Unlike disabling collection at runtime, opting out of the registry is permanent.
+    if (this.context.registerMetrics !== false) {
+      const prometheus = getPrometheus({ throwOnMissing: false })
+      if (prometheus) {
+        this.metricsRegistry = prometheus.registry
+      } else {
+        this.metricsRegistry = new client.Registry()
+        this.registerGlobals({ prometheus: { client, registry: this.metricsRegistry } })
+      }
     }
 
     this.otlpBridge = null
@@ -201,6 +203,10 @@ export class BaseCapability extends EventEmitter {
   }
 
   async updateMetricsConfig (metricsConfig) {
+    if (!this.metricsRegistry) {
+      return
+    }
+
     // Transform applicationLabel to idLabel (same transformation as in worker/main.js)
     const normalizedConfig = {
       ...metricsConfig,
@@ -224,16 +230,13 @@ export class BaseCapability extends EventEmitter {
       return
     }
 
-    if (this.metricsRegistry) {
-      // We must clear the registry to stop prom-client from collecting metrics in the background,
-      // and because prom-client doesn't support changing labels on existing metrics.
-      // This will lose all previously collected metrics.
-      clearRegistry(this.metricsRegistry)
+    // Clear the registry to stop background collection and allow label changes.
+    // This will lose all previously collected metrics.
+    clearRegistry(this.metricsRegistry)
 
-      if (metricsConfig.enabled !== false) {
-        this.#metricsCollected = false
-        await this._collectMetrics()
-      }
+    if (metricsConfig.enabled !== false) {
+      this.#metricsCollected = false
+      await this._collectMetrics()
     }
   }
 
@@ -470,6 +473,10 @@ export class BaseCapability extends EventEmitter {
   }
 
   async getMetrics ({ format } = {}) {
+    if (!this.metricsRegistry) {
+      return format === 'json' ? [] : ''
+    }
+
     if (this.childManager && this.clientWs) {
       return this.childManager.send(this.clientWs, 'getMetrics', { format })
     }
@@ -937,7 +944,7 @@ export class BaseCapability extends EventEmitter {
   async _stop () {}
 
   async _collectMetrics () {
-    if (this.#metricsCollected) {
+    if (!this.metricsRegistry || this.#metricsCollected) {
       return
     }
 
