@@ -439,10 +439,6 @@ async function proxyPlugin (app, opts) {
       wsUpstream: ws?.upstream ?? (getUpstream ? undefined : (url ?? origin)),
       wsReconnect: ws?.reconnect,
       wsBackpressureTimeout: ws?.backpressureTimeout === 'Infinity' ? Infinity : ws?.backpressureTimeout,
-      // Unset keeps the default of @fastify/http-proxy, which forwards only the cookie of the upgrade request.
-      wsClientOptions: customWsRewriteRequestHeaders
-        ? { rewriteRequestHeaders: customWsRewriteRequestHeaders }
-        : undefined,
       wsHooks: {
         onConnect: (...args) => {
           // The gauge counts links, not callbacks. A proxied link is torn down
@@ -473,6 +469,7 @@ async function proxyPlugin (app, opts) {
 
       // @fastify/http-proxy forwards only the cookie of an upgrade request by default. Forward
       // the headers as the hooks left them and as proxy.headers changes them, like an HTTP request.
+      // custom.wsRewriteRequestHeaders, when set, gets the result and has the last word.
       wsClientOptions: {
         rewriteRequestHeaders: (headers, request) => {
           const rewritten = { ...headers }
@@ -496,7 +493,7 @@ async function proxyPlugin (app, opts) {
             applyHeaders(rewritten, Object.entries(overrides))
           }
 
-          return rewritten
+          return customWsRewriteRequestHeaders ? customWsRewriteRequestHeaders(rewritten, request) : rewritten
         }
       },
 
