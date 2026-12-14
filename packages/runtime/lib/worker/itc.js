@@ -288,7 +288,9 @@ export async function waitEventFromITC (worker, event) {
 }
 
 export async function setupITC (controller, application, dispatcher, sharedContext) {
-  await initializeITCTelemetry()
+  if (!workerData.internal) {
+    await initializeITCTelemetry()
+  }
 
   const logger = getLogger()
   const messaging = new MessagingITC(controller.applicationConfig.id, workerData.config, logger)
@@ -323,12 +325,16 @@ export async function setupITC (controller, application, dispatcher, sharedConte
     name: controller.applicationConfig.id + '-worker',
     port: parentPort,
     handlers: {
-      async start () {
+      async start (routes) {
         const status = controller.getStatus()
 
         if (status === 'starting') {
           await context.controllerStartPromise
         } else {
+          if (routes) {
+            messaging.updateWorkers(routes, false)
+          }
+
           // This gives a chance to a capability to perform custom logic
           const events = getEvents()
           events.emit('start')
@@ -355,6 +361,11 @@ export async function setupITC (controller, application, dispatcher, sharedConte
             // eslint-disable-next-line no-throw-literal
             throw { name: e.name, ...ensureLoggableError(e) }
           }
+        }
+
+        // Internal workers use the dispatcher but do not expose an HTTP server.
+        if (workerData.internal) {
+          return { scheduledTasks: [] }
         }
 
         const dispatchTarget = await controller.capability.getDispatchTarget()

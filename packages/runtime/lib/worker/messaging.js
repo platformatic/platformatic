@@ -57,7 +57,7 @@ export class MessagingITC extends ITC {
 
     // Start listening on the BroadcastChannel for the list of applications
     this.#broadcastChannel = new BroadcastChannel(kWorkersBroadcast)
-    this.#broadcastChannel.onmessage = this.#updateWorkers.bind(this)
+    this.#broadcastChannel.onmessage = event => this.updateWorkers(event.data)
 
     this.#notificationsChannels = new Map()
 
@@ -115,12 +115,15 @@ export class MessagingITC extends ITC {
 
   getWorkers (application) {
     if (application) {
-      return this.#workers.getAll(application).map(serializeWorker)
+      return this.#workers.getAll(application).filter(worker => !worker.internal).map(serializeWorker)
     }
 
     const workers = {}
     for (const id of this.#workers.getApplications()) {
-      workers[id] = this.#workers.getAll(id).map(serializeWorker)
+      const visible = this.getWorkers(id)
+      if (visible.length > 0) {
+        workers[id] = visible
+      }
     }
 
     return workers
@@ -130,7 +133,7 @@ export class MessagingITC extends ITC {
     validateAffinity(affinity)
 
     const worker = this._getWorkerByAffinity(application, affinity)
-    return worker ? serializeWorker(worker) : null
+    return worker && !worker.internal ? serializeWorker(worker) : null
   }
 
   onWorkersChange (listener) {
@@ -328,7 +331,7 @@ export class MessagingITC extends ITC {
     this.#updateRefs()
   }
 
-  #updateWorkers (event) {
+  updateWorkers (routes, notify = true) {
     // Gather all existing channels by thread, it will make them reusable
     const existingChannels = new Map()
     for (const source of this.#workers.values()) {
@@ -338,7 +341,7 @@ export class MessagingITC extends ITC {
     // Create a brand new map
     this.#workers = new RoundRobinMap()
 
-    for (const [application, workers] of event.data) {
+    for (const [application, workers] of routes) {
       const count = workers.length
 
       for (let i = 0; i < count; i++) {
@@ -350,7 +353,7 @@ export class MessagingITC extends ITC {
       }
     }
 
-    if (this.#workersListeners.size > 0) {
+    if (notify && this.#workersListeners.size > 0) {
       const workers = this.getWorkers()
 
       for (const listener of this.#workersListeners) {

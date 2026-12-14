@@ -16,6 +16,7 @@ import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { request } from 'undici'
+import { BaseCapability } from '../lib/capability.js'
 import { create, createTemporaryDirectory, getExecutedCommandLogMessage, isWindows, temporaryFolder } from './helper.js'
 
 const expectedLogger = {
@@ -980,6 +981,20 @@ test('BaseCapability - spawn - should handle chained commands', { skip: isWindow
     await fs.unlink(testFile1).catch(() => {})
     await fs.unlink(testFile2).catch(() => {})
   }
+})
+
+test('BaseCapability - opting out of registration survives metrics updates', async () => {
+  const capability = new BaseCapability('test', '1.0.0', import.meta.dirname, {}, {
+    applicationId: 'test',
+    registerMetrics: false,
+    metricsConfig: { enabled: true }
+  })
+
+  await capability._collectMetrics()
+  await capability.updateMetricsConfig({ enabled: true })
+  deepStrictEqual(capability.metricsRegistry, undefined)
+  deepStrictEqual(await capability.getMetrics(), '')
+  deepStrictEqual(await capability.getMetrics({ format: 'json' }), [])
 })
 
 test('BaseCapability - updateMetricsConfig - should disable metrics', async t => {

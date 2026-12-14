@@ -2,6 +2,19 @@ import { deepStrictEqual, strictEqual } from 'node:assert'
 import { test } from 'node:test'
 import { RoundRobinMap } from '../lib/worker/round-robin-map.js'
 
+test('internal applications do not share workers with each other or the prefix application', () => {
+  const workers = new RoundRobinMap()
+  workers.set('watt:0', 'public')
+  workers.set('watt:first:0', 'first')
+  workers.set('watt:second:0', 'second')
+
+  strictEqual(workers.next('watt:first'), 'first')
+  workers.delete('watt:first:0')
+  deepStrictEqual(workers.getApplications(), ['watt', 'watt:second'])
+  strictEqual(workers.next('watt'), 'public')
+  strictEqual(workers.next('watt:second'), 'second')
+})
+
 test('worker enumeration preserves filtered round-robin selection', () => {
   const workers = new RoundRobinMap()
   const first = { id: 'app:0', ready: true }

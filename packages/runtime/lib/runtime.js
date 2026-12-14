@@ -225,6 +225,9 @@ function frozenSnapshot (value, seen = new Map()) {
   return Object.freeze(copy)
 }
 
+// Only runtime-owned code supplies these descriptors, never the application configuration.
+export const kInternalApplications = Symbol('plt.runtime.internalApplications')
+
 export class Runtime extends EventEmitter {
   logger
   error
@@ -270,6 +273,7 @@ export class Runtime extends EventEmitter {
 
   #applicationsConfigsPatches
   #applications
+  #internalApplications
   #applicationRestartCounts
   #workers
   #workersBroadcastChannel
@@ -310,6 +314,13 @@ export class Runtime extends EventEmitter {
     this.#isProduction = this.#context.isProduction ?? this.#context.production ?? false
     this.#concurrency = Math.max(1, config.startupConcurrency ?? this.#context.concurrency ?? DEFAULT_CONCURRENCY)
     this.#applications = new Map()
+    this.#internalApplications = new Map()
+    if (!this.#context.build) {
+      for (const application of this.#context[kInternalApplications] ?? []) {
+        this.#addInternalApplication(application)
+      }
+    }
+
     this.#applicationRestartCounts = new Map()
     this.#workers = new RoundRobinMap()
     this.#channelCreationHook = createChannelCreationHook(this.#config)
@@ -463,6 +474,7 @@ export class Runtime extends EventEmitter {
       // Dynamic applications started by an extension are excluded from the normal startup pass.
       const configuredApplications = this.getApplicationsIds()
 
+      await this.#startInternalApplications()
       await startExtensions(this.#extensions)
 
       const applicationsToStart = configuredApplications.filter(id => !this.#isApplicationStarted(id))
@@ -554,6 +566,7 @@ export class Runtime extends EventEmitter {
     await stopExtensions(this.#extensions, this.logger)
 
     await this.stopApplications(this.getApplicationsIds(), silent)
+    await this.#stopInternalApplications()
 
     await this.#meshInterceptor?.close()
     this.#meshCoordinator?.destroy()
@@ -701,6 +714,10 @@ export class Runtime extends EventEmitter {
   }
 
   emitAndNotify (event, ...payload) {
+    if (event.startsWith('application:worker:') && this.#internalApplications.has(payload[0]?.application)) {
+      return false
+    }
+
     for (const worker of this.#workers.values()) {
       worker[kITC].notify('runtime:event', { event, payload })
     }
@@ -725,6 +742,12 @@ export class Runtime extends EventEmitter {
   }
 
   async addApplications (applications, start = false) {
+    for (const { id } of applications) {
+      if (this.#internalApplications.has(id)) {
+        throw new InvalidArgumentError(`Application ID "${id}" is reserved`)
+      }
+    }
+
     const setupInvocations = []
     const toStart = []
     for (const application of applications) {
@@ -1510,7 +1533,7 @@ export class Runtime extends EventEmitter {
       }
 
       const promises = []
-      for (const worker of this.#workers.values()) {
+      for (const worker of this.#applicationWorkers()) {
         if (worker[kWorkerStatus] === 'started') {
           promises.push(
             sendViaITC(worker, 'updateMetricsConfig', metricsConfig).catch(err => {
@@ -2057,7 +2080,7 @@ export class Runtime extends EventEmitter {
   async #collectWorkersMetrics () {
     const workers = []
 
-    for (const worker of this.#workers.values()) {
+    for (const worker of this.#applicationWorkers()) {
       const entry = { key: worker, applicationId: worker[kApplicationId], metrics: null }
       workers.push(entry)
 
@@ -2186,6 +2209,10 @@ export class Runtime extends EventEmitter {
   }
 
   #incrementApplicationRestartCount (applicationId) {
+    if (this.#internalApplications.has(applicationId)) {
+      return
+    }
+
     this.#applicationRestartCounts.set(applicationId, (this.#applicationRestartCounts.get(applicationId) ?? 0) + 1)
   }
 
@@ -2286,6 +2313,10 @@ export class Runtime extends EventEmitter {
   }
 
   async getApplicationResourcesInfo (id) {
+    if (!this.#applications.has(id)) {
+      throw new ApplicationNotFoundError(id, this.getApplicationsIds().join(', '))
+    }
+
     const workers = this.#replicas.get(id)?.length ?? 0
     // Use round-robin to get any available worker instead of assuming index 0 exists
     const worker = await this.#getWorkerByIdOrNext(id, null, false, false)
@@ -2509,7 +2540,8 @@ export class Runtime extends EventEmitter {
   async getWorkers (includeRaw = false) {
     const status = {}
 
-    for (const [key, worker] of this.#workers.entries()) {
+    for (const worker of this.#applicationWorkers()) {
+      const key = worker[kFullId]
       const [application, index] = key.split(':')
 
       status[key] = {
@@ -2668,6 +2700,68 @@ export class Runtime extends EventEmitter {
     await this.closeAndThrow(new RuntimeAbortedError())
   }
 
+  #getInternalApplicationId (name) {
+    // User IDs are DNS labels, so the colon keeps internal IDs outside their namespace.
+    if (typeof name !== 'string' || !name || name.includes(':') || name.includes('/')) {
+      throw new InvalidArgumentError(`Invalid internal application "${name}"`)
+    }
+
+    return `watt:${name}`
+  }
+
+  #addInternalApplication ({ id: name, module, config = {} }) {
+    const id = this.#getInternalApplicationId(name)
+    if (this.#internalApplications.has(id)) {
+      throw new InvalidArgumentError(`Duplicate internal application "${id}"`)
+    }
+
+    if (typeof module !== 'string' || !isAbsolute(module)) {
+      throw new InvalidArgumentError(`Expected an absolute module path for internal application "${id}"`)
+    }
+
+    this.#internalApplications.set(id, {
+      id,
+      module,
+      path: dirname(module),
+      resolvedConfig: config,
+      workers: { static: 1, dynamic: false },
+      reuseTcpPorts: false,
+      skipTracingHooks: true,
+      tracing: { enabled: false }
+    })
+  }
+
+  async #startInternalApplications () {
+    for (const [id, application] of this.#internalApplications) {
+      if (this.#replicas.get(id)?.length) {
+        continue
+      }
+
+      await this.#setupApplication(application)
+      await this.#startWorker(this.#config, application, 1, id, 0, true)
+    }
+  }
+
+  async #stopInternalApplications () {
+    for (const id of this.#internalApplications.keys()) {
+      // Cancel any pending refill or replacement before stopping the single replica.
+      const replica = this.#replicas.get(id)?.[0]
+      if (replica) {
+        await this.#detachReplica(id, replica)
+      }
+
+      for (const worker of this.#workers.getAll(id)) {
+        if (worker[kWorkerStatus] !== 'exited') {
+          await this.#stopWorker(1, id, worker[kWorkerId], true, worker, [])
+        }
+      }
+    }
+  }
+
+  #applicationWorkers () {
+    return this.#workers.values().filter(worker => !this.#internalApplications.has(worker[kApplicationId]))
+  }
+
   async #setupApplication (applicationConfig) {
     if (this.#status === 'stopping' || this.#status === 'closed') {
       return
@@ -2738,8 +2832,10 @@ export class Runtime extends EventEmitter {
     // Initialize the next worker index counter (next index starts after initial workers)
     this.#nextWorkerIndex.set(id, workers)
 
-    await this.#dynamicWorkersScaler?.add(applicationConfig)
-    this.emitAndNotify('application:init', id)
+    if (!this.#internalApplications.has(id)) {
+      await this.#dynamicWorkersScaler?.add(applicationConfig)
+      this.emitAndNotify('application:init', id)
+    }
   }
 
   // Adds a replica to the application (see the #replicas field) and sets up its worker.
@@ -2868,10 +2964,14 @@ export class Runtime extends EventEmitter {
     const maxYoungGenerationSizeMb = maxYoungGeneration ? Math.floor(maxYoungGeneration / (1024 * 1024)) : undefined
     const codeRangeSizeMb = codeRangeSize ? Math.floor(codeRangeSize / (1024 * 1024)) : undefined
 
-    const workerConfig = { ...config, preload }
+    const internal = this.#internalApplications.has(applicationId)
+    const workerConfig = internal
+      ? { ...config, preload: [], watch: false, metrics: false, tracing: false, compileCache: false, basePath: null }
+      : { ...config, preload }
 
     const worker = new Worker(kWorkerFile, {
       workerData: {
+        internal,
         config: workerConfig,
         meshId: this.#meshId,
         applicationConfig: {
@@ -2952,7 +3052,8 @@ export class Runtime extends EventEmitter {
 
         // Refill the replica of the worker if it was started. Workers which were not serving a replica anymore
         // (i.e. being retired after a restart) are not replaced, and a replica being replaced gets the replacement.
-        if (started && this.#status === 'started' && replica && replica.pending !== 'replace') {
+        const running = this.#status === 'started' || (internal && this.#status === 'starting')
+        if (started && running && replica && replica.pending !== 'replace') {
           if (restartOnError > 0) {
             if (restartOnError < IMMEDIATE_RESTART_MAX_THRESHOLD) {
               this.logger.warn(`The ${errorLabel} is being restarted ...`)
@@ -3020,6 +3121,10 @@ export class Runtime extends EventEmitter {
     // Forward events from the worker
     // Do not use emitAndNotify here since we don't want to forward unknown events
     worker[kITC].on('event', ({ event, payload }) => {
+      if (internal) {
+        return
+      }
+
       if (event === 'serverOptions') {
         worker[kWorkerServerOptions] = payload[0]
       }
@@ -3203,7 +3308,7 @@ export class Runtime extends EventEmitter {
 
     // Only activate watch for the first instance. Replacement workers get unique
     // indices, so preserve the listener when replacing a single-worker app.
-    if (index === 0 || workersCount === 1) {
+    if (!internal && (index === 0 || workersCount === 1)) {
       // Handle applications changes
       // This is not purposely activated on when this.#config.watch === true
       // so that applications can eventually manually trigger a restart. This mechanism is current
@@ -3362,7 +3467,9 @@ export class Runtime extends EventEmitter {
           // We use emit instead of emitAndNotify to avoid sending a postMessages
           // to each workers even if they are not interested in health metrics.
           // No one of the known capabilities use this event yet.
-          this.emit('application:worker:health:metrics', {
+          // Keep the samples used by supervision local to the worker for internal applications.
+          const emitter = this.#internalApplications.has(id) ? worker : this
+          emitter.emit('application:worker:health:metrics', {
             id: worker[kId],
             application: id,
             worker: index,
@@ -3491,13 +3598,14 @@ export class Runtime extends EventEmitter {
   }
 
   #setupHealthCheck (config, applicationConfig, workersCount, id, index, worker, errorLabel) {
+    const emitter = this.#internalApplications.has(id) ? worker : this
     let healthMetricsListener = null
 
     // Clear the timeout and listener when exiting
     worker.on('exit', () => {
       clearTimeout(worker[kHealthCheckTimer])
       if (healthMetricsListener) {
-        this.removeListener('application:worker:health:metrics', healthMetricsListener)
+        emitter.removeListener('application:worker:health:metrics', healthMetricsListener)
       }
     })
 
@@ -3556,7 +3664,7 @@ export class Runtime extends EventEmitter {
       }
     }
 
-    this.on('application:worker:health:metrics', healthMetricsListener)
+    emitter.on('application:worker:health:metrics', healthMetricsListener)
 
     let unhealthyChecks = 0
 
@@ -3582,7 +3690,7 @@ export class Runtime extends EventEmitter {
             `Unhealthy check ${unhealthyChecks}/${maxUnhealthyChecks}.`
         )
 
-        this.emit('application:worker:health', {
+        emitter.emit('application:worker:health', {
           id: worker[kId],
           application: id,
           worker: index,
@@ -3624,7 +3732,7 @@ export class Runtime extends EventEmitter {
       const unhealthy =
         health.elu > maxELU || memoryUsage > maxHeapUsed || eventLoopDelayExceeded || eventLoopDelayP99Exceeded
 
-      this.emit('application:worker:health', {
+      emitter.emit('application:worker:health', {
         id: worker[kId],
         application: id,
         worker: index,
@@ -3735,9 +3843,12 @@ export class Runtime extends EventEmitter {
     this.emitAndNotify('application:worker:starting', eventPayload)
 
     try {
+      // A new worker missed earlier broadcasts. Deliver the current routes before its start hook runs.
+      const routes = this.#internalApplications.size > 0 ? this.#getMessagingWorkers() : undefined
+      const start = sendViaITC(worker, 'start', routes)
       let workerStartResult
       if (config.startTimeout > 0) {
-        workerStartResult = await executeWithTimeout(sendViaITC(worker, 'start'), config.startTimeout)
+        workerStartResult = await executeWithTimeout(start, config.startTimeout)
 
         if (workerStartResult === kTimeout) {
           this.emitAndNotify('application:worker:startTimeout', eventPayload)
@@ -3746,7 +3857,7 @@ export class Runtime extends EventEmitter {
           throw new ApplicationStartTimeoutError(id, config.startTimeout)
         }
       } else {
-        workerStartResult = await sendViaITC(worker, 'start')
+        workerStartResult = await start
       }
 
       await this.#avoidOutOfOrderThreadLogs()
@@ -4433,7 +4544,7 @@ export class Runtime extends EventEmitter {
     const applicationsIds = this.getApplicationsIds()
 
     if (!worker) {
-      if (!mustExist && applicationsIds.includes(applicationId)) {
+      if (!mustExist && (applicationsIds.includes(applicationId) || this.#internalApplications.has(applicationId))) {
         return null
       }
 
@@ -4475,7 +4586,7 @@ export class Runtime extends EventEmitter {
     this.#workersBroadcastChannel = new BroadcastChannel(kWorkersBroadcast)
   }
 
-  async #broadcastWorkers () {
+  #getMessagingWorkers () {
     const workers = new Map()
 
     // Create the list of workers
@@ -4495,13 +4606,18 @@ export class Runtime extends EventEmitter {
       applicationWorkers.push({
         id: worker[kId],
         application: worker[kApplicationId],
+        ...(this.#internalApplications.has(application) && { internal: true }),
         worker: worker[kWorkerId],
         thread: worker.threadId
       })
     }
 
+    return workers
+  }
+
+  async #broadcastWorkers () {
     try {
-      this.#workersBroadcastChannel.postMessage(workers)
+      this.#workersBroadcastChannel.postMessage(this.#getMessagingWorkers())
     } catch (err) {
       this.logger?.error({ err }, 'Error when broadcasting workers')
     }
@@ -5418,7 +5534,7 @@ export class Runtime extends EventEmitter {
         const matched = target.match(/^(.+):(\d+)$/)
 
         if (matched) {
-          const worker = await this.#getWorkerByIdOrNext(matched[1], matched[2])
+          const worker = await this.#getApplicationById(target)
           worker[kITC].notify(name, payload)
           return
         }

@@ -25,6 +25,7 @@ export type BaseContext = Partial<{
   directory: string
   tracingConfig: object
   metricsConfig: object
+  registerMetrics: boolean
   hasManagementApi: boolean
 }>
 
@@ -196,7 +197,7 @@ export class BaseCapability<Config = Record<string, any>, Options = BaseOptions>
   subprocessTerminationSignal: string
   shutdownTimeout?: number
   logger: object
-  metricsRegistry: object
+  metricsRegistry?: object
   otlpBridge: object | null
   id?: string
   url?: string
@@ -218,7 +219,7 @@ export class BaseCapability<Config = Record<string, any>, Options = BaseOptions>
     version: string,
     root: string,
     config: object,
-    context?: Options,
+    context?: Options & Pick<BaseContext, 'registerMetrics'>,
     standardStreams?: Record<string, NodeJS.WritableStream>
   )
 

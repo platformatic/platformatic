@@ -93,10 +93,13 @@ test('MessagingITC exposes the workers and notifies changes', async t => {
 
   const first = createWorkers('first', [0, 1])
   const second = createWorkers('second', [0])
-  await broadcastWorkers(messaging, { first, second })
+  const internal = createWorkers('internal', [0]).map(worker => ({ ...worker, internal: true }))
+  await broadcastWorkers(messaging, { first, second, internal })
 
   deepStrictEqual(messaging.getWorkers(), { first, second })
   deepStrictEqual(messaging.getWorkers('first'), first)
+  deepStrictEqual(messaging.getWorkers('internal'), [])
+  strictEqual(messaging.getWorkerForAffinity('internal', 'key'), null)
   deepStrictEqual(events, [{ first, second }])
 
   unsubscribe()
