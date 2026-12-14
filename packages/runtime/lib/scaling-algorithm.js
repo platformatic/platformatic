@@ -56,6 +56,11 @@ export class ScalingAlgorithm {
 
     for (const applicationId in appsWorkersInfo) {
       const workersCount = appsWorkersInfo[applicationId]
+      totalWorkersCount += workersCount
+
+      // An application can have running workers before it is added to the scaler, or while it is
+      // being removed from it: its workers count towards the total, but it gets no recommendation.
+      if (!this.#appsConfigs[applicationId]) continue
 
       const { heapUsed } = this.#calculateAppAvgMetrics(applicationId)
 
@@ -64,8 +69,6 @@ export class ScalingAlgorithm {
         workersCount,
         avgHeapUsed: heapUsed
       })
-
-      totalWorkersCount += workersCount
     }
 
     const recommendations = []
