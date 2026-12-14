@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/db-core",
-  "version": "3.82.0",
+  "version": "3.82.1",
   "description": "Platformatic DB core",
   "main": "index.js",
   "type": "module",

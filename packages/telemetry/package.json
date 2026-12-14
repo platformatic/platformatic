@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/telemetry",
-  "version": "3.82.0",
+  "version": "3.82.1",
   "description": "OpenTelemetry integration for Platformatic",
   "main": "index.js",
   "type": "module",

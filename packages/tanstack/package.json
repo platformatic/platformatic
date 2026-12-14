@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/tanstack",
-  "version": "3.82.0",
+  "version": "3.82.1",
   "description": "Platformatic TanStack Capability",
   "main": "index.js",
   "type": "module",
