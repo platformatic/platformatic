@@ -1836,8 +1836,8 @@ importers:
         specifier: ^5.0.0
         version: 5.0.2
       systeminformation:
-        specifier: ^5.27.11
-        version: 5.33.33
+        specifier: ^6.0.0
+        version: 6.0.2
       undici:
         specifier: ^7.27.2
         version: 7.30.5
@@ -11482,9 +11482,9 @@ packages:
   swap-case@3.0.3:
     resolution: {integrity: sha512-6p4op8wE9CQv7uDFzulI6YXUw4lD9n4oQierdbFThEKVWVQcbQcUjdP27W8XE7V4QnWmnq9jueSHceyyQnqQVA==}
 
-  systeminformation@5.33.33:
-    resolution: {integrity: sha512-vr2BnFiUWaCFAo01wOjWuH51xCtZamN8otLtGEKhyUQ0BQEZCtu+vm+TI0wRt9rMELTUO9WT2HgQ+v2/lL8z4g==}
-    engines: {node: '>=10.0.0'}
+  systeminformation@6.0.2:
+    resolution: {integrity: sha512-Gf4gIen6xdwP+fQ+zCszeEGl36TJOa0TsxkjGL4VO4yzMnwI2OJnPLiiux2E4As4ZxrvbVKSy60Cq0uvDS1naQ==}
+    engines: {node: '>=20.0.0'}
     os: [darwin, linux, win32, freebsd, openbsd, netbsd, sunos, android]
     hasBin: true
 
@@ -22915,7 +22915,7 @@ snapshots:
 
   swap-case@3.0.3: {}
 
-  systeminformation@5.33.33: {}
+  systeminformation@6.0.2: {}
 
   table@6.10.2:
     dependencies:
