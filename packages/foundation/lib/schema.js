@@ -1694,6 +1694,11 @@ export const runtimeProperties = {
     ],
     default: 300000 // 5 minutes
   },
+  loadBalancing: {
+    type: 'string',
+    enum: ['round-robin', 'least-inflight'],
+    default: 'round-robin'
+  },
   startupConcurrency: {
     anyOf: [
       {

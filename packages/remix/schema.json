@@ -2845,6 +2845,14 @@
           ],
           "default": 300000
         },
+        "loadBalancing": {
+          "type": "string",
+          "enum": [
+            "round-robin",
+            "least-inflight"
+          ],
+          "default": "round-robin"
+        },
         "startupConcurrency": {
           "anyOf": [
             {

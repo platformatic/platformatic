@@ -1842,8 +1842,8 @@ importers:
         specifier: ^7.27.2
         version: 7.30.5
       undici-thread-interceptor:
-        specifier: ^1.3.1
-        version: 1.6.0
+        specifier: ^1.6.1
+        version: 1.6.1
       ws:
         specifier: ^8.16.0
         version: 8.23.2
@@ -9151,6 +9151,9 @@ packages:
   light-my-request@6.8.1:
     resolution: {integrity: sha512-20biUK0HAIPG9BZOK3/4s8uVAkAoi1+qW55lciHZCR0puTWipBgyMPEUjqXDWLjsZeqfO6DGsuwW5eyfsTGtyg==}
 
+  light-my-request@6.8.4:
+    resolution: {integrity: sha512-As7TK6TLedSWqXyRhISJw2BHXYFsxI7CzmuX2nyJYsh3S7GRoVg/zXpAMbl4SY3Masq8wE/Y0n7a5SSpiNqFAQ==}
+
   light-my-request@7.0.3:
     resolution: {integrity: sha512-ik11GXR0Vt+Pz3o6BTsRHmrHrb4K4dChKuNtSGVXwMsN7QXuZe4tDtXLwrv2VxJlI26kC662UxD839UAdqiRLw==}
 
@@ -11786,8 +11789,8 @@ packages:
   undici-oidc-interceptor@0.9.0:
     resolution: {integrity: sha512-CK+OIoqoVXkDBTn53Az/qIDRkWuppI7wh7nsNFkPOS8gGMbyqvW0TK/MEbaywzygkMqEQ/UnW7OP4tdW03sg6g==}
 
-  undici-thread-interceptor@1.6.0:
-    resolution: {integrity: sha512-IKmtc51m+2agf1DBS+eOXv2fo6ObHaqXAB3JU3lfmj156qSLaSZEeS28qLL20jUF8pmvmxjFU5Gr2hslkYfr3g==}
+  undici-thread-interceptor@1.6.1:
+    resolution: {integrity: sha512-gwbmgxsOghmvmO5nBCmux9tVguHqUgqYftS+cWKMfvH0a27dbB5qq7ZuYF+T1Vyt7vSegaFyS4vyNQbqLukSeg==}
 
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
@@ -19713,6 +19716,13 @@ snapshots:
       process-warning: 5.1.1
       set-cookie-parser: 3.2.1
 
+  light-my-request@6.8.4:
+    dependencies:
+      '@fastify/deepmerge': 3.2.4
+      cookie: 2.0.2
+      process-warning: 5.1.1
+      set-cookie-parser: 4.0.0
+
   light-my-request@7.0.3:
     dependencies:
       '@fastify/deepmerge': 4.0.0
@@ -23287,11 +23297,11 @@ snapshots:
       fast-jwt: 6.3.8
       undici: 7.30.5
 
-  undici-thread-interceptor@1.6.0:
+  undici-thread-interceptor@1.6.1:
     dependencies:
       fastq: 1.20.3
       hyperid: 4.0.0
-      light-my-request: 6.8.1
+      light-my-request: 6.8.4
       undici: 7.30.5
 
   undici-types@8.9.0: {}

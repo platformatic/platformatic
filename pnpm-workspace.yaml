@@ -84,6 +84,8 @@ minimumReleaseAgeExclude:
   - "@opentelemetry/sdk-trace@2.12.0"
   # Renovate security update: graphql-scalars@2.0.1
   - graphql-scalars@2.0.1
+  # undici-thread-interceptor@1.6.1 was published on 2026-12-14; it no longer holds the end of a response without a content-length while the worker is busy
+  - undici-thread-interceptor@1.6.1
 nodeLinker: hoisted
 # Overrides, with the dependency chain that requires each one.
 #

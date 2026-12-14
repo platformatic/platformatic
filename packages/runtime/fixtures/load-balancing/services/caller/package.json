@@ -1,0 +1,7 @@
+{
+  "name": "caller",
+  "private": true,
+  "dependencies": {
+    "@platformatic/service": "workspace:*"
+  }
+}
