@@ -278,6 +278,63 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
     }
     ```
 
+    **Example: Route requests to separate worker pools**
+
+    To reserve workers for different types of traffic, register the same application directory
+    twice in the root `watt.json`. Each ID gets its own [worker pool](../runtime/configuration.md):
+    five workers for `foo` and three for `bar`.
+    Start the runtime with `wattpm start`. Development mode runs only one worker per application.
+
+    This example was tested with `wattpm`, `@platformatic/runtime` and `@platformatic/gateway`
+    3.82.1, which require Node.js 22.19.0 or later. It assumes an existing Watt application in `./app`.
+
+    ```json
+    {
+      "module": "@platformatic/runtime",
+      "entrypoint": "gateway",
+      "applications": [
+        { "id": "gateway", "path": "./gateway" },
+        { "id": "foo", "path": "./app", "workers": 5 },
+        { "id": "bar", "path": "./app", "workers": 3 }
+      ]
+    }
+    ```
+
+    In `gateway/watt.json`, expose one route for both pools. The gateway can reach `bar`
+    through the runtime mesh without registering a second proxy for `/`.
+
+    ```json
+    {
+      "module": "@platformatic/gateway",
+      "gateway": {
+        "applications": [
+          {
+            "id": "foo",
+            "proxy": {
+              "prefix": "/",
+              "custom": { "path": "./route-traffic.js" }
+            }
+          }
+        ]
+      }
+    }
+    ```
+
+    In `gateway/route-traffic.js`, route requests with `x-pool: bar` to `bar`. All other
+    requests go to `foo`. If clients should not choose their pool, configure your edge
+    proxy to overwrite or remove any client-supplied `x-pool` header.
+
+    ```javascript
+    export default {
+      getUpstream (request) {
+        return request.headers['x-pool'] === 'bar' ? 'http://bar.plt.local' : 'http://foo.plt.local'
+      }
+    }
+    ```
+
+    This routes requests without a load-shedding policy. The pools still share the CPU and
+    memory of the Watt process.
+
     **Example: Hostname-based Routing**
 
     ```json
