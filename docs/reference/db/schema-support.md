@@ -53,6 +53,8 @@ To utilize multiple schemas, you must specify them in the `schema` section of th
 - `schema`: An array specifying which schemas Platformatic DB should inspect to create entities.
 - `ignore`: Here, "`versions`": `true` specifies to ignore version tracking tables from entity generation.
 
+Both `ignore` and `include` accept unqualified table names (matching every inspected schema) or schema-qualified names such as `test1.movies` (matching only that schema). The configured migrations table is ignored automatically.
+
 ## Entity Naming 
 
 The entity names are then generated in the form `schemaName + entityName`, PascalCase (this is necessary to avoid name collisions in case there are tables with same name in different schemas).

@@ -430,9 +430,10 @@ export async function connect ({
     }
 
     const schemaTables = dbschema.map(table => table.table)
+    const hasTable = name => dbschema.some(({ table, schema }) => name === table || (schema && name === `${schema}.${table}`))
     if (Object.keys(include).length) {
       for (const includedTable of Object.keys(include)) {
-        if (!schemaTables.includes(includedTable)) {
+        if (!hasTable(includedTable)) {
           const nearestTable = findNearestString(schemaTables, includedTable)
           let warningMessage = `Specified table "${includedTable}" not found.`
           if (nearestTable) {
@@ -444,7 +445,7 @@ export async function connect ({
     }
 
     for (const ignoredTable of Object.keys(ignore)) {
-      if (!schemaTables.includes(ignoredTable)) {
+      if (!hasTable(ignoredTable)) {
         const nearestTable = findNearestString(schemaTables, ignoredTable)
         let warningMessage = `Ignored table "${ignoredTable}" not found.`
         if (nearestTable) {
@@ -461,11 +462,13 @@ export async function connect ({
       if (typeof table !== 'string') {
         throw new TableMustBeAStringError(table)
       }
-      // If include is being used and a table is not explicitly included add it to the ignore object
-      if (Object.keys(include).length && !include[table]) {
-        ignore[table] = true
+      const qualifiedTable = schema && `${schema}.${table}`
+      if (Object.keys(include).length && !include[table] && !include[qualifiedTable]) {
+        continue
       }
-      if (ignore[table] === true) {
+      const ignoredTable = ignore[table]
+      const ignoredQualifiedTable = qualifiedTable && ignore[qualifiedTable]
+      if (ignoredTable === true || ignoredQualifiedTable === true) {
         continue
       }
       const entity = buildEntity(
@@ -477,7 +480,7 @@ export async function connect ({
         autoTimestamp,
         schema,
         useSchema,
-        ignore[table] || {},
+        { ...ignoredTable, ...ignoredQualifiedTable },
         limit,
         schemaList,
         columns,
