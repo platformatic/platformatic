@@ -155,6 +155,10 @@ async function stopApplication (context, force, dependents, shutdownTimeout) {
   }
 
   errors.push(...(await runShutdownCallbacks()))
+  if (context.caches) {
+    await closeResource(() => context.caches.close(), errors)
+  }
+
   // Keep communication usable while signal handlers drain. Only idle channels
   // are unreferenced; pending mesh and messaging operations keep the worker alive.
   const drained = once(process, 'beforeExit')
@@ -175,6 +179,7 @@ async function stopApplication (context, force, dependents, shutdownTimeout) {
 }
 
 async function stopController (context, force, dependents, shutdownTimeout, stopProcessed) {
+  context.caches?.beginShutdown()
   try {
     if (context.controller.getStatus() === 'starting') {
       // The start handler reports its own error and shares cleanup with us.
@@ -294,6 +299,12 @@ export async function setupITC (controller, application, dispatcher, sharedConte
 
   const logger = getLogger()
   const messaging = new MessagingITC(controller.applicationConfig.id, workerData.config, logger)
+  let caches
+  if (!workerData.internal && workerData.config.caches) {
+    const { CacheClients } = await import('./caches.js')
+    caches = new CacheClients(messaging, logger)
+    updateGlobals({ caches })
+  }
 
   updateGlobals({
     messaging: {
@@ -309,6 +320,7 @@ export async function setupITC (controller, application, dispatcher, sharedConte
   // ITC handlers run concurrently, so later start/stop requests must wait for
   // the actual in-flight start operation rather than a controller event.
   const context = {
+    caches,
     controller,
     dispatcher,
     itc: null,

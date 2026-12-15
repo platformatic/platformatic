@@ -1,4 +1,5 @@
 import { type TracerProvider } from '@opentelemetry/api'
+import type { MemoryCacheOptions, WorkerCache } from '@platformatic/memoria'
 import * as Client from '@platformatic/prom-client'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { type EventEmitter } from 'node:events'
@@ -11,6 +12,46 @@ export type Handler = (data: any, context?: Record<string, any>) => any | Promis
 export interface InvalidateHttpCacheOptions {
   keys?: string[]
   tags?: string[]
+}
+
+export type { WorkerCache } from '@platformatic/memoria'
+
+export interface CacheEndpoint {
+  host?: string
+  port?: number
+}
+
+export interface ValkeyCacheOptions extends Omit<MemoryCacheOptions, 'schema'> {
+  adapter: 'valkey' | 'redis'
+  url?: string
+  prefix?: string
+  connection?: CacheEndpoint & Record<string, unknown>
+  nodes?: (string | number | CacheEndpoint)[]
+  cluster?: Record<string, unknown>
+  tracking?: 'auto' | 'native' | 'pubsub'
+}
+
+export interface LocalCacheOptions extends Omit<MemoryCacheOptions, 'schema'> {
+  adapter?: 'memory'
+}
+
+export type CacheOptions = LocalCacheOptions | ValkeyCacheOptions
+
+export interface CacheLookupOptions extends GlobalGetterOptions {
+  create?: false
+}
+
+export interface CacheCreationOptions extends GlobalGetterOptions {
+  create: true
+}
+
+export type GetCacheOptions = CacheLookupOptions | (CacheCreationOptions & CacheOptions)
+
+export interface CacheApi {
+  get: typeof getCache
+  list: typeof getCaches
+  create: typeof createCache
+  delete: typeof deleteCache
 }
 
 export interface HealthSignal {
@@ -189,6 +230,7 @@ export interface PlatformaticGlobal {
   valkeyClients: Map<string, any>
 
   // Caching
+  caches?: CacheApi
   onHttpCacheRequest (key: string): void
   onHttpCacheHit (key: string): void
   onHttpCacheMiss (key: string): void
@@ -381,6 +423,11 @@ export declare function hasCloseCallbacks (): boolean
 export declare function getITC (options?: RequiredGlobalGetterOptions): PlatformaticGlobal['itc']
 export declare function getITC (options: OptionalGlobalGetterOptions): PlatformaticGlobal['itc'] | undefined
 export declare function getITC (options: GlobalGetterOptions): PlatformaticGlobal['itc'] | undefined
+export declare function getCache<T = unknown> (name?: string, options?: GetCacheOptions & RequiredGlobalGetterOptions): Promise<WorkerCache<T>>
+export declare function getCache<T = unknown> (name: string | undefined, options: GetCacheOptions): Promise<WorkerCache<T> | undefined>
+export declare function getCaches (): Promise<string[]>
+export declare function createCache<T = unknown> (name: string, options?: CacheOptions): Promise<WorkerCache<T>>
+export declare function deleteCache (name: string): Promise<void>
 export declare function getMessaging (options?: RequiredGlobalGetterOptions): PlatformaticGlobal['messaging']
 export declare function getMessaging (options: OptionalGlobalGetterOptions): PlatformaticGlobal['messaging'] | undefined
 export declare function getMessaging (options: GlobalGetterOptions): PlatformaticGlobal['messaging'] | undefined

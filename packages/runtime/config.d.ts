@@ -76,6 +76,85 @@ export type PlatformaticRuntimeConfig = {
   };
   compileCache?: boolean | CompileCacheOptions3;
   /**
+   * Enable named caches. Set default to false to omit the implicit in-memory cache.
+   */
+  caches?:
+    | boolean
+    | {
+        [k: string]:
+          | boolean
+          | {
+              adapter?: "memory";
+              /**
+               * Fresh lifetime in milliseconds. Zero disables expiration.
+               */
+              ttl?: number;
+              /**
+               * Additional stale lifetime in milliseconds.
+               */
+              staleTtl?: number;
+              /**
+               * Maximum number of entries held in local memory.
+               */
+              maxEntries?: number;
+              /**
+               * Local expiration cleanup interval in milliseconds.
+               */
+              expirationResolution?: number;
+            }
+          | {
+              adapter: "valkey" | "redis";
+              /**
+               * Fresh lifetime in milliseconds. Zero disables expiration.
+               */
+              ttl?: number;
+              /**
+               * Additional stale lifetime in milliseconds.
+               */
+              staleTtl?: number;
+              /**
+               * Maximum number of entries held in local memory.
+               */
+              maxEntries?: number;
+              /**
+               * Local expiration cleanup interval in milliseconds.
+               */
+              expirationResolution?: number;
+              prefix?: string;
+              url?: string;
+              connection?: {
+                host?: string;
+                port?: number;
+                [k: string]: unknown;
+              };
+              /**
+               * @minItems 1
+               */
+              nodes?: [
+                (
+                  | string
+                  | number
+                  | {
+                      host?: string;
+                      port?: number;
+                    }
+                ),
+                ...(
+                  | string
+                  | number
+                  | {
+                      host?: string;
+                      port?: number;
+                    }
+                )[]
+              ];
+              cluster?: {
+                [k: string]: unknown;
+              };
+              tracking?: "auto" | "native" | "pubsub";
+            };
+      };
+  /**
    * Override minor, patch and prerelease version mismatches. Major mismatches always fail.
    */
   versionMismatch?: "warn" | "error";

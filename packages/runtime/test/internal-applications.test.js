@@ -70,6 +70,55 @@ test('internal workers can message an already started peer during startup and re
   await t.waitFor(() => strictEqual(Atomics.load(state, 5), 2), { timeout: 10000 })
 })
 
+test('internal writes notify only workers of the same application', async t => {
+  const module = join(root, 'internal-application.js')
+  const state = new Int32Array(new SharedArrayBuffer(20))
+  const { runtime } = await setup(t, {
+    applications: [{ id: 'main', path: './internal-messaging' }]
+  }, {
+    [kInternalApplications]: [
+      { id: 'main', module, config: { state } },
+      { id: 'other', module, config: { state: new Int32Array(new SharedArrayBuffer(20)) } }
+    ]
+  })
+  await runtime.start()
+
+  async function check (target, expected, body = {}) {
+    const response = await runtime.inject('main', {
+      method: 'POST',
+      url: `/${encodeURIComponent(target)}/context`,
+      headers: { 'content-type': 'application/json' },
+      body
+    })
+    strictEqual(response.statusCode, 200, response.body)
+    deepStrictEqual(JSON.parse(response.body), { internal: expected, public: { version: 1 } })
+  }
+
+  await runtime.updateSharedContext({ context: { version: 1 } })
+  await check(id, { version: 1 })
+  await check(id, { version: 1, a: 1 }, { context: { a: 1 } })
+  deepStrictEqual(runtime.getSharedContext(), { version: 1, a: 1 })
+  await check('watt:other', { version: 1 })
+  await check('watt:other', { b: 4 }, { context: { b: 4 }, overwrite: true })
+  deepStrictEqual(runtime.getSharedContext(), { b: 4 })
+  await check(id, { version: 1, a: 1 })
+
+  // A replacement worker reads the latest shared state, including writes from its peer.
+  Atomics.store(state, 2, 1)
+  await t.waitFor(() => strictEqual(Atomics.load(state, 0), 2), { timeout: 10000 })
+  await t.waitFor(() => check(id, { b: 4 }))
+  await check('watt:other', { b: 4 })
+
+  await check(id, { b: 4, [id]: 42 }, { context: { [id]: 42 } })
+  await rejects(runtime.updateSharedContext({ context: { b: 5, [id]: 0 } }), {
+    code: 'PLT_RUNTIME_INVALID_ARGUMENT'
+  })
+  deepStrictEqual(runtime.getSharedContext(), { b: 4, [id]: 42 })
+
+  await runtime.updateSharedContext({ context: { version: 2 }, overwrite: true })
+  deepStrictEqual(runtime.getSharedContext(), { version: 2, [id]: 42 })
+})
+
 test('explicit messaging survives an internal worker crash without exposing it through discovery', async t => {
   const { runtime, state } = await setup(t, {
     applications: [{ id: 'main', path: './internal-messaging' }]

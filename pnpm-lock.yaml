@@ -933,6 +933,9 @@ importers:
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
+      '@platformatic/memoria':
+        specifier: ^0.3.0
+        version: 0.3.0
       '@platformatic/prom-client':
         specifier: ^2.0.0
         version: 2.0.0
@@ -1470,6 +1473,9 @@ importers:
       '@platformatic/itc':
         specifier: workspace:*
         version: link:../itc
+      '@platformatic/memoria':
+        specifier: ^0.3.0
+        version: 0.3.0
       '@platformatic/metrics':
         specifier: workspace:*
         version: link:../metrics
@@ -1564,6 +1570,9 @@ importers:
       '@platformatic/gateway':
         specifier: workspace:*
         version: link:../gateway
+      '@platformatic/memoria-valkey':
+        specifier: ^0.3.0
+        version: 0.3.0(@platformatic/memoria@0.3.0)(supports-color@10.2.2)
       '@platformatic/node':
         specifier: workspace:*
         version: link:../node
@@ -4512,6 +4521,14 @@ packages:
   '@platformatic/job-queue@0.4.1':
     resolution: {integrity: sha512-oFXAi7DDRVGHqPzfkpcs8i3TKx3ppz4YQ1KIkNEkJWYpzglJv6Xkc/aF4tgUZBaUptEGLorwE4SsEFVGspgh0A==}
     engines: {node: '>=22.19.0'}
+
+  '@platformatic/memoria-valkey@0.3.0':
+    resolution: {integrity: sha512-17sK/1pK8sCPs2vOMR+FEIP2Ct2k6MnhToPbWjKtMQWgeBkxubQHRCLMZ2Pbtbg8de8YcPwkLjKY+bumA/msVQ==}
+    peerDependencies:
+      '@platformatic/memoria': ^0.3.0
+
+  '@platformatic/memoria@0.3.0':
+    resolution: {integrity: sha512-opqp9MhZVSutDXaECwULeG15JXQl2kIsCUu6/sHpymwpCLcX0lSow9UvEq0RN2eN1kd2oBs352xaN4BJZCD34A==}
 
   '@platformatic/openapi-schema-validator@3.0.0':
     resolution: {integrity: sha512-SHEY5v1Q5EliMaIpXdPCye0QkhFVOoHkEqA8v9qkrO1PqvVOcpii1WqEHYrZZB430sEmrHqEWZInt15EUsR7mw==}
@@ -8084,6 +8101,9 @@ packages:
   mnemonist@0.40.6:
     resolution: {integrity: sha512-c4mbin5HCz77Srw1L3nwThCH/0hLVYuY3oMF2plP2tKfp/gqzSgHP63qRUOpL8jutYWNNCr49LUlKSt7exkaww==}
 
+  mnemonist@0.40.8:
+    resolution: {integrity: sha512-tebbu8e/W45Nz7USfGcmnHUiOcNsXa9Mow8eb0UPwOk3gu6grw0/2+SefXBJCgDQpE9mdn7dNUMJBra9mcRUVw==}
+
   mocked-exports@0.1.1:
     resolution: {integrity: sha512-aF7yRQr/Q0O2/4pIXm6PZ5G+jAd7QS4Yu8m+WEeEHGnbo+7mE36CbLSDQiXYV8bVL3NfmdeqPJct0tUlnjVSnA==}
 
@@ -8122,6 +8142,9 @@ packages:
   msgpackr-extract@3.0.7:
     resolution: {integrity: sha512-/dOQboWnkR1cjm88XyH/cGSivECGgyQu3814+bNUAq5wACQC8Ya/CViB9WApvWJ5Hya/JJQQmUeBFOZj8MLjGA==}
     hasBin: true
+
+  msgpackr@1.12.1:
+    resolution: {integrity: sha512-4EUH9tQHnMmEgzW/MdAP0KIfa1T9AF+htl0ffe2n5vb2EKn9y2co8ccpgWko6S52Jy1PQZKwRnx5/KkYjtd9MQ==}
 
   msgpackr@2.1.4:
     resolution: {integrity: sha512-TvP18sX5U3MXoHHSUZen/FagaNTEJObyb8OlnJcNbqN6Ux/oCwYJrHhCOzi31bItyW/Efz1IDnRDKQ23j4ZuvA==}
@@ -12771,6 +12794,19 @@ snapshots:
       - supports-color
     optional: true
 
+  '@platformatic/memoria-valkey@0.3.0(@platformatic/memoria@0.3.0)(supports-color@10.2.2)':
+    dependencies:
+      '@platformatic/memoria': 0.3.0
+      iovalkey: 0.4.0(supports-color@10.2.2)
+      msgpackr: 1.12.1
+    transitivePeerDependencies:
+      - supports-color
+
+  '@platformatic/memoria@0.3.0':
+    dependencies:
+      '@standard-schema/spec': 1.1.0
+      mnemonist: 0.40.8
+
   '@platformatic/openapi-schema-validator@3.0.0':
     dependencies:
       ajv: 8.20.0
@@ -16730,6 +16766,10 @@ snapshots:
     dependencies:
       obliterator: 2.0.5
 
+  mnemonist@0.40.8:
+    dependencies:
+      obliterator: 2.0.5
+
   mocked-exports@0.1.1: {}
 
   module-details-from-path@1.0.4: {}
@@ -16778,6 +16818,10 @@ snapshots:
       '@msgpackr-extract/msgpackr-extract-linux-x64': 3.0.7
       '@msgpackr-extract/msgpackr-extract-win32-x64': 3.0.7
     optional: true
+
+  msgpackr@1.12.1:
+    optionalDependencies:
+      msgpackr-extract: 3.0.7
 
   msgpackr@2.1.4:
     optionalDependencies:

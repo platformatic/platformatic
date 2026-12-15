@@ -1,4 +1,4 @@
-import { deepStrictEqual, strictEqual, throws } from 'node:assert'
+import { deepStrictEqual, rejects, strictEqual, throws } from 'node:assert'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import * as globals from '../lib/index.js'
@@ -11,6 +11,16 @@ test('getGlobal should be undefined before initialization', async () => {
   strictEqual(isolated.getGlobal(), undefined)
   deepStrictEqual(isolated.getGlobals(), {})
   throws(() => isolated.getGlobals('logger'), { code: 'PLT_GLOBALS_MISSING_FIELD' })
+})
+
+test('cache APIs report disabled caches unless the lookup is optional', async () => {
+  const disabled = { code: 'PLT_GLOBALS_CACHES_DISABLED' }
+  await rejects(globals.getCache(), disabled)
+  await rejects(globals.getCaches(), disabled)
+  await rejects(globals.createCache('users'), disabled)
+  await rejects(globals.getCache('users', { create: true }), disabled)
+  await rejects(globals.deleteCache('users'), disabled)
+  strictEqual(await globals.getCache('users', { throwOnMissing: false }), undefined)
 })
 
 test('getters should return global fields', () => {

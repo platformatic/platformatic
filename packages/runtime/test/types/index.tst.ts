@@ -71,6 +71,20 @@ test('transform', () => {
   expect(transform(config, {}, context)).type.toBe<Promise<RuntimeConfiguration>>()
 })
 
+test('named caches', () => {
+  const config: PlatformaticRuntimeConfig = {
+    caches: {
+      default: false,
+      sessions: true,
+      products: { ttl: 5000, maxEntries: 100 },
+      users: { adapter: 'redis', url: 'rediss://localhost' },
+      pages: { adapter: 'valkey', nodes: [{ host: 'localhost', port: 6379 }], tracking: 'native' }
+    }
+  }
+  expect(loadConfiguration(config)).type.toBe<Promise<RuntimeConfiguration>>()
+  expect(loadConfiguration({ caches: true })).type.toBe<Promise<RuntimeConfiguration>>()
+})
+
 test('loadConfiguration', () => {
   expect(loadConfiguration('.')).type.toBe<Promise<RuntimeConfiguration>>()
   expect(loadConfiguration({ baseUrl: 'http://localhost:3000' })).type.toBe<Promise<RuntimeConfiguration>>()
