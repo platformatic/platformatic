@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/generators",
-  "version": "3.82.1",
+  "version": "3.82.2",
   "description": "Main classes and utils for generators.",
   "main": "index.js",
   "type": "module",

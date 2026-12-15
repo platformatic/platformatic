@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/composer",
-  "version": "3.82.1",
+  "version": "3.82.2",
   "description": "Platformatic Composer",
   "main": "index.js",
   "types": "index.d.ts",
