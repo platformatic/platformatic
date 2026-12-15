@@ -88,6 +88,15 @@ function physicalEntityKey (schema, table) {
   return `${schema ?? ''}\0${table}`
 }
 
+function hasTable (dbschema, name) {
+  for (const { table, schema } of dbschema) {
+    if (name === table || (schema && name === `${schema}.${table}`)) {
+      return true
+    }
+  }
+  return false
+}
+
 function markForeignKeysReferencingPrimaryKeys (entities) {
   const entitiesByTable = new Map()
 
@@ -430,10 +439,9 @@ export async function connect ({
     }
 
     const schemaTables = dbschema.map(table => table.table)
-    const hasTable = name => dbschema.some(({ table, schema }) => name === table || (schema && name === `${schema}.${table}`))
     if (Object.keys(include).length) {
       for (const includedTable of Object.keys(include)) {
-        if (!hasTable(includedTable)) {
+        if (!hasTable(dbschema, includedTable)) {
           const nearestTable = findNearestString(schemaTables, includedTable)
           let warningMessage = `Specified table "${includedTable}" not found.`
           if (nearestTable) {
@@ -445,7 +453,7 @@ export async function connect ({
     }
 
     for (const ignoredTable of Object.keys(ignore)) {
-      if (!hasTable(ignoredTable)) {
+      if (!hasTable(dbschema, ignoredTable)) {
         const nearestTable = findNearestString(schemaTables, ignoredTable)
         let warningMessage = `Ignored table "${ignoredTable}" not found.`
         if (nearestTable) {
