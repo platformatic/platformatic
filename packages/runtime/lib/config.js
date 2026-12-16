@@ -386,12 +386,16 @@ export async function prepareRuntimeApplication (config, application) {
 
 function normalizeCaches (caches) {
   // Add the implicit cache before dropping disabled entries so default: false can leave an empty map.
-  const entries = Object.entries({ default: true, ...caches })
-  return Object.fromEntries(
-    entries
-      .filter(([, value]) => value !== false)
-      .map(([name, value]) => [name, value === true ? {} : value])
-  )
+  const normalized = { default: true, ...caches }
+  for (const name in normalized) {
+    if (normalized[name] === false) {
+      delete normalized[name]
+    } else if (normalized[name] === true) {
+      normalized[name] = {}
+    }
+  }
+
+  return normalized
 }
 
 // The half of the transform the loader does not own: inspector options, worker counts, the

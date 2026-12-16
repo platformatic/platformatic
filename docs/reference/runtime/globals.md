@@ -427,27 +427,9 @@ setOpenapiSchema(openapiSchema)
 
 ## Application caches
 
-Set `caches: true` in `watt.config.js` or `watt.config.ts` to enable the default in-memory cache.
-Applications in the same Watt runtime share named caches. Each application worker opens a Memoria
-client on first use and reuses it until it closes.
-
-For `adapter: 'valkey'` or its alias `adapter: 'redis'`, install the optional adapter in the Watt project:
-
-```sh
-npm install @platformatic/memoria-valkey
-```
-
-If the adapter is missing, Watt reports `PLT_RUNTIME_MISSING_VALKEY_ADAPTER` at startup for configured
-caches or when you create a Valkey cache dynamically. Memory caches need no additional packages.
-
-```js
-import { getCache } from '@platformatic/globals'
-
-const cache = await getCache()
-const users = await getCache('users', { create: true, ttl: 60000 })
-await users.set('42', { name: 'Paolo' })
-const user = (await users.get('42'))?.value
-```
+Applications in one Watt runtime share the names defined by [`caches`](./configuration.md#caches).
+Each application worker opens a Memoria client on first use and reuses it until it closes.
+Closing a client releases that worker's connection. It does not delete the cache.
 
 - `getCache(name = 'default', options?)` returns a Memoria `WorkerCache` or rejects with `PLT_RUNTIME_CACHE_NOT_FOUND`.
   Pass `{ create: true }` to create the cache atomically if it is missing. Other cache options apply only when creating it.
@@ -459,12 +441,26 @@ All four functions return promises. When caches are disabled, they reject with `
 Use `await getCache('users', { throwOnMissing: false })` to receive `undefined` if caches are disabled
 or the name is missing. Connection errors still reject.
 
-After a cache worker crash, Watt restores cache definitions. In-memory entries are lost.
+### Cache entries
+
+`await cache.get(key)` returns an entry with a `value` property, or `undefined` on a miss.
+`await cache.set(key, value)` writes an entry. `await cache.delete(key)` removes one entry,
+whereas `await deleteCache(name)` removes the named cache from the registry.
+
+### Cache worker recovery
+
+After a cache worker crash, Watt restores the current registry, including dynamic creations and
+deletions. In-memory entries are lost. A full runtime restart reloads the original configuration.
+The first client connection does not retry. During reconnection, operations reject with
+`MEMORIA_DISCONNECTED` and are not replayed.
 Existing clients retry by name up to ten times, waiting one second before each attempt.
 If you delete and recreate a cache during this window, existing clients can reconnect to it.
 If the cache worker confirms the name is still missing on the last attempt, the client closes
 and the application keeps running. Other permanent reconnection failures cause the application
 worker to exit and Watt applies its restart policy.
+
+See [Share a product cache between Watt applications](../../guides/cache-application-data.md)
+for an example of reading and invalidating entries from different applications.
 
 ## HTTP cache and client metrics
 

@@ -68,6 +68,7 @@ const sidebars = {
             'guides/frameworks',
             'guides/build-modular-monolith',
             'guides/cache-with-platformatic-watt',
+            'guides/cache-application-data',
             'guides/generate-frontend-code-to-consume-platformatic-rest-api',
             'guides/watt-architecture-patterns',
             'guides/using-watt-with-node-config',
