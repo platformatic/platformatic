@@ -1,6 +1,6 @@
 import assert from 'node:assert'
 import { test } from 'node:test'
-import { ScalingAlgorithm } from '../lib/scaling-algorithm.js'
+import { scaleDownTimeWindow, ScalingAlgorithm } from '../lib/scaling-algorithm.js'
 
 test('ScalingAlgorithm - should scale down if app ELUs are lower the treshold', async () => {
   const scaleDownELU = 0.2
@@ -367,6 +367,75 @@ test('ScalingAlgorithm - should reclaim memory when scaling an app down based on
     },
     {
       applicationId: 'app-2',
+      workersCount: 2,
+      direction: 'up'
+    }
+  ])
+})
+
+test('ScalingAlgorithm - should scale up the app with the highest ELU', () => {
+  const recommendations = getRecommendations({
+    applications: [
+      { applicationId: 'app-1', elu: 0.85, workersCount: 1 },
+      { applicationId: 'app-2', elu: 0.99, workersCount: 1 },
+      { applicationId: 'app-3', elu: 0.9, workersCount: 1 }
+    ]
+  })
+
+  assert.deepStrictEqual(recommendations, [
+    {
+      applicationId: 'app-2',
+      workersCount: 2,
+      direction: 'up'
+    }
+  ])
+})
+
+test('ScalingAlgorithm - should scale up the app with fewer workers if ELUs are equal', () => {
+  const recommendations = getRecommendations({
+    applications: [
+      { applicationId: 'app-1', elu: 0.9, workersCount: 2 },
+      { applicationId: 'app-2', elu: 0.9, workersCount: 1 }
+    ]
+  })
+
+  assert.deepStrictEqual(recommendations, [
+    {
+      applicationId: 'app-2',
+      workersCount: 2,
+      direction: 'up'
+    }
+  ])
+})
+
+test('ScalingAlgorithm - should ignore metrics older than the scale down time window', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+
+  const scalingAlgorithm = new ScalingAlgorithm()
+  scalingAlgorithm.addApplication('app-1')
+
+  const oldMetrics = generateMetadata([{ applicationId: 'app-1', elu: 1, heapUsed: 1000 }])
+  for (const health of oldMetrics.healthInfo) {
+    scalingAlgorithm.addWorkerHealthInfo(health)
+  }
+
+  t.mock.timers.tick(scaleDownTimeWindow + 1000)
+
+  const { appsWorkersInfo, healthInfo } = generateMetadata([
+    { applicationId: 'app-1', elu: 1, heapUsed: 100 }
+  ])
+  for (const health of healthInfo) {
+    scalingAlgorithm.addWorkerHealthInfo(health)
+  }
+
+  // The outdated 1000 heap samples must not count: 100 fits in 500, their average does not
+  const recommendations = scalingAlgorithm.getRecommendations(appsWorkersInfo, {
+    availableMemory: 500
+  })
+
+  assert.deepStrictEqual(recommendations, [
+    {
+      applicationId: 'app-1',
       workersCount: 2,
       direction: 'up'
     }
