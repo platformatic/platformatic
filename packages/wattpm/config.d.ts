@@ -52,6 +52,7 @@ export type PlatformaticRuntimeConfig = {
           | string
           | {
               static?: number;
+              initial?: number;
               minimum?: number;
               maximum?: number;
               scaleUpELU?: number;
@@ -169,6 +170,7 @@ export type PlatformaticRuntimeConfig = {
       | string
       | {
           static?: number;
+          initial?: number;
           minimum?: number;
           maximum?: number;
           scaleUpELU?: number;
@@ -285,6 +287,7 @@ export type PlatformaticRuntimeConfig = {
       | string
       | {
           static?: number;
+          initial?: number;
           minimum?: number;
           maximum?: number;
           scaleUpELU?: number;
@@ -401,6 +404,7 @@ export type PlatformaticRuntimeConfig = {
       | string
       | {
           static?: number;
+          initial?: number;
           minimum?: number;
           maximum?: number;
           scaleUpELU?: number;
@@ -501,6 +505,7 @@ export type PlatformaticRuntimeConfig = {
     | {
         static?: number;
         dynamic?: boolean;
+        initial?: number;
         minimum?: number;
         maximum?: number;
         total?: number;

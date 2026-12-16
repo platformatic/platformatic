@@ -297,9 +297,14 @@ test('should properly apply runtime workers configuration to the applications (o
   // Entrypoint
   deepStrictEqual(
     config.applications[0].workers,
-    features.node.reusePort ? { dynamic: true, static: 2, minimum: 2, maximum: 3 } : { dynamic: false, static: 1 }
+    features.node.reusePort
+      ? { dynamic: true, static: 2, minimum: 2, maximum: 3 }
+      : { dynamic: false, static: 1 }
   )
-  deepStrictEqual(config.applications[1].workers, { dynamic: true, static: 2, minimum: 2, maximum: 3 })
+  deepStrictEqual(
+    config.applications[1].workers,
+    { dynamic: true, static: 2, minimum: 2, maximum: 3 }
+  )
 })
 
 test('should ensure the right order for minimum and maximum', async t => {
@@ -331,9 +336,14 @@ test('should ensure the right order for minimum and maximum', async t => {
   // Entrypoint
   deepStrictEqual(
     config.applications[0].workers,
-    features.node.reusePort ? { dynamic: true, static: 3, minimum: 3, maximum: 4 } : { dynamic: false, static: 1 }
+    features.node.reusePort
+      ? { dynamic: true, static: 3, minimum: 3, maximum: 3 }
+      : { dynamic: false, static: 1 }
   )
-  deepStrictEqual(config.applications[1].workers, { dynamic: true, static: 3, minimum: 3, maximum: 4 })
+  deepStrictEqual(
+    config.applications[1].workers,
+    { dynamic: true, static: 3, minimum: 3, maximum: 3 }
+  )
 })
 
 test('should apply application scaleUpELU and scaleDownELU', async t => {
@@ -391,7 +401,7 @@ test('should apply application scaleUpELU and scaleDownELU', async t => {
   assert.strictEqual(service2Workers.length, 2)
 })
 
-test('applies the minimum workers after a dynamically added application starts', async t => {
+test('does not change the workers of an application when the scaler starts', async t => {
   const updates = []
   const runtime = {
     async updateApplicationsResources (applications) {
@@ -400,19 +410,19 @@ test('applies the minimum workers after a dynamically added application starts',
   }
   const scaler = new DynamicWorkersScaler(runtime, { maxMemory: 1 })
 
-  await scaler.start()
-  t.after(() => scaler.stop())
-
   await scaler.add({
     id: 'application',
+    workers: { dynamic: true, static: 4, initial: 4, minimum: 3, maximum: 5 }
+  })
+  await scaler.add({
+    id: 'other',
     workers: { dynamic: true, minimum: 3, maximum: 4 }
   })
 
+  await scaler.start()
+  t.after(() => scaler.stop())
+
   assert.deepStrictEqual(updates, [])
-
-  await scaler.applyPendingUpdate('application')
-
-  assert.deepStrictEqual(updates, [[{ application: 'application', workers: 3 }]])
 })
 
 test('removes application state from the scaler', async t => {

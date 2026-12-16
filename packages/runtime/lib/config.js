@@ -13,6 +13,7 @@ import {
 import { realpathSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { availableParallelism } from 'node:os'
 import { isAbsolute, join, resolve as resolvePath } from 'node:path'
 
 import {
@@ -63,7 +64,7 @@ function parseWorkers (config, prefix, defaultWorkers = { static: 1, dynamic: fa
       }
       // Object
     } else {
-      for (const key of ['minimum', 'maximum', 'static']) {
+      for (const key of ['minimum', 'maximum', 'static', 'initial']) {
         if (typeof config.workers[key] === 'undefined') {
           continue
         }
@@ -89,15 +90,23 @@ function parseWorkers (config, prefix, defaultWorkers = { static: 1, dynamic: fa
     }
   }
 
-  // Additional validations
-  if (config.workers.maximum < config.workers.minimum) {
-    const t = config.workers.minimum
-    config.workers.minimum = config.workers.maximum
-    config.workers.maximum = t
-  }
+  // With dynamic workers, resolve the limits and the number of workers to start with
+  if (config.workers.dynamic) {
+    // The maximum defaults to the total and cannot exceed it, the minimum cannot exceed the maximum
+    const total = config.workers.total ?? defaultWorkers.total ?? availableParallelism()
+    const maximum = Math.min(config.workers.maximum ?? total, total)
+    const minimum = Math.min(config.workers.minimum ?? 1, maximum)
 
-  if (typeof config.workers.static === 'undefined') {
-    config.workers.static = config.workers.minimum
+    // Applications start with "initial" workers, by default the minimum ("static" is not used)
+    const initial = config.workers.initial ?? defaultWorkers.initial
+
+    config.workers.maximum = maximum
+    config.workers.minimum = minimum
+    config.workers.static = Math.max(minimum, Math.min(initial ?? minimum, maximum))
+
+    if (typeof initial !== 'undefined') {
+      config.workers.initial = config.workers.static
+    }
   }
 }
 

@@ -5,14 +5,12 @@ import { ScalingAlgorithm } from './scaling-algorithm.js'
 import { kApplicationId, kId, kLastWorkerScalerELU, kWorkerStartTime, kWorkerStatus } from './worker/symbols.js'
 
 const healthCheckInterval = 1000
-export const kOriginalWorkers = Symbol('plt.runtime.application.dynamicWorkersScalerOriginalWorkers')
 
 const defaultCooldown = 20_000
 const defaultGracePeriod = 30_000
 const scaleIntervalPeriod = 60_000
 
 export class DynamicWorkersScaler {
-  #status
   #runtime
   #algorithm
 
@@ -25,7 +23,6 @@ export class DynamicWorkersScaler {
   #cooldown
   #gracePeriod
 
-  #initialUpdates
   #memoryInfo
   #healthCheckTimeout
   #checkScalingInterval
@@ -53,8 +50,6 @@ export class DynamicWorkersScaler {
 
     this.#isScaling = false
     this.#lastScaling = 0
-    this.#initialUpdates = []
-    this.#status = 'init'
     this.#appsConfigs = {}
   }
 
@@ -75,19 +70,11 @@ export class DynamicWorkersScaler {
 
     this.#checkScalingInterval = setInterval(this.#checkScaling.bind(this), scaleIntervalPeriod)
     this.#healthCheckTimeout = setTimeout(this.#chechHealth.bind(this), healthCheckInterval)
-
-    if (this.#initialUpdates.length > 0) {
-      await this.#runtime.updateApplicationsResources(this.#initialUpdates)
-      this.#initialUpdates = []
-    }
-
-    this.#status = 'started'
   }
 
   stop () {
     clearTimeout(this.#healthCheckTimeout)
     clearInterval(this.#checkScalingInterval)
-    this.#status = 'stopped'
   }
 
   async add (application) {
@@ -114,37 +101,15 @@ export class DynamicWorkersScaler {
       config.scaleDownELU = application.workers.scaleDownELU
     }
 
-    config.minWorkers ??= this.#minWorkers
-    config.maxWorkers ??= this.#maxWorkers
     config.scaleUpELU ??= this.#scaleUpELU
     config.scaleDownELU ??= this.#scaleDownELU
-
-    if (config.minWorkers > 1) {
-      const update = { application: application.id, workers: config.minWorkers }
-      this.#initialUpdates.push(update)
-    }
 
     this.#appsConfigs[application.id] = config
     this.#algorithm.addApplication(application.id, config)
   }
 
-  async applyPendingUpdate (applicationId) {
-    if (this.#status !== 'started') {
-      return
-    }
-
-    const update = this.#initialUpdates.find(update => update.application === applicationId)
-    if (!update) {
-      return
-    }
-
-    await this.#runtime.updateApplicationsResources([update])
-    this.#initialUpdates = this.#initialUpdates.filter(pending => pending !== update)
-  }
-
   remove (applicationId) {
     delete this.#appsConfigs[applicationId]
-    this.#initialUpdates = this.#initialUpdates.filter(update => update.application !== applicationId)
     this.#algorithm.removeApplication(applicationId)
   }
 

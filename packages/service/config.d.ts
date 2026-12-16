@@ -500,6 +500,7 @@ export interface PlatformaticServiceConfig {
         | string
         | {
             static?: number;
+            initial?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;
@@ -600,6 +601,7 @@ export interface PlatformaticServiceConfig {
       | {
           static?: number;
           dynamic?: boolean;
+          initial?: number;
           minimum?: number;
           maximum?: number;
           total?: number;
@@ -1293,6 +1295,7 @@ export interface PlatformaticServiceConfig {
         | string
         | {
             static?: number;
+            initial?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;

@@ -706,6 +706,7 @@ export interface PlatformaticDatabaseConfig {
         | string
         | {
             static?: number;
+            initial?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;
@@ -806,6 +807,7 @@ export interface PlatformaticDatabaseConfig {
       | {
           static?: number;
           dynamic?: boolean;
+          initial?: number;
           minimum?: number;
           maximum?: number;
           total?: number;
@@ -1499,6 +1501,7 @@ export interface PlatformaticDatabaseConfig {
         | string
         | {
             static?: number;
+            initial?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;
