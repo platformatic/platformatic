@@ -88,7 +88,6 @@ Add a `workers` property to your runtime configuration (`platformatic.json` or `
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | **dynamic** | Enable dynamic worker scaling | `false` |
-| **initial** | Workers each application starts with, kept between `minimum` and `maximum` | `minimum` |
 | **total** | Maximum total workers across all applications | `os.availableParallelism()` |
 | **maxMemory** | Maximum total memory that can be used by all workers (bytes) | 90% of system total memory |
 | **cooldown** | Cooldown period between scaling operations (milliseconds) | 20000 |
@@ -114,7 +113,7 @@ Individual applications can configure their worker limits using the `workers` pr
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | **dynamic** | Enable dynamic worker scaling for this application | Global setting |
-| **initial** | Workers this application starts with, kept between `minimum` and `maximum` | Global setting |
+| **initial** | Workers this application starts with, kept between `minimum` and `maximum` | `minimum` |
 | **minimum** | Minimum workers for this application | 1 |
 | **maximum** | Maximum workers for this application | Global total |
 | **scaleUpELU** | ELU threshold to trigger scaling up for this application (0-1) | Global setting |

@@ -601,7 +601,6 @@ export interface PlatformaticServiceConfig {
       | {
           static?: number;
           dynamic?: boolean;
-          initial?: number;
           minimum?: number;
           maximum?: number;
           total?: number;

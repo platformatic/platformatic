@@ -98,7 +98,7 @@ function parseWorkers (config, prefix, defaultWorkers = { static: 1, dynamic: fa
     const minimum = Math.min(config.workers.minimum ?? 1, maximum)
 
     // Applications start with "initial" workers, by default the minimum ("static" is not used)
-    const initial = config.workers.initial ?? defaultWorkers.initial
+    const initial = config.workers.initial
 
     config.workers.maximum = maximum
     config.workers.minimum = minimum

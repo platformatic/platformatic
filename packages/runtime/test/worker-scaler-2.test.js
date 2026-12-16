@@ -211,8 +211,9 @@ test('should start applications with their initial workers', async t => {
   const configFile = join(fixturesDir, 'worker-scaler', 'platformatic.json')
   const app = await createRuntime(configFile, null, {
     async transform (config, ...args) {
-      config.workers.initial = 3
-      config.workers.minimum = 2
+      config.autoload.mappings = {
+        'service-2': { id: 'service-2', workers: { initial: 3, minimum: 2 } }
+      }
 
       return transform(config, ...args)
     }

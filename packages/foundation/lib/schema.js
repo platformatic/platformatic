@@ -70,7 +70,6 @@ export const workers = {
       properties: {
         static: { type: 'number', minimum: 1 },
         dynamic: { type: 'boolean', default: false },
-        initial: { type: 'number', minimum: 1 },
         minimum: { type: 'number', minimum: 1 },
         maximum: { type: 'number', minimum: 0 },
         total: { type: 'number', minimum: 1 },

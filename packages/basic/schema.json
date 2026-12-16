@@ -587,10 +587,6 @@
                   "type": "boolean",
                   "default": false
                 },
-                "initial": {
-                  "type": "number",
-                  "minimum": 1
-                },
                 "minimum": {
                   "type": "number",
                   "minimum": 1

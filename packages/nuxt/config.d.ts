@@ -330,7 +330,6 @@ export interface PlatformaticNuxtConfig {
       | {
           static?: number;
           dynamic?: boolean;
-          initial?: number;
           minimum?: number;
           maximum?: number;
           total?: number;
