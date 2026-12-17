@@ -181,6 +181,10 @@
                       "dynamic": {
                         "type": "boolean"
                       },
+                      "initialCount": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
                       "minimum": {
                         "type": "integer",
                         "minimum": 1
@@ -2341,6 +2345,10 @@
                     },
                     "dynamic": {
                       "type": "boolean"
+                    },
+                    "initialCount": {
+                      "type": "integer",
+                      "minimum": 1
                     },
                     "minimum": {
                       "type": "integer",
