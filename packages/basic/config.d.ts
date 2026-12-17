@@ -52,7 +52,7 @@ export interface PlatformaticBasicConfig {
         | string
         | {
             static?: number;
-            initial?: number;
+            initialCount?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;
@@ -846,7 +846,7 @@ export interface PlatformaticBasicConfig {
         | string
         | {
             static?: number;
-            initial?: number;
+            initialCount?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;

@@ -412,7 +412,7 @@ test('does not change the workers of an application when the scaler starts', asy
 
   await scaler.add({
     id: 'application',
-    workers: { dynamic: true, static: 4, initial: 4, minimum: 3, maximum: 5 }
+    workers: { dynamic: true, static: 4, initialCount: 4, minimum: 3, maximum: 5 }
   })
   await scaler.add({
     id: 'other',

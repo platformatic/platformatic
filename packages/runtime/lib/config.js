@@ -64,7 +64,7 @@ function parseWorkers (config, prefix, defaultWorkers = { static: 1, dynamic: fa
       }
       // Object
     } else {
-      for (const key of ['minimum', 'maximum', 'static', 'initial']) {
+      for (const key of ['minimum', 'maximum', 'static', 'initialCount']) {
         if (typeof config.workers[key] === 'undefined') {
           continue
         }
@@ -97,15 +97,15 @@ function parseWorkers (config, prefix, defaultWorkers = { static: 1, dynamic: fa
     const maximum = Math.min(config.workers.maximum ?? total, total)
     const minimum = Math.min(config.workers.minimum ?? 1, maximum)
 
-    // Applications start with "initial" workers, by default the minimum ("static" is not used)
-    const initial = config.workers.initial
+    // Applications start with "initialCount" workers, by default the minimum ("static" is not used)
+    const initialCount = config.workers.initialCount
 
     config.workers.maximum = maximum
     config.workers.minimum = minimum
-    config.workers.static = Math.max(minimum, Math.min(initial ?? minimum, maximum))
+    config.workers.static = Math.max(minimum, Math.min(initialCount ?? minimum, maximum))
 
-    if (typeof initial !== 'undefined') {
-      config.workers.initial = config.workers.static
+    if (typeof initialCount !== 'undefined') {
+      config.workers.initialCount = config.workers.static
     }
   }
 }

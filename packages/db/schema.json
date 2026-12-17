@@ -1750,7 +1750,7 @@
                         "type": "number",
                         "minimum": 1
                       },
-                      "initial": {
+                      "initialCount": {
                         "type": "number",
                         "minimum": 1
                       },
@@ -4147,7 +4147,7 @@
                       "type": "number",
                       "minimum": 1
                     },
-                    "initial": {
+                    "initialCount": {
                       "type": "number",
                       "minimum": 1
                     },

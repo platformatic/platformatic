@@ -229,7 +229,7 @@ export interface PlatformaticNodeJsConfig {
         | string
         | {
             static?: number;
-            initial?: number;
+            initialCount?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;
@@ -1023,7 +1023,7 @@ export interface PlatformaticNodeJsConfig {
         | string
         | {
             static?: number;
-            initial?: number;
+            initialCount?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;

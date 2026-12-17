@@ -1075,7 +1075,7 @@ export const application = {
           type: 'object',
           properties: {
             static: { type: 'number', minimum: 1 },
-            initial: { type: 'number', minimum: 1 },
+            initialCount: { type: 'number', minimum: 1 },
             minimum: { type: 'number', minimum: 1 },
             maximum: { type: 'number', minimum: 0 },
             scaleUpELU: { type: 'number', minimum: 0, maximum: 1 },
