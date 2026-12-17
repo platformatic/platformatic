@@ -173,6 +173,7 @@ async function auth (app, opts) {
 
       // Fields returned when the caller does not select any, as the names used in rules
       const allFields = Object.keys(type.camelCasedFields)
+      const primaryKeyFields = Array.from(type.primaryKeys, primaryKey => type.fields[primaryKey].camelcase)
 
       function useOriginal (skipAuth, ctx) {
         if (skipAuth === false && !ctx) {
@@ -254,8 +255,6 @@ async function auth (app, opts) {
           [kAuthorizedWrite]: authorizedWrite
         })
       }
-
-      const primaryKeyFields = Array.from(type.primaryKeys, key => type.fields[key].camelcase)
 
       function hasAllPrimaryKeys (input) {
         return primaryKeyFields.every(key => input[key] !== undefined)
@@ -386,20 +385,49 @@ async function auth (app, opts) {
         },
 
         async getSubscriptionTopic (original, opts) {
-          const { ctx } = opts
+          const { ctx, action } = opts
           const request = getRequestFromContext(ctx)
-          await request.setupDBAuthorizationUser()
+          const rule = await findRuleForRequestUser(ctx, rules, roleKey, anonymousRole, isRolePath, roleMergeStrategy)
 
-          // TODO make sure anonymous users cannot subscribe
+          // Subscriptions follow the find rule: a role that cannot find the
+          // entity cannot subscribe to its events.
+          if (!rule.find) {
+            throw new Unauthorized()
+          }
+
+          // A deleted event carries only the primary key and is delivered without
+          // reading the row again, so nothing filters it after this point:
+          // the primary key must be readable, and a find rule written as code
+          // cannot be applied to it.
+          if (action === 'delete') {
+            if (typeof rule.find === 'function') {
+              throw new Unauthorized()
+            }
+            checkFieldsFromRule(rule.find, primaryKeyFields)
+          }
 
           const originalTopic = await original(opts)
 
-          /* istanbul ignore next */
-          if (userPropToFillForPublish) {
-            return `/${userPropToFillForPublish.key}/${request.user[userPropToFillForPublish.val] || '+'}${originalTopic}`
+          if (!userPropToFillForPublish) {
+            return originalTopic
           }
 
-          return originalTopic
+          const { key, val } = userPropToFillForPublish
+          const value = request.user?.[val]
+          const hasValue = isValidTopicLevel(value)
+
+          // A role whose find rule has no checks (such as platformatic-admin)
+          // can read every row, so it may listen to every user's events.
+          if (rule.find === true || (typeof rule.find === 'object' && !rule.find.checks)) {
+            return `/${key}/${hasValue ? value : '+'}${originalTopic}`
+          }
+
+          // Any other role only sees the rows matching its check: it gets its
+          // own topic and never the wildcard.
+          if (!hasValue) {
+            throw new Unauthorized()
+          }
+          return `/${key}/${value}${originalTopic}`
         }
       })
     }
@@ -460,6 +488,19 @@ async function fromRuleToWhere (ctx, rule, where, user) {
     where = await rule({ user, ctx, where })
   }
   return where
+}
+
+// A value used as a level of an MQEmitter topic: it must be present and must
+// not contain the level separator or the wildcards, otherwise it would match
+// other users' topics.
+function isValidTopicLevel (value) {
+  if (typeof value === 'number') {
+    return Number.isFinite(value)
+  }
+  if (typeof value === 'bigint') {
+    return true
+  }
+  return typeof value === 'string' && value.length > 0 && !/[/+#]/.test(value)
 }
 
 async function findRuleForRequestUser (ctx, rules, roleKey, anonymousRole, isRolePath = false, roleMergeStrategy = 'first-match') {

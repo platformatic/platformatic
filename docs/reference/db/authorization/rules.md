@@ -94,6 +94,13 @@ Platformatic DB supports GraphQL subscriptions, which require specific authoriza
 2. `find: { checks: { [prop]: 'X-PLATFORMATIC-PROP' } }` validates that the given prop is equal
 3. `find: { checks: { [prop]: { eq: 'X-PLATFORMATIC-PROP' } } }` validates that the given prop is equal
 
+A role without a rule for the entity cannot subscribe. With a `checks` rule, the user must carry the checked
+value (`X-PLATFORMATIC-PROP` above), and that value cannot contain `/`, `+` or `#`. Otherwise the subscription is
+rejected. A role whose `find` rule has no `checks`, such as `platformatic-admin`, receives the events of every user.
+
+Deleted events carry only the primary key, so a role can subscribe to them only if its `find` rule allows reading the
+primary key field. A `find` rule written as a function cannot authorize deleted events.
+
 :::note 
 Conflicting rules across roles for different equality checks will not be supported.
 :::
