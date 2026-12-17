@@ -27,6 +27,23 @@ npm install wattpm
 Follow our [Quick Start Guide](https://docs.platformatic.dev/docs/getting-started/quick-start)
 to get up and running with Watt.
 
+## Build a standalone executable
+
+From the repository root, use Node.js 26.15.0 and the workspace version of pnpm.
+On macOS, the build also uses `codesign` for an ad hoc signature.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter wattpm run build:sea
+```
+
+By default, Node.js mounts Watt and its production dependencies as uncompressed SEA assets
+in the virtual file system. To embed a ZIP instead, run `pnpm --filter wattpm run build:sea --zip`.
+Both modes produce `packages/wattpm/dist/watt`.
+
+Copy the executable to a machine with the same OS and architecture.
+Run `watt start` in your project directory with the application's own dependencies installed.
+
 ## Agent instructions
 
 Starting with Watt 3.74.0, the local CLI exposes release-matched instructions offline:
