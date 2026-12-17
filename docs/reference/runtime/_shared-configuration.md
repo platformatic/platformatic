@@ -290,6 +290,7 @@ runtime. Each application object supports the following settings:
     - **`dynamic`** (`boolean`) - Enable dynamic worker scaling. This is only meaningful when set to `false` to disable dynamic scaling for this application.
     - **`minimum`** (`number`) - Minimum number of workers when using dynamic scaling
     - **`maximum`** (`number`) - Maximum number of workers when using dynamic scaling
+    - **`priority`** (`number`) - Priority of the application when using dynamic scaling, higher is more important. Applications with a higher priority get workers first and, if there is no room for a new worker, take them from the applications with a lower priority. See [Application Priorities](../../guides/dynamic-workers.md#application-priorities). Default: `0`
 - **`health`** (object): Configures the health check and low-level resource defaults for each worker of the application. It supports all the properties also supported in the runtime [health](#health) property. The values specified here override the values specified in the runtime.
 - **`arguments`** (`array` of `string`s) - The arguments to pass to the application. They will be available in `process.argv`.
 - **`envfile`** (`string`) - The path to an `.env` file to load for the application. By default, the `.env` file is loaded from the application directory.

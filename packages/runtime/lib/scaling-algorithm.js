@@ -19,6 +19,7 @@ export class ScalingAlgorithm {
   addApplication (id, config = {}) {
     config.scaleUpELU ??= this.#scaleUpELU
     config.scaleDownELU ??= this.#scaleDownELU
+    config.priority ??= 0
 
     this.#appsConfigs[id] = config
     this.#appsMetrics[id] ??= {}
@@ -56,109 +57,194 @@ export class ScalingAlgorithm {
 
     for (const applicationId in appsWorkersInfo) {
       const workersCount = appsWorkersInfo[applicationId]
+      totalWorkersCount += workersCount
+
+      const config = this.#appsConfigs[applicationId]
+      if (!config) continue
 
       const { heapUsed } = this.#calculateAppAvgMetrics(applicationId)
 
       appsInfo.push({
         applicationId,
         workersCount,
-        avgHeapUsed: heapUsed
+        minWorkers: config.minWorkers ?? 1,
+        maxWorkers: config.maxWorkers ?? this.#maxTotalWorkers,
+        priority: config.priority,
+        avgHeapUsed: heapUsed || 0
       })
-
-      totalWorkersCount += workersCount
     }
 
     const recommendations = []
+    const scaleUpCandidates = []
 
-    for (const { applicationId, workersCount, avgHeapUsed } of appsInfo) {
-      const appMinWorkers = this.#appsConfigs[applicationId]?.minWorkers ?? 1
-      const appMaxWorkers = this.#appsConfigs[applicationId]?.maxWorkers ?? this.#maxTotalWorkers
+    for (const app of appsInfo) {
+      const { applicationId, workersCount, minWorkers, maxWorkers, avgHeapUsed } = app
+      const { recommendation, scaleUpELU } = this.#getApplicationScaleRecommendation(applicationId)
 
-      if (workersCount < appMinWorkers) {
+      // Without metrics the load is not known, assume that the application is busy
+      app.elu = Number.isNaN(scaleUpELU) ? 1 : scaleUpELU
+
+      if (workersCount < minWorkers) {
         recommendations.push({
           applicationId,
-          workersCount: appMinWorkers,
+          workersCount: minWorkers,
           direction: 'up'
         })
 
-        const newWorkersCount = appMinWorkers - workersCount
+        app.workersCount = minWorkers
+        const newWorkersCount = minWorkers - workersCount
         totalWorkersCount += newWorkersCount
         totalAvailableMemory -= newWorkersCount * avgHeapUsed
         continue
       }
 
-      if (workersCount > appMaxWorkers) {
+      if (workersCount > maxWorkers) {
         recommendations.push({
           applicationId,
-          workersCount: appMaxWorkers,
+          workersCount: maxWorkers,
           direction: 'down'
         })
 
-        const removedWorkersCount = workersCount - appMaxWorkers
+        app.workersCount = maxWorkers
+        const removedWorkersCount = workersCount - maxWorkers
         totalWorkersCount -= removedWorkersCount
         totalAvailableMemory += removedWorkersCount * avgHeapUsed
         continue
       }
 
-      if (workersCount > appMinWorkers) {
-        const recommendation = this.#getApplicationScaleRecommendation(applicationId)
-        if (recommendation.recommendation === 'scaleDown') {
-          recommendations.push({
-            applicationId,
-            workersCount: workersCount - 1,
-            direction: 'down'
-          })
+      if (recommendation === 'scaleDown' && workersCount > minWorkers) {
+        recommendations.push({
+          applicationId,
+          workersCount: workersCount - 1,
+          direction: 'down'
+        })
 
-          const removedWorkersCount = 1
-          totalWorkersCount -= removedWorkersCount
-          totalAvailableMemory += removedWorkersCount * avgHeapUsed
-        }
+        app.workersCount = workersCount - 1
+        totalWorkersCount--
+        totalAvailableMemory += avgHeapUsed
+      } else if (recommendation === 'scaleUp' && workersCount < maxWorkers) {
+        scaleUpCandidates.push(app)
       }
     }
 
-    if (totalWorkersCount < this.#maxTotalWorkers) {
-      let scaleUpCandidate = null
+    const scaleUpCandidate = this.#getScaleUpCandidate(scaleUpCandidates, totalAvailableMemory)
+    if (scaleUpCandidate === null) return recommendations
 
-      for (const { applicationId, workersCount, avgHeapUsed } of appsInfo) {
-        const appMaxWorkers = this.#appsConfigs[applicationId]?.maxWorkers ?? this.#maxTotalWorkers
-        if (workersCount >= appMaxWorkers) continue
-        if (avgHeapUsed >= totalAvailableMemory) continue
+    let hasEnoughMemory = scaleUpCandidate.avgHeapUsed < totalAvailableMemory
+    if (totalWorkersCount >= this.#maxTotalWorkers || !hasEnoughMemory) {
+      // There is no room for a new worker, take one from an application with a lower priority
+      const scaleDownCandidate = this.#getScaleDownCandidate(appsInfo, scaleUpCandidate.priority)
+      if (scaleDownCandidate === null) return recommendations
 
-        const isScaled = recommendations.some(r => r.applicationId === applicationId)
-        if (isScaled) continue
+      scaleDownCandidate.workersCount--
+      totalWorkersCount--
+      totalAvailableMemory += scaleDownCandidate.avgHeapUsed
+      hasEnoughMemory = scaleUpCandidate.avgHeapUsed < totalAvailableMemory
 
-        const recommendation = this.#getApplicationScaleRecommendation(applicationId)
-        if (recommendation.recommendation !== 'scaleUp') continue
-
-        if (
-          !scaleUpCandidate ||
-          recommendation.scaleUpELU > scaleUpCandidate.elu ||
-          (
-            recommendation.scaleUpELU === scaleUpCandidate.elu &&
-            workersCount < scaleUpCandidate.workersCount
-          )
-        ) {
-          scaleUpCandidate = {
-            applicationId,
-            workersCount,
-            heapUsed: recommendation.avgHeapUsage,
-            elu: recommendation.scaleUpELU
-          }
-        }
-      }
-
-      if (scaleUpCandidate) {
+      // The application might be already scaling down
+      const recommendation = recommendations.find(
+        r => r.applicationId === scaleDownCandidate.applicationId
+      )
+      if (recommendation) {
+        recommendation.workersCount = scaleDownCandidate.workersCount
+        recommendation.prioritizedApp = scaleUpCandidate.applicationId
+      } else {
         recommendations.push({
-          applicationId: scaleUpCandidate.applicationId,
-          workersCount: scaleUpCandidate.workersCount + 1,
-          direction: 'up'
+          applicationId: scaleDownCandidate.applicationId,
+          workersCount: scaleDownCandidate.workersCount,
+          direction: 'down',
+          prioritizedApp: scaleUpCandidate.applicationId
         })
-        totalWorkersCount++
-        totalAvailableMemory -= scaleUpCandidate.heapUsed
       }
+    }
+
+    // One worker might be not enough to free the memory, the next one is taken in the next cycle
+    if (totalWorkersCount < this.#maxTotalWorkers && hasEnoughMemory) {
+      recommendations.push({
+        applicationId: scaleUpCandidate.applicationId,
+        workersCount: scaleUpCandidate.workersCount + 1,
+        direction: 'up'
+      })
     }
 
     return recommendations
+  }
+
+  // Only the highest priority can scale up, the lower ones wait until it gets its workers.
+  // Among the equal ones prefer the application whose new worker fits in the memory.
+  #getScaleUpCandidate (apps, availableMemory) {
+    let scaleUpCandidate = null
+
+    for (const app of apps) {
+      if (scaleUpCandidate === null) {
+        scaleUpCandidate = app
+        continue
+      }
+
+      if (app.priority !== scaleUpCandidate.priority) {
+        if (app.priority > scaleUpCandidate.priority) {
+          scaleUpCandidate = app
+        }
+        continue
+      }
+
+      const hasMemoryForApp = app.avgHeapUsed < availableMemory
+      const hasMemoryForCandidate = scaleUpCandidate.avgHeapUsed < availableMemory
+
+      if (hasMemoryForApp !== hasMemoryForCandidate) {
+        if (hasMemoryForApp) {
+          scaleUpCandidate = app
+        }
+        continue
+      }
+
+      if (app.elu !== scaleUpCandidate.elu) {
+        if (app.elu > scaleUpCandidate.elu) {
+          scaleUpCandidate = app
+        }
+        continue
+      }
+
+      if (app.workersCount < scaleUpCandidate.workersCount) {
+        scaleUpCandidate = app
+      }
+    }
+
+    return scaleUpCandidate
+  }
+
+  // An application can give up a worker only to the one with a higher priority
+  #getScaleDownCandidate (apps, scaleUpPriority) {
+    let scaleDownCandidate = null
+
+    for (const app of apps) {
+      if (app.priority >= scaleUpPriority || app.workersCount <= app.minWorkers) continue
+
+      if (scaleDownCandidate === null) {
+        scaleDownCandidate = app
+        continue
+      }
+
+      if (app.priority !== scaleDownCandidate.priority) {
+        if (app.priority < scaleDownCandidate.priority) {
+          scaleDownCandidate = app
+        }
+        continue
+      }
+
+      if (app.elu !== scaleDownCandidate.elu) {
+        if (app.elu < scaleDownCandidate.elu) {
+          scaleDownCandidate = app
+        }
+        continue
+      }
+
+      if (app.workersCount > scaleDownCandidate.workersCount) {
+        scaleDownCandidate = app
+      }
+    }
+
+    return scaleDownCandidate
   }
 
   #calculateAppAvgMetrics (applicationId, options = {}) {

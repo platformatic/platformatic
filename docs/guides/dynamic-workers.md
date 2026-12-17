@@ -62,9 +62,11 @@ The algorithm makes decisions in this order:
 
 **Scale Up (High Utilization)**
 - Among applications that haven't been scaled in this cycle, find the best candidate for scaling up
-- The candidate selection prioritizes:
-  - Primary: Highest ELU value (apps with higher load get priority)
-  - Secondary: Fewest workers (smaller apps get priority when ELU is equal)
+- The candidate is selected in this order:
+  1. The highest configured [`priority`](#application-priorities)
+  2. The highest ELU, if the priorities are equal
+  3. The fewest workers, if the ELUs are equal too
+- If a new worker of an application does not fit in the available memory, the application is skipped when another one with the same priority fits
 - The selected application receives 1 additional worker if:
   - Its ELU is at or above the scale-up threshold (averaged over the shorter `timeWindowSec` window)
   - It hasn't reached its configured maximum workers
@@ -73,7 +75,31 @@ The algorithm makes decisions in this order:
 - Only one application scales up per cycle
 
 **Important Note on Scaling Limits**
-Unlike previous versions, the current algorithm does **not** perform worker reallocation between applications. If the maximum worker limit (`maxTotalWorkers`) is reached or there is insufficient memory, scaling up will not occur even if some applications have low utilization. Applications must be manually configured with appropriate min/max worker limits to ensure critical applications can scale when needed.
+Workers are never moved between applications with the same priority. If the maximum worker limit (`maxTotalWorkers`) is reached or there is insufficient memory, scaling up will not occur even if some applications have low utilization. To ensure critical applications can scale when needed, configure appropriate min/max worker limits or give them a higher [`priority`](#application-priorities).
+
+### Application Priorities
+
+By default all the applications are equally important. Set `priority` in the `workers` of an application to change it: a higher number is more important, the default is `0` and many applications can share the same priority.
+
+```json
+{
+  "workers": {
+    "dynamic": true,
+    "total": 8
+  },
+  "applications": [
+    { "id": "api", "path": "./services/api", "workers": { "priority": 10 } },
+    { "id": "reports", "path": "./services/reports", "workers": { "minimum": 2 } }
+  ]
+}
+```
+
+- The application with the highest priority always scales up first.
+- If there is no room for its new worker, because of the total workers or the memory, a worker is taken from the application with the lowest priority, even if that application is busy. One worker is taken per cycle, and an application never goes below its `minimum`.
+- If several applications share the lowest priority, the worker is taken from the one with the lowest ELU, then from the one with more workers.
+- While an application waits for a worker, the ones with a lower priority do not scale up. An application that reached its `maximum` does not wait.
+
+In the example, if `api` has 2 workers, `reports` has 6 and `api` becomes overloaded, `reports` is scaled down to 5 workers and `api` is scaled up to 3. This is repeated after each cooldown while `api` is overloaded, until `reports` has 2 workers.
 
 ### Cooldown Period
 
@@ -115,6 +141,7 @@ Individual applications can configure their worker limits using the `workers` pr
 | **dynamic** | Enable dynamic worker scaling for this application | Global setting |
 | **minimum** | Minimum workers for this application | 1 |
 | **maximum** | Maximum workers for this application | Global total |
+| **priority** | [Priority](#application-priorities) of this application, higher is more important | 0 |
 | **scaleUpELU** | ELU threshold to trigger scaling up for this application (0-1) | Global setting |
 | **scaleDownELU** | ELU threshold to trigger scaling down for this application (0-1) | Global setting |
 

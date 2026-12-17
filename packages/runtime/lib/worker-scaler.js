@@ -112,6 +112,7 @@ export class DynamicWorkersScaler {
       config.maxWorkers = application.workers.maximum
       config.scaleUpELU = application.workers.scaleUpELU
       config.scaleDownELU = application.workers.scaleDownELU
+      config.priority = application.workers.priority
     }
 
     config.minWorkers ??= this.#minWorkers
@@ -238,8 +239,13 @@ export class DynamicWorkersScaler {
     const resourcesUpdates = []
 
     for (const recommendation of recommendations) {
-      const { applicationId, workersCount, direction } = recommendation
-      this.#runtime.logger.info(`Scaling ${direction} the "${applicationId}" app to ${workersCount} workers`)
+      const { applicationId, workersCount, direction, prioritizedApp } = recommendation
+
+      let message = `Scaling ${direction} the "${applicationId}" app to ${workersCount} workers`
+      if (prioritizedApp) {
+        message += ` to free resources for the "${prioritizedApp}" app with a higher priority`
+      }
+      this.#runtime.logger.info(message)
 
       resourcesUpdates.push({ application: applicationId, workers: workersCount })
     }

@@ -1077,6 +1077,7 @@ export const application = {
             static: { type: 'number', minimum: 1 },
             minimum: { type: 'number', minimum: 1 },
             maximum: { type: 'number', minimum: 0 },
+            priority: { type: 'number' },
             scaleUpELU: { type: 'number', minimum: 0, maximum: 1 },
             scaleDownELU: { type: 'number', minimum: 0, maximum: 1 }
           }

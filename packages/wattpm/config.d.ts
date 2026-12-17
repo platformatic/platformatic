@@ -54,6 +54,7 @@ export type PlatformaticRuntimeConfig = {
               static?: number;
               minimum?: number;
               maximum?: number;
+              priority?: number;
               scaleUpELU?: number;
               scaleDownELU?: number;
               [k: string]: unknown;
@@ -171,6 +172,7 @@ export type PlatformaticRuntimeConfig = {
           static?: number;
           minimum?: number;
           maximum?: number;
+          priority?: number;
           scaleUpELU?: number;
           scaleDownELU?: number;
           [k: string]: unknown;
@@ -287,6 +289,7 @@ export type PlatformaticRuntimeConfig = {
           static?: number;
           minimum?: number;
           maximum?: number;
+          priority?: number;
           scaleUpELU?: number;
           scaleDownELU?: number;
           [k: string]: unknown;
@@ -403,6 +406,7 @@ export type PlatformaticRuntimeConfig = {
           static?: number;
           minimum?: number;
           maximum?: number;
+          priority?: number;
           scaleUpELU?: number;
           scaleDownELU?: number;
           [k: string]: unknown;

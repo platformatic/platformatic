@@ -415,6 +415,105 @@ test('applies the minimum workers after a dynamically added application starts',
   assert.deepStrictEqual(updates, [[{ application: 'application', workers: 3 }]])
 })
 
+test('takes a worker from a lower priority application', async t => {
+  let healthCheck
+  const updates = []
+  const logs = []
+
+  t.mock.method(globalThis, 'setTimeout', callback => {
+    healthCheck = callback
+    return { refresh () {} }
+  })
+
+  const workers = {}
+  for (const id of ['api:0', 'reports:0', 'reports:1']) {
+    const application = id.split(':')[0]
+    workers[id] = {
+      application,
+      status: 'started',
+      raw: {
+        [kApplicationId]: application,
+        [kId]: id,
+        [kWorkerStartTime]: 0,
+        [kWorkerStatus]: 'started'
+      }
+    }
+  }
+
+  const runtime = {
+    logger: {
+      info (message) { logs.push(message) },
+      error (...args) { logs.push(args) }
+    },
+    async updateApplicationsResources (applications) {
+      updates.push(applications)
+    },
+    async getWorkers () {
+      return workers
+    },
+    async getWorkerHealth () {
+      return { currentELU: 1, elu: 1, heapUsed: 1, heapTotal: 1 }
+    }
+  }
+  const scaler = new DynamicWorkersScaler(runtime, {
+    total: 3,
+    maxMemory: Number.MAX_SAFE_INTEGER,
+    gracePeriod: 0
+  })
+
+  const limits = { dynamic: true, minimum: 1, maximum: 3 }
+  await scaler.add({ id: 'api', workers: { ...limits, priority: 10 } })
+  await scaler.add({ id: 'reports', workers: limits })
+
+  await scaler.start()
+  t.after(() => scaler.stop())
+  await healthCheck()
+
+  assert.deepStrictEqual(updates, [[
+    { application: 'reports', workers: 1 },
+    { application: 'api', workers: 2 }
+  ]])
+  assert.deepStrictEqual(logs, [
+    'Scaling down the "reports" app to 1 workers to free resources for the "api" app with a higher priority',
+    'Scaling up the "api" app to 2 workers'
+  ])
+})
+
+test('should give workers to the application with the highest priority', {
+  // Without reusePort the entrypoint always has a single worker
+  skip: !features.node.reusePort
+}, async t => {
+  const configFile = join(fixturesDir, 'worker-scaler', 'platformatic.json')
+  const app = await createRuntime(configFile, null, {
+    async transform (config, ...args) {
+      // Nothing is scaled down because of a low ELU
+      config.workers = { dynamic: true, total: 3, gracePeriod: 1, scaleDownELU: 0 }
+      config.autoload.mappings = {
+        'service-1': { id: 'service-1', workers: { static: 2, minimum: 1 } },
+        'service-2': { id: 'service-2', workers: { static: 1, minimum: 1, priority: 10 } }
+      }
+      return transform(config, ...args)
+    }
+  })
+  const entryUrl = await app.start()
+  t.after(() => app.close())
+
+  const initialWorkers = await app.getWorkers()
+  assert.strictEqual(countWorkers(initialWorkers, 'service-1'), 2)
+  assert.strictEqual(countWorkers(initialWorkers, 'service-2'), 1)
+
+  const ac = new AbortController()
+  const load = driveLoad(entryUrl, ac.signal)
+  t.after(async () => {
+    ac.abort()
+    await load
+  })
+
+  const workers = await waitForWorkers(app, 'service-2', 2)
+  assert.strictEqual(countWorkers(workers, 'service-1'), 1)
+  assert.strictEqual(countWorkers(workers, 'service-2'), 2)
+})
+
 test('removes application state from the scaler', async t => {
   let healthCheck
   const updates = []
