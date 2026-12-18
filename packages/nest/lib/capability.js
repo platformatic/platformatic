@@ -16,6 +16,7 @@ import getPort from 'get-port'
 import inject from 'light-my-request'
 import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
+import { fixExpressWriteHeadForLightMyRequest } from './express-write-head.js'
 import { pinoHttp } from 'pino-http'
 import { satisfies } from 'semver'
 import { version } from './schema.js'
@@ -257,6 +258,7 @@ export class NestCapability extends BaseCapability {
       const instance = this.#app.getInstance()
       instance.disable('x-powered-by')
       instance.use(pinoHttp({ logger: this.logger }))
+      fixExpressWriteHeadForLightMyRequest(instance)
 
       setup?.(this.#app)
       await this.#app.init()

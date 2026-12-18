@@ -258,6 +258,10 @@ export interface PlatformaticDatabaseConfig {
            */
           prefix?: string;
           ignoreAllReverseRoutes?: boolean;
+          /**
+           * Whether a relation ignored through "ignoreRelationColumns" still counts when a reverse route is named. With false, the reverse route of a table that holds more than one relation to the parent and keeps exactly one navigated is named after the table, as the reverse route of a table with one mapped relation is. Every other route keeps its name.
+           */
+          countIgnoredRelations?: boolean;
         };
     include?: {
       [k: string]: boolean;
@@ -496,6 +500,7 @@ export interface PlatformaticDatabaseConfig {
       [k: string]: unknown;
     };
     applicationTimeout?: number | string;
+    loadBalancing?: "round-robin" | "least-inflight";
     startupConcurrency?: number | string;
     messagingTimeout?: number | string;
     env?: {

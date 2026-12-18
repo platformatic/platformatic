@@ -14,6 +14,7 @@ import { workerData } from 'node:worker_threads'
 import { Agent, Client, Pool, setGlobalDispatcher } from 'undici'
 import { createInterceptor } from 'undici-thread-interceptor'
 import { createTargetPermissionHook } from '../policies.js'
+import { createTargetSelector } from '../routing.js'
 import { RemoteCacheStore, httpCacheInterceptor } from './http-cache.js'
 
 const kPlatformaticGlobalDispatcher = Symbol.for('platformatic.undici.globalDispatcher')
@@ -227,6 +228,7 @@ function createThreadInterceptor (runtimeConfig, tracingHooks) {
       ...runtimeConfig,
       applicationId: workerData.applicationConfig.id
     }),
+    selectTarget: createTargetSelector(runtimeConfig.loadBalancing),
     ...tracingHooks
   })
   return threadDispatcher

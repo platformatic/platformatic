@@ -180,7 +180,12 @@ test('should properly use the Valkey cache handler in production to cache route 
     tags
   } = unpack(Buffer.from(storedValues[0], 'base64url'))
 
-  deepStrictEqual(value.toString(), `0:"$@1"\n1:{"delay":0,"version":${version},"time":${time}}\n`)
+  // The delay is rounded up, so it is 1 as soon as a millisecond passes in the route handler
+  const [, delay] = value.toString().match(/"delay":(\d+)/)
+  deepStrictEqual(
+    value.toString(),
+    `0:"$@1"\n1:{"delay":${delay},"version":${version},"time":${time}}\n`
+  )
   deepStrictEqual(tags, ['first', 'second', 'third'])
   deepStrictEqual(expire, 4294967294)
   deepStrictEqual(stale, 300)

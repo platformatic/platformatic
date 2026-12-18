@@ -113,7 +113,7 @@ test('GraphQL subscription authorization (same user)', async () => {
     }`
     client.write(
       JSON.stringify({
-        id: 1,
+        id: 2,
         type: 'start',
         payload: {
           query
@@ -241,7 +241,7 @@ test('GraphQL subscription authorization (same user)', async () => {
         }
       },
       {
-        id: 1,
+        id: 2,
         type: 'data',
         payload: {
           data: {
@@ -359,7 +359,7 @@ test("GraphQL subscription authorization (two users, they can' see each other da
     }`
     client1.write(
       JSON.stringify({
-        id: 1,
+        id: 2,
         type: 'start',
         payload: {
           query
@@ -428,7 +428,7 @@ test("GraphQL subscription authorization (two users, they can' see each other da
     }`
     client2.write(
       JSON.stringify({
-        id: 1,
+        id: 2,
         type: 'start',
         payload: {
           query
@@ -568,7 +568,7 @@ test("GraphQL subscription authorization (two users, they can' see each other da
       },
       {
         type: 'data',
-        id: 1,
+        id: 2,
         payload: {
           data: {
             pageDeleted: {
@@ -687,7 +687,7 @@ test("GraphQL subscription authorization (two users, they can' see each other da
     }`
     client1.write(
       JSON.stringify({
-        id: 1,
+        id: 2,
         type: 'start',
         payload: {
           query
@@ -756,7 +756,7 @@ test("GraphQL subscription authorization (two users, they can' see each other da
     }`
     client2.write(
       JSON.stringify({
-        id: 1,
+        id: 2,
         type: 'start',
         payload: {
           query
@@ -896,7 +896,7 @@ test("GraphQL subscription authorization (two users, they can' see each other da
       },
       {
         type: 'data',
-        id: 1,
+        id: 2,
         payload: {
           data: {
             pageDeleted: {

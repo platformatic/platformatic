@@ -73,6 +73,15 @@ test('db.ignoreRelationColumns defaults to no ignored column', async t => {
   ])
 })
 
+test('db.openapi.countIgnoredRelations reaches the routes', async t => {
+  const app = await createApp(t, {
+    ignoreRelationColumns: [{ column: 'org_id' }],
+    openapi: { countIgnoredRelations: false }
+  })
+
+  assert.deepEqual(await navigationPaths(app), ['/authors/{id}/posts', '/posts/{id}/author'])
+})
+
 test('db.ignoreRelationColumns reaches the mapper', async t => {
   const app = await createApp(t, { ignoreRelationColumns: [{ column: 'org_id' }] })
 
