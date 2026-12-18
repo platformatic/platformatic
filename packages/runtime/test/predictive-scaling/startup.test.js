@@ -70,6 +70,42 @@ test('applications added after scaler startup register their normalized workers 
   assert.deepEqual(updates, [])
 })
 
+for (const { name, workers, restartCount } of [
+  { name: 'initial workers', workers: { minimum: 1, initialCount: 4 } },
+  { name: 'the count kept from a previous run', workers: { minimum: 1 }, restartCount: 4 }
+]) {
+  test(`scaling starts from ${name} and respects the startup cooldown`, async t => {
+    const { runtime, scaler, updates, addApplication, startWorkers, tick } = await setup(t)
+    const applicationConfig = await addApplication('app', workers)
+    if (restartCount) {
+      // The runtime keeps the last count in "static" and adds the application again when it starts.
+      scaler.remove('app')
+      applicationConfig.workers.static = restartCount
+      await scaler.add(applicationConfig)
+    }
+    assert.equal(applicationConfig.workers.static, 4)
+    startWorkers(applicationConfig)
+    await scaler.start()
+
+    async function runIdle (seconds) {
+      for (let i = 0; i < seconds * 2; i++) {
+        for (let index = 0; index < 4; index++) {
+          runtime.emit('application:worker:health:metrics', {
+            application: 'app', id: `app:${index}`, currentHealth: { elu: 0.05, heapUsed: 100 }
+          })
+        }
+        await tick()
+      }
+    }
+
+    // Workers started at 10s, scaleDownAfterScaleUpMs is 30s.
+    await runIdle(29)
+    assert.deepEqual(updates, [])
+    await runIdle(5)
+    assert.deepEqual(updates[0], { application: 'app', workers: 1 })
+  })
+}
+
 test('startup snapshot includes running lifetimes and waits for workers still starting', async t => {
   const { runtime, scaler, workers, addApplication } = await setup(t)
   await addApplication('app')

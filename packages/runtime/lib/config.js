@@ -37,7 +37,7 @@ function coerceWorkers (workers, prefix) {
     }
   }
 
-  for (const key of ['minimum', 'maximum', 'static']) {
+  for (const key of ['initialCount', 'minimum', 'maximum', 'static']) {
     if (workers[key] !== undefined) {
       workers[key] = coercePositiveInteger(workers[key], `${prefix} ${key}`)
     }
@@ -100,7 +100,13 @@ function parseApplicationWorkers (applicationConfig, config) {
     workers.minimum ??= 1
     // An implicit maximum must accommodate the application's required minimum.
     workers.maximum ??= Math.max(workers.minimum, config.workers.total)
-    workers.static = workers.minimum
+
+    // The application starts with "initialCount" workers, kept within the bounds.
+    const initialCount = workers.initialCount ?? workers.minimum
+    workers.static = Math.max(workers.minimum, Math.min(initialCount, workers.maximum))
+    if (workers.initialCount !== undefined) {
+      workers.initialCount = workers.static
+    }
   }
 
   applicationConfig.workers = workers

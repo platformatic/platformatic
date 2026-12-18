@@ -52,6 +52,14 @@ test('fixed application counts override inherited scaling', async t => {
   assert.equal(service.workers.static, 3)
 })
 
+test('applications start with their initial workers', async t => {
+  const workers = { dynamic: true, minimum: 1, maximum: 4, total: 8 }
+  const app = await start(t, workers, [{ id: 'service-2', workers: { initialCount: 3 } }])
+  const all = Object.values(await app.getWorkers())
+  assert.equal(all.filter(worker => worker.application === 'service-1').length, 1)
+  assert.equal(all.filter(worker => worker.application === 'service-2').length, 3)
+})
+
 test('applications added after startup receive their minimum workers and can be removed', async t => {
   const app = await createRuntime(join(root, 'added/watt.config.mjs'))
   t.after(() => app.close())

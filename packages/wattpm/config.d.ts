@@ -270,6 +270,7 @@ export interface ApplicationEntryOverrides {
     | {
         static?: number;
         dynamic?: boolean;
+        initialCount?: number;
         minimum?: number;
         maximum?: number;
         eluThreshold?: number;
@@ -369,6 +370,7 @@ export interface ApplicationEntryOverrides {
 export interface ApplicationWorkersOptions {
   static?: number;
   dynamic?: boolean;
+  initialCount?: number;
   minimum?: number;
   maximum?: number;
   eluThreshold?: number;
@@ -443,6 +445,7 @@ export interface CompileCacheOptions {
 export interface ApplicationWorkersOptions1 {
   static?: number;
   dynamic?: boolean;
+  initialCount?: number;
   minimum?: number;
   maximum?: number;
   eluThreshold?: number;
@@ -517,6 +520,7 @@ export interface CompileCacheOptions1 {
 export interface ApplicationWorkersOptions2 {
   static?: number;
   dynamic?: boolean;
+  initialCount?: number;
   minimum?: number;
   maximum?: number;
   eluThreshold?: number;
