@@ -19,8 +19,8 @@ ELU values are collected continuously from all workers and averaged over a confi
 
 #### Memory Usage
 The algorithm tracks heap memory usage (`heapUsed` and `heapTotal`) for each worker. When making scaling decisions, it considers:
-- **Total memory limit**: A configured maximum total memory (`maxTotalMemory`), defaulting to 90% of the system's total memory, but always leaving at least 100 MB free
-- **Available memory**: Calculated as `maxTotalMemory - currently used memory`
+- **Total memory limit**: A configured maximum total memory (`maxMemory`), defaulting to 90% of the system's total memory, but always leaving at least 100 MB free
+- **Available memory**: Calculated as `maxMemory - currently used memory`
 - **Worker memory**: The average heap used by the workers of an application, plus an equal share of the memory that the process uses outside of the heaps
 
 The system memory information is obtained from cgroup files when running in containerized environments (Docker, Kubernetes), or from the operating system otherwise. Inactive cached files are not counted as used memory, because Linux drops them when the container needs memory. This ensures that new workers are only started when there's sufficient memory available to accommodate them based on this estimate.
@@ -37,42 +37,68 @@ The algorithm operates in two modes:
 1. **Reactive Mode**: Triggers immediately when any worker's ELU exceeds the scale-up threshold
 2. **Periodic Mode**: Runs at regular intervals (default: every 60 seconds) regardless of metrics
 
-Both modes analyze all applications and generate scaling recommendations:
+Both modes run the same [scaling cycle](#scaling-cycle) for all the applications together.
 
-#### 1. Metric Collection
+#### Metric Collection
 - Collects ELU and heap memory metrics from all active workers every second
 - Only collects metrics from workers that have been running for at least the grace period (default: 30 seconds)
 - Maintains a rolling time window of metrics for both scale-up (default: 10 seconds) and scale-down (default: 60 seconds) decisions
 - Calculates average ELU and heap usage per application across all its workers using the appropriate time window
-- Checks available memory by calculating `maxTotalMemory - currently used memory`
+- Checks available memory by calculating `maxMemory - currently used memory`
 
-#### 2. Application Prioritization
-Applications are prioritized based on:
-- Primary: ELU value (lower ELU = higher priority for scaling down)
-- Secondary: Worker count (more workers = higher priority for scaling down when ELU is equal)
+### Scaling Cycle
 
-#### 3. Scaling Decisions
+Every cycle goes through the same steps. It decides how many workers each application gets, based on the configuration and on the metrics collected so far.
 
-The algorithm makes decisions in this order:
+```mermaid
+flowchart TD
+    start([Cycle starts]) --> limits["1. Bring every application<br/>inside its minimum and maximum"]
+    limits --> down["2. Remove 1 worker from every application<br/>with ELU below scaleDownELU"]
+    down --> wants{"3. Does any application have<br/>ELU above scaleUpELU?"}
+    wants -- No --> done([Cycle ends, the cooldown starts<br/>if something changed])
+    wants -- Yes --> pick["Choose one application:<br/>highest priority, then highest ELU,<br/>then fewest workers"]
+    pick --> room{"4. Is there room for 1 more worker?<br/>Total workers below total<br/>and enough available memory"}
+    room -- Yes --> up[Add 1 worker to it]
+    room -- No --> removed{"5. Was a worker removed<br/>in this cycle?"}
+    removed -- Yes --> done
+    removed -- No --> lower{"Does an application with a lower priority<br/>have more workers than its minimum?"}
+    lower -- Yes --> take["Remove 1 worker from the application<br/>with the lowest priority"]
+    lower -- No --> done
+    up --> done
+    take --> done
+```
 
-**Scale Down (Low Utilization)**
-- Any application with ELU below the scale-down threshold (averaged over the longer `scaleDownTimeWindowSec` window) is reduced by 1 worker
-- Applications must have more workers than their configured minimum (default: 1 worker)
-- Multiple applications can scale down in the same cycle
+**1. Limits.** An application with fewer workers than its `minimum` gets the missing ones. An application with more workers than its `maximum` loses the extra ones.
 
-**Scale Up (High Utilization)**
-- Among applications that haven't been scaled in this cycle, find the best candidate for scaling up
-- The candidate is selected in this order:
-  1. The highest configured [`priority`](#application-priorities)
-  2. The highest ELU, if the priorities are equal
-  3. The fewest workers, if the ELUs are equal too
-- If a new worker of an application does not fit in the available memory, the application is skipped when another one with the same priority fits
-- The selected application receives 1 additional worker if:
-  - Its ELU is at or above the scale-up threshold (averaged over the shorter `timeWindowSec` window)
-  - It hasn't reached its configured maximum workers
-  - Total workers across all apps is below `maxTotalWorkers`
-  - There is sufficient available system memory (based on the application's average heap usage and its share of the remaining process memory)
-- Only one application scales up per cycle
+**2. Scale down.** Every application whose ELU, averaged over `scaleDownTimeWindowSec`, is below `scaleDownELU` loses 1 worker, if it has more workers than its `minimum`. Many applications can scale down in the same cycle.
+
+**3. Choose who scales up.** An application wants 1 more worker when its ELU, averaged over `timeWindowSec`, is above `scaleUpELU` and it has fewer workers than its `maximum`. Only one application scales up per cycle. It is chosen in this order:
+
+1. The highest configured [`priority`](#application-priorities)
+2. The highest ELU, if the priorities are equal
+3. The fewest workers, if the ELUs are equal too
+
+If its new worker does not fit in the available memory and a new worker of another application with the same priority does, that application is chosen. Applications with a lower priority wait for the next cycles.
+
+**4. Check the room.** The chosen application gets 1 worker if both conditions are true:
+
+- The number of all workers is below `total`.
+- The new worker fits in the available memory, which is `maxMemory` minus the currently used memory. See [Memory Usage](#memory-usage) for how the memory of a new worker is estimated.
+
+**5. No room.** If a worker was removed in this cycle, in step 1 or 2, nothing else happens: the next cycle checks if that freed enough room. Otherwise 1 worker is taken from an application with a lower priority that has more workers than its `minimum`, starting from the lowest priority. The chosen application gets its worker in one of the next cycles. If there is no such application, nothing happens.
+
+**6. Cooldown.** If the cycle changed anything, the next cycle does not run until the `cooldown` has passed.
+
+For example, `total` is `8`, `api` has `priority: 10` and 2 workers, and `reports` has the default priority, `minimum: 2` and 6 workers. `api` becomes overloaded and stays overloaded:
+
+| Cycle | `api` | `reports` | What happens |
+|-------|-------|-----------|--------------|
+| 1 | 2 | 6 | `total` is reached, `reports` loses 1 worker |
+| 2 | 2 | 5 | There is room, `api` gets 1 worker |
+| 3 | 3 | 5 | `total` is reached again, `reports` loses 1 worker |
+| 4 | 3 | 4 | There is room, `api` gets 1 worker |
+
+Each cycle runs at least one `cooldown` after the previous one, so with the default settings `api` gets a new worker about every 40 seconds.
 
 **Important Note on Scaling Limits**
 Workers are never moved between applications with the same priority. If the maximum worker limit (`maxTotalWorkers`) is reached or there is insufficient memory, scaling up will not occur even if some applications have low utilization. To ensure critical applications can scale when needed, configure appropriate min/max worker limits or give them a higher [`priority`](#application-priorities).
@@ -240,7 +266,7 @@ Example (in application's `platformatic.json`):
 - App A: 2 workers, ELU = 0.85, avg heap = 1.5GB
 - App B: 1 worker, ELU = 0.3, avg heap = 500MB
 - Total: 3 workers, Max: 10
-- maxTotalMemory: 10GB
+- maxMemory: 10GB
 - Currently used memory: 9GB
 - Available memory: 1GB (10GB - 9GB)
 
