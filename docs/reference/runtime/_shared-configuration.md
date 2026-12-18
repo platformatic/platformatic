@@ -366,6 +366,7 @@ object supports the following settings:
     - **`dynamic`** (`boolean`) - Enable dynamic worker scaling. This is only meaningful when set to `false` to disable dynamic scaling for this application.
     - **`minimum`** (`integer`) - Minimum number of workers when using dynamic scaling
     - **`maximum`** (`integer`) - Maximum number of workers when using dynamic scaling
+    - **`priority`** (`number`) - Priority of the application when using dynamic scaling, higher is more important. Applications with a higher priority get workers first and, if there is no room for a new worker, take them from the applications with a lower priority. See [Application priorities](../../guides/dynamic-workers.md#application-priorities). Default: `0`
 - **`health`** (object): Configures the health check and low-level resource defaults for each worker of the application. It supports all the properties also supported in the runtime [health](#health) property. The values specified here override the values specified in the runtime.
 - **`arguments`** (`array` of `string`s) - The arguments to pass to the application. They will be available in `process.argv`.
 - **`envfile`** (`string`) - The path to an `.env` file to load for the application, resolved relative to the application's own directory. By default, the `.env` file is loaded from the application directory. Naming a file that does not exist is an error. Not valid on an entry that also carries an inline `config` — that application has no separate per-app evaluation step for `envfile` to apply to.
@@ -533,7 +534,7 @@ This can be specified as:
   - **`minimum`** (`integer`) - The minimum number of workers that can be used for each application. Default: `1`.
   - **`maximum`** (`integer`) - The maximum number of workers that can be used for each application. Default: `total`.
   - **`total`** (`integer`) - The maximum number of workers that can be used for _all_ applications. Default: `os.availableParallelism()` (typically the number of CPU cores).
-  - **`maxMemory`** (`number`) - The maximum total memory in bytes that can be used by all workers. Default: 90% of the system's total memory.
+  - **`maxMemory`** (`number`) - The maximum total memory in bytes that can be used by all workers. Default: 90% of the system's total memory, leaving at least 100 MB free.
 
 
   - **`eluThreshold`** (`number`) - Per-worker ELU overload threshold (0-1). Default: `0.8`.

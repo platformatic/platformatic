@@ -1072,6 +1072,7 @@ export const application = {
             dynamic: { type: 'boolean' },
             minimum: { type: 'integer', minimum: 1 },
             maximum: { type: 'integer', minimum: 0 },
+            priority: { type: 'number' },
             eluThreshold: { type: 'number', exclusiveMinimum: 0, maximum: 1 },
             heapThresholdMb: { type: 'number', exclusiveMinimum: 0 }
           },

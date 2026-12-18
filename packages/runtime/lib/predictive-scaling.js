@@ -66,6 +66,9 @@ export class PredictiveApplicationScaler {
   /** @type {number} */
   #targetCount
 
+  /** @type {number | null} */
+  #desiredTargetCount
+
   // Shared config
   #horizonMs
   #maxWindowMs
@@ -95,6 +98,7 @@ export class PredictiveApplicationScaler {
     this.#maximum = config.maximum
     this.#cooldowns = config.cooldowns
     this.#targetCount = config.minimum
+    this.#desiredTargetCount = null
 
     this.#lastScaleUpTime = 0
     this.#lastScaleDownTime = 0
@@ -177,6 +181,12 @@ export class PredictiveApplicationScaler {
 
   get targetCount () {
     return this.#targetCount
+  }
+
+  // The target of the last process() call before the cooldowns are applied.
+  // It is null if there were no metrics to calculate it.
+  get desiredTargetCount () {
+    return this.#desiredTargetCount
   }
 
   getHeapPerWorker () {
@@ -277,6 +287,7 @@ export class PredictiveApplicationScaler {
 
     this.#removeEndedInstances(now)
 
+    this.#desiredTargetCount = processed ? maxTargetCount : null
     if (!processed) return null
 
     if (maxTargetCount === this.#targetCount) return this.#targetCount

@@ -99,3 +99,12 @@ test('runtime and application workers accept positive static counts', () => {
     for (const value of [0, -1, 1.5]) assert.equal(validate({ static: value }), false)
   }
 })
+
+test('only application workers accept a priority', () => {
+  const validate = validator(application.properties.workers)
+  for (const priority of [10, 0, -1, 1.5]) {
+    assert.ok(validate({ priority }))
+  }
+  assert.equal(validate({ priority: 'high' }), false)
+  assert.equal(validator(workers)({ priority: 10 }), false)
+})
