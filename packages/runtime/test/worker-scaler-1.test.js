@@ -458,7 +458,8 @@ test('takes a worker from a lower priority application', async t => {
   const scaler = new DynamicWorkersScaler(runtime, {
     total: 3,
     maxMemory: Number.MAX_SAFE_INTEGER,
-    gracePeriod: 0
+    gracePeriod: 0,
+    cooldown: 0
   })
 
   const limits = { dynamic: true, minimum: 1, maximum: 3 }
@@ -468,11 +469,13 @@ test('takes a worker from a lower priority application', async t => {
   await scaler.start()
   t.after(() => scaler.stop())
   await healthCheck()
+  assert.deepStrictEqual(updates, [[{ application: 'reports', workers: 1 }]])
 
-  assert.deepStrictEqual(updates, [[
-    { application: 'reports', workers: 1 },
-    { application: 'api', workers: 2 }
-  ]])
+  // The new worker starts in the next cycle
+  delete workers['reports:1']
+  await healthCheck()
+  assert.deepStrictEqual(updates[1], [{ application: 'api', workers: 2 }])
+
   assert.deepStrictEqual(logs, [
     'Scaling down the "reports" app to 1 workers to free resources for the "api" app with a higher priority',
     'Scaling up the "api" app to 2 workers'

@@ -528,22 +528,21 @@ test('ScalingAlgorithm - should not take workers for an app that reached its max
 })
 
 test('ScalingAlgorithm - should take a worker from a busy low priority app at the total limit', () => {
-  const recommendations = getRecommendations({
-    applications: [
-      { applicationId: 'high', elu: 0.85, workersCount: 2 },
-      { applicationId: 'low', elu: 1, workersCount: 6 }
-    ],
-    appsConfigs: { high: { priority: 10 } },
-    maxTotalWorkers: 8
-  })
+  const applications = [
+    { applicationId: 'high', elu: 0.85, workersCount: 2 },
+    { applicationId: 'low', elu: 1, workersCount: 6 }
+  ]
+  const appsConfigs = { high: { priority: 10 } }
 
-  assert.deepStrictEqual(recommendations, [
-    {
-      applicationId: 'low',
-      workersCount: 5,
-      direction: 'down',
-      prioritizedApp: 'high'
-    },
+  const first = getRecommendations({ applications, appsConfigs, maxTotalWorkers: 8 })
+  assert.deepStrictEqual(first, [
+    { applicationId: 'low', workersCount: 5, direction: 'down', prioritizedApp: 'high' }
+  ])
+
+  // The new worker starts in the next cycle
+  applications[1].workersCount = 5
+  const second = getRecommendations({ applications, appsConfigs, maxTotalWorkers: 8 })
+  assert.deepStrictEqual(second, [
     { applicationId: 'high', workersCount: 3, direction: 'up' }
   ])
 })
@@ -591,9 +590,9 @@ test('ScalingAlgorithm - should take a worker from the lowest priority first', (
     maxTotalWorkers: 8
   })
 
-  assert.strictEqual(recommendations[0].applicationId, 'low')
-  assert.strictEqual(recommendations[0].workersCount, 2)
-  assert.strictEqual(recommendations[1].applicationId, 'high')
+  assert.deepStrictEqual(recommendations, [
+    { applicationId: 'low', workersCount: 2, direction: 'down', prioritizedApp: 'high' }
+  ])
 })
 
 test('ScalingAlgorithm - should take from the next priority if the lowest one is at its min', () => {
@@ -607,9 +606,9 @@ test('ScalingAlgorithm - should take from the next priority if the lowest one is
     maxTotalWorkers: 8
   })
 
-  assert.strictEqual(recommendations[0].applicationId, 'middle')
-  assert.strictEqual(recommendations[0].workersCount, 2)
-  assert.strictEqual(recommendations[1].applicationId, 'high')
+  assert.deepStrictEqual(recommendations, [
+    { applicationId: 'middle', workersCount: 2, direction: 'down', prioritizedApp: 'high' }
+  ])
 })
 
 test('ScalingAlgorithm - should take from the app with the lowest ELU if priorities are equal', () => {
@@ -688,29 +687,46 @@ test('ScalingAlgorithm - should take workers one by one until there is enough me
   applications[1].workersCount = 3
   const second = getRecommendations({ applications, appsConfigs, availableMemory: 260 })
   assert.deepStrictEqual(second, [
-    { applicationId: 'low', workersCount: 2, direction: 'down', prioritizedApp: 'high' },
+    { applicationId: 'low', workersCount: 2, direction: 'down', prioritizedApp: 'high' }
+  ])
+
+  applications[1].workersCount = 2
+  const third = getRecommendations({ applications, appsConfigs, availableMemory: 420 })
+  assert.deepStrictEqual(third, [
     { applicationId: 'high', workersCount: 2, direction: 'up' }
   ])
 })
 
-test('ScalingAlgorithm - should take another worker from an app that is already scaling down', () => {
+test('ScalingAlgorithm - should not take a worker in a cycle with another scale down', () => {
   const recommendations = getRecommendations({
     applications: [
       { applicationId: 'high', elu: 1, heapUsed: 400, workersCount: 1 },
-      { applicationId: 'low', elu: 0.1, heapUsed: 160, workersCount: 4 }
+      { applicationId: 'idle', elu: 0.1, heapUsed: 160, workersCount: 2 },
+      { applicationId: 'low', elu: 0.5, heapUsed: 160, workersCount: 4 }
     ],
-    appsConfigs: { high: { priority: 10 } },
+    appsConfigs: { high: { priority: 10 }, low: { priority: -1 } },
     availableMemory: 100
   })
 
+  // One more worker is still missing, the next cycle checks it again
   assert.deepStrictEqual(recommendations, [
-    {
-      applicationId: 'low',
-      workersCount: 2,
-      direction: 'down',
-      prioritizedApp: 'high'
-    },
-    { applicationId: 'high', workersCount: 2, direction: 'up' }
+    { applicationId: 'idle', workersCount: 1, direction: 'down' }
+  ])
+})
+
+test('ScalingAlgorithm - should count the memory outside of the heaps for a new worker', () => {
+  const applications = [
+    { applicationId: 'app-1', elu: 1, heapUsed: 100, workersCount: 2 },
+    { applicationId: 'app-2', elu: 0.5, heapUsed: 50, workersCount: 2 }
+  ]
+
+  // 300 is used by the heaps and 200 outside of them, 50 per worker
+  const first = getRecommendations({ applications, processMemory: 500, availableMemory: 140 })
+  assert.deepStrictEqual(first, [])
+
+  const second = getRecommendations({ applications, processMemory: 500, availableMemory: 160 })
+  assert.deepStrictEqual(second, [
+    { applicationId: 'app-1', workersCount: 3, direction: 'up' }
   ])
 })
 
@@ -748,8 +764,9 @@ test('ScalingAlgorithm - should take from an app without metrics after the ones 
   }
 
   const recommendations = scalingAlgorithm.getRecommendations(appsWorkersInfo)
-  assert.strictEqual(recommendations[0].applicationId, 'low')
-  assert.strictEqual(recommendations[1].applicationId, 'high')
+  assert.deepStrictEqual(recommendations, [
+    { applicationId: 'low', workersCount: 1, direction: 'down', prioritizedApp: 'high' }
+  ])
 
   // It is the only one left, and the memory it frees is not known
   appsWorkersInfo.low = 1
@@ -769,6 +786,7 @@ function getRecommendations ({
   applications,
   appsConfigs = {},
   availableMemory,
+  processMemory,
   maxTotalWorkers
 }) {
   const scalingAlgorithm = new ScalingAlgorithm({ maxTotalWorkers })
@@ -782,7 +800,7 @@ function getRecommendations ({
     scalingAlgorithm.addWorkerHealthInfo(health)
   }
 
-  return scalingAlgorithm.getRecommendations(appsWorkersInfo, { availableMemory })
+  return scalingAlgorithm.getRecommendations(appsWorkersInfo, { availableMemory, processMemory })
 }
 
 function randomFloat (min, max) {

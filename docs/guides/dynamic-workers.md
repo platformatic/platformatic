@@ -19,11 +19,11 @@ ELU values are collected continuously from all workers and averaged over a confi
 
 #### Memory Usage
 The algorithm tracks heap memory usage (`heapUsed` and `heapTotal`) for each worker. When making scaling decisions, it considers:
-- **Total memory limit**: A configured maximum total memory (`maxTotalMemory`), defaulting to 90% of the system's total memory
+- **Total memory limit**: A configured maximum total memory (`maxTotalMemory`), defaulting to 90% of the system's total memory, but always leaving at least 100 MB free
 - **Available memory**: Calculated as `maxTotalMemory - currently used memory`
-- **Average heap usage**: The average memory consumed by workers of each application
+- **Worker memory**: The average heap used by the workers of an application, plus an equal share of the memory that the process uses outside of the heaps
 
-The system memory information is obtained from cgroup files when running in containerized environments (Docker, Kubernetes), or from the operating system otherwise. This ensures that new workers are only started when there's sufficient memory available to accommodate them based on the application's average heap usage.
+The system memory information is obtained from cgroup files when running in containerized environments (Docker, Kubernetes), or from the operating system otherwise. Inactive cached files are not counted as used memory, because Linux drops them when the container needs memory. This ensures that new workers are only started when there's sufficient memory available to accommodate them based on this estimate.
 
 #### Time Windows
 The algorithm uses different time windows for scale-up and scale-down decisions:
@@ -71,7 +71,7 @@ The algorithm makes decisions in this order:
   - Its ELU is at or above the scale-up threshold (averaged over the shorter `timeWindowSec` window)
   - It hasn't reached its configured maximum workers
   - Total workers across all apps is below `maxTotalWorkers`
-  - There is sufficient available system memory (based on the application's average heap usage)
+  - There is sufficient available system memory (based on the application's average heap usage and its share of the remaining process memory)
 - Only one application scales up per cycle
 
 **Important Note on Scaling Limits**
@@ -95,11 +95,11 @@ By default all the applications are equally important. Set `priority` in the `wo
 ```
 
 - The application with the highest priority always scales up first.
-- If there is no room for its new worker, because of the total workers or the memory, a worker is taken from the application with the lowest priority, even if that application is busy. One worker is taken per cycle, and an application never goes below its `minimum`.
+- If there is no room for its new worker, because of the total workers or the memory, a worker is taken from the application with the lowest priority, even if that application is busy. One worker is taken per cycle, and an application never goes below its `minimum`. The new worker starts in one of the next cycles, when the room is really free. Nothing is taken in a cycle where another application scales down, because that might free enough room.
 - If several applications share the lowest priority, the worker is taken from the one with the lowest ELU, then from the one with more workers.
 - While an application waits for a worker, the ones with a lower priority do not scale up. An application that reached its `maximum` does not wait.
 
-In the example, if `api` has 2 workers, `reports` has 6 and `api` becomes overloaded, `reports` is scaled down to 5 workers and `api` is scaled up to 3. This is repeated after each cooldown while `api` is overloaded, until `reports` has 2 workers.
+In the example, if `api` has 2 workers, `reports` has 6 and `api` becomes overloaded, `reports` is scaled down to 5 workers, and after the cooldown `api` is scaled up to 3. This is repeated while `api` is overloaded, until `reports` has 2 workers.
 
 ### Cooldown Period
 
@@ -115,7 +115,7 @@ Add a `workers` property to your runtime configuration (`platformatic.json` or `
 |-----------|-------------|---------|
 | **dynamic** | Enable dynamic worker scaling | `false` |
 | **total** | Maximum total workers across all applications | `os.availableParallelism()` |
-| **maxMemory** | Maximum total memory that can be used by all workers (bytes) | 90% of system total memory |
+| **maxMemory** | Maximum total memory that can be used by all workers (bytes) | 90% of system total memory, leaving at least 100 MB free |
 | **cooldown** | Cooldown period between scaling operations (milliseconds) | 20000 |
 | **gracePeriod** | Delay after worker startup before collecting metrics (milliseconds) | 30000 |
 | **scaleUpELU** | ELU threshold to trigger scaling up (0-1) | 0.8 |
