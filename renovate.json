@@ -67,18 +67,6 @@
       "allowedVersions": "<7"
     },
     {
-      // mercurius 16.14.3 drops err.errors on WebSocket subscription validation failures
-      // (regression from GHSA-33qf-r9mm-7cfv). Hold on 16.14.2 until fixed upstream.
-      "matchPackageNames": ["mercurius"],
-      "allowedVersions": "<16.14.3"
-    },
-    {
-      // @nestjs/* 12.7.x breaks light-my-request Express response writeHead via
-      // closeConnectionsOnShutdown() (nestjs/nest#18816). Hold on 12.6.x until fixed upstream.
-      "matchPackageNames": ["@nestjs/*"],
-      "allowedVersions": "<12.7.0"
-    },
-    {
       // Remix 2 requires react-router-dom v6. Block major updates of
       // react-router and react-router-dom (including pnpm overrides) while on Remix 2.
       "matchPackageNames": ["react-router", "react-router-dom"],
