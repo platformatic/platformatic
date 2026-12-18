@@ -176,6 +176,9 @@
                         "type": "integer",
                         "minimum": 0
                       },
+                      "priority": {
+                        "type": "number"
+                      },
                       "eluThreshold": {
                         "type": "number",
                         "exclusiveMinimum": 0,
@@ -661,6 +664,9 @@
                   "maximum": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "priority": {
+                    "type": "number"
                   },
                   "eluThreshold": {
                     "type": "number",
@@ -1151,6 +1157,9 @@
                     "type": "integer",
                     "minimum": 0
                   },
+                  "priority": {
+                    "type": "number"
+                  },
                   "eluThreshold": {
                     "type": "number",
                     "exclusiveMinimum": 0,
@@ -1639,6 +1648,9 @@
                   "maximum": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "priority": {
+                    "type": "number"
                   },
                   "eluThreshold": {
                     "type": "number",

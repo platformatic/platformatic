@@ -63,12 +63,61 @@ Redistribution accounts for the transition after a scale-up. New workers' measur
 Applications share the WATT's CPU and memory. A recommendation from one application cannot assume that all spare resources are available to it. The runtime controller compares the desired worker counts and decides which updates to approve:
 
 - It applies scale-down recommendations for all eligible applications before admitting scale-ups. Only capacity actually released by successful or partial stops is made available; failed stops remain counted and can be retried.
-- For scale-up, it considers applications in order of relative increase: `(desiredTarget - approvedTarget) / approvedTarget`, selecting the first application with enough memory for at least one additional worker.
+- For scale-up, it selects one application in this order:
+  1. The highest configured [`priority`](#application-priorities)
+  2. The highest relative increase, if the priorities are equal: `(desiredTarget - approvedTarget) / approvedTarget`
+- If an additional worker of an application does not fit in memory, the application is skipped when another one with the same priority fits.
 - It adds at most `maxScaleUpStep` workers to that application, limited by its requested count, the total worker budget, and the memory check.
 
-For example, a request from two to four workers has a relative increase of 100%; a request from four to five has an increase of 25%. The first application gets priority if an additional worker fits in memory; otherwise the controller considers the next application. The controller uses worker counts, so this choice does not depend on whether ELU or heap produced the request.
+For example, a request from two to four workers has a relative increase of 100%; a request from four to five has an increase of 25%. With equal priorities, the first application is selected if an additional worker fits in memory; otherwise the controller considers the next application. The controller uses worker counts, so this choice does not depend on whether ELU or heap produced the request.
 
 The default is one extra worker per cycle. Starting workers can involve compilation, database connections, and memory allocation that compete with the other applications in the WATT. Increase `maxScaleUpStep` only when the workload and container have enough spare resources for several starts at once.
+
+### Application priorities
+
+By default all the applications are equally important. Set `priority` in the `workers` of an application to change it: a higher number is more important, the default is `0`, and many applications can share the same priority.
+
+```ts config
+import { createNodeConfig } from '@platformatic/node'
+import { createWattConfig } from 'wattpm'
+
+export default createWattConfig({
+  "workers": {
+    "dynamic": true,
+    "total": 8
+  },
+  "applications": [
+    {
+      "id": "api",
+      "path": "./services/api",
+      config: createNodeConfig({}),
+      "workers": {
+        "priority": 10
+      }
+    },
+    {
+      "id": "reports",
+      "path": "./services/reports",
+      config: createNodeConfig({}),
+      "workers": {
+        "minimum": 2
+      }
+    }
+  ]
+})
+```
+
+- The application with the highest priority always scales up first.
+- If there is no room for its new workers, because of `total` or the memory, workers are taken from the application with the lowest priority, even if that application is busy. An application never goes below its `minimum`.
+- A cycle either starts workers or stops them for a higher priority, so the application with the higher priority scales up in one of the next cycles. Nothing is stopped for it in a cycle with a normal scale-down, because that might free enough room.
+- If `total` is reached, at most `maxScaleUpStep` workers are stopped per cycle.
+- If there is not enough memory, one worker is stopped. Node.js can keep the memory of a stopped worker for several seconds, so another worker is not stopped for this reason until about 20 seconds after the last worker stopped.
+- If several applications share the lowest priority, a worker is taken from the one that needs it the least: the one that wants the fewest workers compared to what it has.
+- While an application waits for a worker, the ones with a lower priority do not scale up. An application that reached its `maximum` or is in its scale-up cooldown does not wait.
+- Workers are never taken from applications with the same or a higher priority, or from applications with a fixed number of workers.
+- Taking a worker ignores the cooldowns of the application that loses it. Its next scale-up or scale-down waits for `scaleUpAfterScaleDownMs` or `scaleDownAfterScaleDownMs` as after any other scale-down.
+
+In the example, if `api` has 2 workers, `reports` has 6 and `api` needs one more, `reports` is scaled down to 5 workers, and `api` is scaled up to 3 in the next cycle. This is repeated while `api` needs more workers, until `reports` has 2 workers.
 
 ### Configuration
 
@@ -105,11 +154,11 @@ Keep `workers` at the top level of `watt.config.ts`, including for single-applic
 | `minimum` | `1` | Initial and minimum worker count for each dynamically scaled application |
 | `maximum` | `total` | Default maximum workers per application |
 | `total` | `os.availableParallelism()` | Runtime-wide worker limit for load-driven scale-ups, including fixed applications |
-| `maxMemory` | 90% of detected total memory | Memory usage limit, in bytes, used when considering scale-ups |
+| `maxMemory` | 90% of detected total memory, leaving at least 100 MB free | Memory usage limit, in bytes, used when considering scale-ups |
 
-Memory usage and capacity come from cgroup files when available, otherwise from the host operating system. On a host, the check therefore includes memory used outside this WATT. `maxMemory` is a scaling constraint; setting it does not impose an operating-system memory limit.
+Memory usage and capacity come from cgroup files when available, otherwise from the host operating system. Inactive cached files do not count as used, because Linux drops them when it needs memory. On a host, the check therefore includes memory used outside this WATT. `maxMemory` is a scaling constraint; setting it does not impose an operating-system memory limit.
 
-The predictive scaler always processes heap measurements, even without `heapThresholdMb`. It divides each application’s current smoothed heap level by its live worker count to estimate heap per additional worker. The available memory (`maxMemory` minus current usage) limits how many workers can be added in a cycle. An application without a positive heap measurement waits for data; an application that cannot fit one additional worker does not block other applications that can. This check uses the current level, not a forecast or the target worker count. Heap does not include every memory allocation, so allow headroom for startup and other memory usage.
+The predictive scaler always processes heap measurements, even without `heapThresholdMb`. It divides each application’s current smoothed heap level by its live worker count to estimate heap per additional worker. It then adds the memory that the process uses outside the heaps, divided equally between all the workers, because a worker takes more than its heap. The available memory (`maxMemory` minus current usage) limits how many workers can be added in a cycle. An application without a positive heap measurement waits for data; an application that cannot fit one additional worker does not block other applications with the same [priority](#application-priorities) that can. This check uses the current level, not a forecast or the target worker count. The result is an estimate, so allow headroom for startup and other memory usage.
 
 `minimum` must not exceed `maximum` after application settings inherit the runtime defaults; conflicting bounds cause a configuration error. Neither bound is capped by `total`. Each scaling cycle checks the actual worker count. If it is below `minimum`, the scaler requests `minimum`; if it is above `maximum`, it requests `maximum`. These corrections override load predictions and bypass cooldowns, `total`, `maxMemory`, and `maxScaleUpStep`. A failed correction is retried on the next cycle.
 
@@ -155,7 +204,7 @@ Predictive scaling cooldowns apply independently to each application. They are e
 
 #### Per-application configuration
 
-In a multi-application runtime, set overrides in `applications[].workers`. Applications support `static`, `dynamic`, `minimum`, `maximum`, `eluThreshold`, and `heapThresholdMb`. All other worker settings are configured at the runtime level. Omitted values use the runtime-level settings.
+In a multi-application runtime, set overrides in `applications[].workers`. Applications support `static`, `dynamic`, `minimum`, `maximum`, `priority`, `eluThreshold`, and `heapThresholdMb`. All other worker settings are configured at the runtime level. Omitted values use the runtime-level settings, except [`priority`](#application-priorities), which exists only for applications and defaults to `0`.
 
 An application inherits the runtime’s `dynamic` setting unless it explicitly overrides it. To keep an application at four workers, use `"workers": 4` or `"workers": { "static": 4, "dynamic": false }`. When dynamic scaling is enabled, the initial count comes from `minimum` (default `1`), regardless of `static`. Runtime-level `dynamic: true` enables the scaler; an application-level override alone does not enable it.
 

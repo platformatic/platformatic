@@ -4,6 +4,8 @@ import { kWorkerStartTime, kWorkerStatus } from './worker/symbols.js'
 
 // Bump on any change to the shape returned by getDiagnostics().
 export const DIAGNOSTICS_VERSION = 1
+const MIN_FREE_MEMORY = 100 * 1024 * 1024
+const MEMORY_RELEASE_TIME_MS = 20000
 
 export class PredictiveWorkersScaler {
   #runtime
@@ -15,6 +17,7 @@ export class PredictiveWorkersScaler {
   #isProcessing = false
   #maxTotalWorkers
   #maxTotalMemory
+  #lastWorkerExitTime = -Infinity
   #onHealthMetrics
   #onWorkerStarted
   #onWorkerExited
@@ -35,7 +38,7 @@ export class PredictiveWorkersScaler {
 
   async start () {
     const { total } = await readMemory()
-    this.#maxTotalMemory ??= total * 0.9
+    this.#maxTotalMemory ??= Math.min(total * 0.9, total - MIN_FREE_MEMORY)
 
     this.#runtime.on('application:worker:health:metrics', this.#onHealthMetrics)
     this.#runtime.on('application:worker:started', this.#onWorkerStarted)
@@ -88,10 +91,10 @@ export class PredictiveWorkersScaler {
       return
     }
 
-    const { minimum, maximum } = application.workers
+    const { minimum, maximum, priority = 0 } = application.workers
     const scalerConfig = this.#buildApplicationScalerConfig(application.workers)
     const applicationScaler = new PredictiveApplicationScaler(scalerConfig)
-    this.#appConfigs.set(appId, { minimum, maximum })
+    this.#appConfigs.set(appId, { minimum, maximum, priority })
     this.#appScalers.set(appId, applicationScaler)
   }
 
@@ -183,6 +186,8 @@ export class PredictiveWorkersScaler {
   }
 
   #handleWorkerExited ({ application, worker }) {
+    this.#lastWorkerExitTime = Date.now()
+
     try {
       const applicationScaler = this.#appScalers.get(application)
       if (!applicationScaler) return
@@ -208,90 +213,37 @@ export class PredictiveWorkersScaler {
   }
 
   async #processApplications () {
-    const workersCountByAppId = await this.#getWorkerCounts()
+    let workersCountByAppId = await this.#getWorkerCounts()
     if (!this.#started) return
 
-    const appWorkersTargets = new Map()
-    const now = Date.now()
-    for (const [appId, appScaler] of this.#appScalers) {
-      const target = appScaler.process(now)
-      appWorkersTargets.set(appId, target)
-    }
+    workersCountByAppId = await this.#applyCorrections(workersCountByAppId)
+    if (!this.#started) return
 
-    const syncAndScaleDownUpdates = []
-    const scaleUpCandidates = []
+    const apps = this.#getScalingTargets(workersCountByAppId)
 
     let totalWorkersCount = 0
-    for (const appId in workersCountByAppId) {
-      let workersCount = workersCountByAppId[appId]
-      const appConfig = this.#appConfigs.get(appId)
-      const appScaler = this.#appScalers.get(appId)
+    const scaleDownApps = []
+    const scaleUpApps = []
 
-      // Unmanaged workers still occupy capacity.
-      if (!appScaler) {
-        totalWorkersCount += workersCount
-        continue
+    for (const app of apps) {
+      totalWorkersCount += Math.min(app.workersCount, app.target)
+
+      if (app.target < app.workersCount) {
+        scaleDownApps.push(app)
       }
-
-      const minimum = appConfig.minimum
-      const maximum = appConfig.maximum
-      let target = appWorkersTargets.get(appId)
-
-      if (workersCount < minimum || workersCount > maximum) {
-        // Sync workers if they are outside min/max bounds
-        if (workersCount < minimum) {
-          workersCount = minimum
-        }
-        if (workersCount > maximum) {
-          workersCount = Math.min(maximum, target ?? maximum)
-        }
+      if (app.target > app.workersCount) {
+        scaleUpApps.push(app)
       }
-
-      if (target === null) {
-        target = workersCount
-        appWorkersTargets.set(appId, target)
-      }
-
-      if (target < workersCount) {
-        // Handle scale-downs first, so we have enough resources to scale up
-        workersCount = target
-        appScaler.setTargetCount(workersCount)
-      }
-
-      if (target > workersCount) {
-        const ratio = (target - workersCount) / workersCount
-        scaleUpCandidates.push({ appId, target, ratio })
-      }
-
-      if (workersCount !== workersCountByAppId[appId]) {
-        syncAndScaleDownUpdates.push({
-          application: appId,
-          workers: workersCount
-        })
-        workersCountByAppId[appId] = workersCount
-      }
-      totalWorkersCount += workersCount
     }
 
-    // Apply syncs and scale-downs first to free up resources for scale-ups.
-    if (syncAndScaleDownUpdates.length > 0) {
-      try {
-        await this.#runtime.updateApplicationsResources(syncAndScaleDownUpdates)
-      } catch (err) {
-        this.#runtime.logger.error({ err }, 'Failed to apply worker corrections and scale-downs')
-      }
-      if (!this.#started) return
-    }
+    await this.#applyScaleDowns(scaleDownApps)
+    if (!this.#started || scaleUpApps.length === 0) return
 
-    if (scaleUpCandidates.length === 0) return
-
-    scaleUpCandidates.sort((a, b) => b.ratio - a.ratio)
-
-    if (totalWorkersCount >= this.#maxTotalWorkers) {
+    const availableWorkersCount = this.#maxTotalWorkers - totalWorkersCount
+    if (availableWorkersCount <= 0) {
       let totalDesiredWorkers = totalWorkersCount
       const scaleUpRequests = []
-      for (const { appId, target } of scaleUpCandidates) {
-        const workersCount = workersCountByAppId[appId]
+      for (const { appId, target, workersCount } of scaleUpApps) {
         totalDesiredWorkers += target - workersCount
         scaleUpRequests.push(`"${appId}": ${workersCount} -> ${target}`)
       }
@@ -299,51 +251,223 @@ export class PredictiveWorkersScaler {
         `The maximum number of workers "${this.#maxTotalWorkers}" has been reached. ` +
         `Applications requesting scale-up: ${scaleUpRequests.join(', ')}. Total desired workers: ${totalDesiredWorkers}.`
       )
-      return
     }
 
     const availableMemory = await this.#getAvailableMemory()
     if (!this.#started) return
 
-    for (const { appId, target } of scaleUpCandidates) {
+    const scaleUpCandidate = this.#getScaleUpCandidate(scaleUpApps, availableMemory)
+    if (scaleUpCandidate === null) return
+
+    const { target, workersCount, estimatedWorkerMemory } = scaleUpCandidate
+    const hasEnoughMemory = estimatedWorkerMemory <= availableMemory
+
+    let scaleUpCount = 0
+    if (hasEnoughMemory) {
+      scaleUpCount = Math.min(
+        target - workersCount,
+        this.#config.maxScaleUpStep,
+        Math.floor(availableMemory / estimatedWorkerMemory)
+      )
+    }
+
+    if (scaleUpCount > 0 && availableWorkersCount > 0) {
+      await this.#applyScaleUp(scaleUpCandidate, Math.min(scaleUpCount, availableWorkersCount))
+      return
+    }
+
+    // If some workers were just stopped, the next cycle checks if that was enough
+    if (scaleDownApps.length > 0) return
+
+    const lowerPriorityScaleDowns = this.#getLowerPriorityScaleDowns(
+      apps,
+      scaleUpCandidate,
+      scaleUpCount
+    )
+    await this.#applyScaleDowns(lowerPriorityScaleDowns)
+  }
+
+  // Starts the missing workers of the applications below their minimum.
+  // Returns the corrected numbers of workers.
+  async #applyCorrections (workersCountByAppId) {
+    const updates = []
+    const correctedWorkersCountByAppId = { ...workersCountByAppId }
+
+    for (const [appId, { minimum }] of this.#appConfigs) {
+      if (workersCountByAppId[appId] < minimum) {
+        updates.push({ application: appId, workers: minimum })
+        correctedWorkersCountByAppId[appId] = minimum
+      }
+    }
+    if (updates.length === 0) return correctedWorkersCountByAppId
+
+    try {
+      await this.#runtime.updateApplicationsResources(updates)
+    } catch (err) {
+      this.#runtime.logger.error({ err }, 'Failed to apply worker corrections')
+    }
+    return correctedWorkersCountByAppId
+  }
+
+  #getScalingTargets (workersCountByAppId) {
+    const now = Date.now()
+    const targetByAppId = Object.create(null)
+    const heapPerWorkerByAppId = Object.create(null)
+
+    let totalWorkersCount = 0
+    let heapMemory = 0
+
+    for (const appId in workersCountByAppId) {
+      const workersCount = workersCountByAppId[appId]
+      totalWorkersCount += workersCount
+
       const appScaler = this.#appScalers.get(appId)
       if (!appScaler) continue
 
-      const workersCount = workersCountByAppId[appId]
-      if (target <= workersCount) continue
+      targetByAppId[appId] = appScaler.process(now)
 
       const heapPerWorker = appScaler.getHeapPerWorker()
-      if (heapPerWorker === null) {
-        this.#runtime.logger.warn(`Cannot scale up the "${appId}" app until heap measurements are available.`)
-        continue
-      }
-
-      const workersWithinMemory = Math.floor(availableMemory / heapPerWorker)
-      if (workersWithinMemory === 0) {
-        this.#runtime.logger.warn(`Not enough available memory to scale up the "${appId}" app.`)
-        continue
-      }
-
-      const scaleUpCount = Math.min(
-        target - workersCount,
-        this.#config.maxScaleUpStep,
-        this.#maxTotalWorkers - totalWorkersCount,
-        workersWithinMemory
-      )
-
-      const constrainedTarget = workersCount + scaleUpCount
-      this.#runtime.logger.info(
-        `Scaling up the "${appId}" app to ${constrainedTarget} workers`
-      )
-      appScaler.setTargetCount(constrainedTarget)
-
-      try {
-        await this.#runtime.updateApplicationsResources([{ application: appId, workers: constrainedTarget }])
-      } catch (err) {
-        this.#runtime.logger.error({ err }, 'Failed to scale up application workers')
-      }
-      break
+      heapPerWorkerByAppId[appId] = heapPerWorker
+      heapMemory += (heapPerWorker ?? 0) * workersCount
     }
+
+    // Workers share the process, so the memory outside their heaps is split equally.
+    // It includes the static cost of the process, so the estimate is usually too high.
+    const nonHeapMemory = Math.max(0, process.memoryUsage.rss() - heapMemory)
+    const nonHeapMemoryPerWorker = nonHeapMemory / totalWorkersCount
+
+    const apps = []
+    for (const appId in workersCountByAppId) {
+      const workersCount = workersCountByAppId[appId]
+      const appScaler = this.#appScalers.get(appId)
+
+      // Unmanaged workers still occupy capacity
+      if (!appScaler) {
+        apps.push({
+          appId,
+          priority: 0,
+          minimum: workersCount,
+          workersCount,
+          target: workersCount,
+          relativeIncrease: 0,
+          estimatedWorkerMemory: null
+        })
+        continue
+      }
+
+      const { priority, minimum, maximum } = this.#appConfigs.get(appId)
+      const target = targetByAppId[appId] ?? Math.min(workersCount, maximum)
+      const heapPerWorker = heapPerWorkerByAppId[appId]
+
+      // The cooldowns are ignored, so an overloaded application does not look idle during them
+      const desiredTarget = appScaler.desiredTargetCount ?? target
+      const relativeIncrease = (desiredTarget - workersCount) / workersCount
+
+      let estimatedWorkerMemory = null
+      if (heapPerWorker !== null) {
+        estimatedWorkerMemory = heapPerWorker + nonHeapMemoryPerWorker
+      }
+
+      apps.push({
+        appId,
+        priority,
+        minimum,
+        workersCount,
+        target,
+        relativeIncrease,
+        estimatedWorkerMemory
+      })
+    }
+
+    // The most important applications scale up first and scale down last
+    apps.sort((a, b) => b.priority - a.priority || b.relativeIncrease - a.relativeIncrease)
+    return apps
+  }
+
+  async #applyScaleDowns (apps) {
+    const updates = []
+    for (const { appId, target } of apps) {
+      // An application can be removed while the memory is read
+      const appScaler = this.#appScalers.get(appId)
+      if (!appScaler) continue
+
+      appScaler.setTargetCount(target)
+      updates.push({ application: appId, workers: target })
+    }
+    if (updates.length === 0) return
+
+    try {
+      await this.#runtime.updateApplicationsResources(updates)
+    } catch (err) {
+      this.#runtime.logger.error({ err }, 'Failed to scale down application workers')
+    }
+  }
+
+  async #applyScaleUp ({ appId, workersCount }, scaleUpCount) {
+    const target = workersCount + scaleUpCount
+    this.#runtime.logger.info(`Scaling up the "${appId}" app to ${target} workers`)
+    this.#appScalers.get(appId).setTargetCount(target)
+
+    try {
+      await this.#runtime.updateApplicationsResources([{ application: appId, workers: target }])
+    } catch (err) {
+      this.#runtime.logger.error({ err }, 'Failed to scale up application workers')
+    }
+  }
+
+  // Returns the first application that fits in memory. Only the highest priority can scale up,
+  // so if none of its applications fits, returns the first one to free the memory for it.
+  #getScaleUpCandidate (sortedApps, availableMemory) {
+    let firstCandidate = null
+    for (const app of sortedApps) {
+      if (!this.#appScalers.has(app.appId)) continue
+
+      if (app.estimatedWorkerMemory === null) {
+        this.#runtime.logger.warn(`Cannot scale up the "${app.appId}" app until heap measurements are available.`)
+        continue
+      }
+      if (firstCandidate !== null && app.priority < firstCandidate.priority) break
+
+      if (app.estimatedWorkerMemory <= availableMemory) return app
+
+      this.#runtime.logger.warn(`Not enough available memory to scale up the "${app.appId}" app.`)
+      firstCandidate ??= app
+    }
+    return firstCandidate
+  }
+
+  // Returns the applications that have to give up workers for the one with a higher priority
+  #getLowerPriorityScaleDowns (sortedApps, scaleUpCandidate, scaleUpCount) {
+    let scaleDownCount = scaleUpCount
+
+    // Without enough memory only one worker is stopped, and only when
+    // the memory of the last stopped worker is not shown as used anymore
+    const hasEnoughMemory = scaleUpCount > 0
+    if (!hasEnoughMemory) {
+      const timeSinceWorkerExit = Date.now() - this.#lastWorkerExitTime
+      if (timeSinceWorkerExit < MEMORY_RELEASE_TIME_MS) return []
+
+      scaleDownCount = 1
+    }
+
+    const scaleDownApps = []
+    for (let i = sortedApps.length - 1; i >= 0 && scaleDownCount > 0; i--) {
+      const app = sortedApps[i]
+      if (app.priority >= scaleUpCandidate.priority) break
+
+      const stoppedWorkersCount = Math.min(app.workersCount - app.minimum, scaleDownCount)
+      if (stoppedWorkersCount <= 0) continue
+
+      const target = app.workersCount - stoppedWorkersCount
+      scaleDownCount -= stoppedWorkersCount
+      scaleDownApps.push({ ...app, target })
+
+      this.#runtime.logger.info(
+        `Scaling down the "${app.appId}" app to ${target} workers ` +
+        `to free resources for the "${scaleUpCandidate.appId}" app with a higher priority`
+      )
+    }
+    return scaleDownApps
   }
 
   async #getLiveWorkers () {
@@ -367,12 +491,11 @@ export class PredictiveWorkersScaler {
     for (const appId of this.#appScalers.keys()) {
       actualCountsByAppId[appId] ??= 0
     }
-
     return actualCountsByAppId
   }
 
   async #getAvailableMemory () {
     const { used } = await readMemory()
-    return Math.max(0, this.#maxTotalMemory - used)
+    return this.#maxTotalMemory - used
   }
 }

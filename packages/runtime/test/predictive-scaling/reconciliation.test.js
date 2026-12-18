@@ -25,6 +25,7 @@ hook.deregister()
 
 async function setup (t) {
   t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 100000 })
+  t.mock.method(process.memoryUsage, 'rss', () => 0)
   globalThis[memoryKey] = async () => ({ scope: 'host', used: 100, total: 10000 })
   const runtime = new EventEmitter()
   runtime.logger = { info () {}, warn () {}, error () {} }

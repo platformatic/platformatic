@@ -25,6 +25,7 @@ hook.deregister()
 
 async function setup (t, config = {}) {
   t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 100000 })
+  t.mock.method(process.memoryUsage, 'rss', () => 0)
   globalThis[memoryKey] = async () => ({ scope: 'host', used: 100, total: 10000 })
   const runtime = new EventEmitter()
   runtime.logger = { info () {}, warn () {}, error () {} }
@@ -208,7 +209,7 @@ for (const change of ['remove', 'replace', 'stop']) {
     const { scaler, updates, sample, addApplication } = await setup(t)
     const process = t.mock.method(PredictiveApplicationScaler.prototype, 'process')
     const setTargetCount = t.mock.method(PredictiveApplicationScaler.prototype, 'setTargetCount')
-    const getHeapPerWorker = t.mock.method(PredictiveApplicationScaler.prototype, 'getHeapPerWorker', () => 100)
+    t.mock.method(PredictiveApplicationScaler.prototype, 'getHeapPerWorker', () => 100)
     const memoryRequested = Promise.withResolvers()
     const memoryResponse = Promise.withResolvers()
     globalThis[memoryKey] = () => {
@@ -236,7 +237,6 @@ for (const change of ['remove', 'replace', 'stop']) {
       assert.equal(setTargetCount.mock.callCount(), 1)
       const updatedScaler = setTargetCount.mock.calls[0].this
       assert.ok(process.mock.calls.every(call => call.this !== updatedScaler))
-      assert.equal(getHeapPerWorker.mock.calls[0].this, updatedScaler)
       assert.equal(updatedScaler.targetCount, 2)
     } else {
       assert.deepEqual(updates, [])
@@ -304,5 +304,49 @@ for (const status of ['stopping', 'exited']) {
       { application: 'other', workers: 2 }
     ])
     assert.equal(getWorkers.mock.callCount(), 1)
+  })
+}
+
+// Both applications have one worker with a heap of 100
+for (const { name, processMemory, isIdleDynamic = true, workerMemory } of [
+  { name: 'the memory outside the heaps', processMemory: 700, workerMemory: 350 },
+  { name: 'the heap of an application that is not scaled', processMemory: 700, isIdleDynamic: false, workerMemory: 400 },
+  { name: 'only its heap if the process memory is lower than all the heaps', processMemory: 50, workerMemory: 100 }
+]) {
+  test(`the memory needed by a new worker includes ${name}`, async t => {
+    const { updates, addApplication, sample, tick } = await setup(t)
+    if (!isIdleDynamic) {
+      await addApplication({ id: 'idle', workers: { dynamic: false, static: 1 } })
+    }
+    t.mock.method(process.memoryUsage, 'rss', () => processMemory)
+
+    globalThis[memoryKey] = async () => ({ scope: 'host', used: 10000 - workerMemory + 1, total: 10000 })
+    sample('idle', 0, 0.1)
+    sample('busy', 0, 0.95)
+    await tick()
+    assert.deepEqual(updates, [])
+
+    globalThis[memoryKey] = async () => ({ scope: 'host', used: 10000 - workerMemory, total: 10000 })
+    sample('idle', 0, 0.1)
+    sample('busy', 0, 0.95)
+    await tick()
+    assert.deepEqual(updates, [{ application: 'busy', workers: 2 }])
+  })
+}
+
+for (const { totalMb, limitMb } of [
+  { totalMb: 512, limitMb: 412 },
+  { totalMb: 1000, limitMb: 900 },
+  { totalMb: 2000, limitMb: 1800 }
+]) {
+  test(`the default memory limit is ${limitMb} MB if the total memory is ${totalMb} MB`, async t => {
+    await setup(t)
+    const runtime = new EventEmitter()
+    runtime.getWorkers = async () => ({})
+    globalThis[memoryKey] = async () => ({ scope: 'host', used: 0, total: totalMb * 1024 ** 2 })
+    const defaultScaler = new PredictiveWorkersScaler(runtime, { processIntervalMs: 1000 })
+    await defaultScaler.start()
+    t.after(() => defaultScaler.stop())
+    assert.equal(Math.round(defaultScaler.getDiagnostics().memoryLimit / 1024 ** 2), limitMb)
   })
 }
