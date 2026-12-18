@@ -9,7 +9,7 @@ const fixturesDir = join(import.meta.dirname, '..', 'fixtures')
 
 async function spread (t, config, count) {
   const app = await createRuntime(join(fixturesDir, 'load-balancing', config), null, { isProduction: true })
-  const entryUrl = await app.start()
+  const { 'caller:0': entryUrl } = await app.start()
 
   t.after(async () => {
     await app.close()
@@ -48,13 +48,17 @@ test('selectLeastInflight keeps the round-robin order when the targets are equal
 })
 
 test('createTargetSelector leaves round-robin to the interceptor', () => {
-  strictEqual(createTargetSelector('least-inflight'), selectLeastInflight)
+  const selector = createTargetSelector('least-inflight')
+  const targets = [{ inflight: 1 }, { inflight: 0 }]
+
+  // The interceptor calls the hook as (req, targets, ctx)
+  strictEqual(selector({}, targets, {}), targets[1])
   strictEqual(createTargetSelector('round-robin'), undefined)
   strictEqual(createTargetSelector(undefined), undefined)
 })
 
 test('requests are distributed in round-robin by default', async t => {
-  const { slow, workers } = await spread(t, 'round-robin.json', 4)
+  const { slow, workers } = await spread(t, 'round-robin/watt.config.mjs', 4)
 
   // The worker which is waiting on the slow request keeps receiving its share
   deepStrictEqual(workers.toSorted(), [0, 0, 1, 1])
@@ -62,7 +66,7 @@ test('requests are distributed in round-robin by default', async t => {
 })
 
 test('least-inflight avoids the worker which has yet to answer', async t => {
-  const { slow, workers } = await spread(t, 'least-inflight.json', 4)
+  const { slow, workers } = await spread(t, 'least-inflight/watt.config.mjs', 4)
   const other = slow === 0 ? 1 : 0
 
   deepStrictEqual(workers, [other, other, other, other])

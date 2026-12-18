@@ -1,10 +1,9 @@
-import { kMetadata, loadConfiguration } from '@platformatic/foundation'
+import { kMetadata } from '@platformatic/foundation'
 import { mkdir, open, readdir, rm, writeFile } from 'node:fs/promises'
 import { extname, join, relative } from 'node:path'
-import { transform } from '../config.js'
 import * as errors from '../errors.js'
 import { Migrator } from '../migrator.js'
-import { schema } from '../schema.js'
+import { resolveCommandConfiguration } from './configuration.js'
 
 // The files Postgrator reads as migrations, and the actions it runs.
 const migrationExtensions = new Set(['.sql', '.js', '.mjs', '.cjs'])
@@ -73,8 +72,9 @@ export async function createTimestampMigrationFiles (migrationsDir, now = new Da
   }
 }
 
-export async function createMigrations (logger, configFile, _, { colorette: { bold } }) {
-  const config = await loadConfiguration(configFile, schema, { transform })
+export async function createMigrations (logger, configuration, _, context) {
+  const { colorette: { bold } } = context
+  const config = await resolveCommandConfiguration(configuration, context)
   const root = config[kMetadata].root
 
   let migrator = null

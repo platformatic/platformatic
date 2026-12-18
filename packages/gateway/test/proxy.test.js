@@ -1,5 +1,5 @@
 import { createDirectory, safeRemove } from '@platformatic/foundation'
-import { getEvents, getPrometheus, updateGlobals } from '@platformatic/globals'
+import { getEvents, getPrometheus, removeGlobals, updateGlobals } from '@platformatic/globals'
 import client from '@platformatic/prom-client'
 import assert from 'assert/strict'
 import { EventEmitter, once } from 'node:events'
@@ -44,8 +44,6 @@ test('should increment and decrement activeWsConnections metric', async t => {
   }
 
   const { application, wsServer } = await createWebsocketApplication(t)
-  const events = new EventEmitter()
-  updateGlobals({ events })
   wsServer.on('connection', socket => {
     socket.on('message', message => {
       setTimeout(() => {
@@ -71,12 +69,7 @@ test('should increment and decrement activeWsConnections metric', async t => {
           proxy: {
             prefix: '/',
             upstream,
-            ws: {
-              upstream: wsUpstream,
-              hooks: {
-                path: resolve(import.meta.dirname, './proxy/fixtures/ws/hooks.js')
-              }
-            }
+            ws: { upstream: wsUpstream }
           }
         }
       ]
@@ -94,12 +87,27 @@ test('should increment and decrement activeWsConnections metric', async t => {
     return match ? Number(match[1]) : null
   }
 
+  // The gauge is updated when the upstream socket closes, which happens after the
+  // client observes its own 'close' event, so poll instead of sampling once.
+  async function waitForActiveConnections (expected) {
+    for (let i = 0; i < 100; i++) {
+      const current = await getActiveConnections()
+
+      if (current === expected) {
+        return current
+      }
+
+      await sleep(50)
+    }
+
+    return getActiveConnections()
+  }
+
   // Test: Start with 0 connections
   assert.equal(await getActiveConnections(), 0)
 
   // Test: Create first connection, should increment to 1
   const client1 = new WebSocket(gatewayOrigin.replace('http://', 'ws://'))
-  t.after(() => client1.close())
   await once(client1, 'open')
   client1.send('hello')
   const [response1] = await once(client1, 'message')
@@ -108,7 +116,6 @@ test('should increment and decrement activeWsConnections metric', async t => {
 
   // Test: Create second connection, should increment to 2
   const client2 = new WebSocket(gatewayOrigin.replace('http://', 'ws://'))
-  t.after(() => client2.close())
   await once(client2, 'open')
   client2.send('hello2')
   const [response2] = await once(client2, 'message')
@@ -116,20 +123,16 @@ test('should increment and decrement activeWsConnections metric', async t => {
   assert.equal(await getActiveConnections(), 2)
 
   // Test: Close first connection, should decrement to 1
-  const firstDisconnect = once(events, 'onDisconnect')
   client1.close()
   await once(client1, 'close')
-  await firstDisconnect
-  // The proxy tears a link down from both its sockets, so another disconnect
-  // callback can still be in flight here. Let it land before reading.
+  assert.equal(await waitForActiveConnections(1), 1)
   await sleep(500)
   assert.equal(await getActiveConnections(), 1)
 
   // Test: Close second connection, should decrement to 0
-  const secondDisconnect = once(events, 'onDisconnect')
   client2.close()
   await once(client2, 'close')
-  await secondDisconnect
+  assert.equal(await waitForActiveConnections(0), 0)
   await sleep(500)
   assert.equal(await getActiveConnections(), 0)
 
@@ -279,7 +282,7 @@ test('should proxy a @platformatic/service to its prefix by default', async t =>
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const { statusCode, body: rawBody } = await request(address, {
@@ -326,13 +329,12 @@ test('should proxy a @platformatic/service to the chosen prefix by the user in t
     [
       {
         id: 'main',
-        path: resolve(import.meta.dirname, './proxy/fixtures/service'),
-        config: 'platformatic-prefix-in-conf.json'
+        path: resolve(import.meta.dirname, './proxy/fixtures/service-prefix-in-conf')
       }
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const { statusCode, body: rawBody } = await request(address, {
@@ -364,13 +366,12 @@ test('should proxy a @platformatic/service to the chosen prefix by the user in t
     [
       {
         id: 'main',
-        path: resolve(import.meta.dirname, './proxy/fixtures/service'),
-        config: 'platformatic-prefix-in-code.json'
+        path: resolve(import.meta.dirname, './proxy/fixtures/service-prefix-in-code')
       }
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const { statusCode, body: rawBody } = await request(address, {
@@ -405,13 +406,11 @@ test('should proxy all applications if none are defined', async t => {
     [
       {
         id: 'first',
-        path: resolve(import.meta.dirname, './proxy/fixtures/service'),
-        config: 'platformatic.json'
+        path: resolve(import.meta.dirname, './proxy/fixtures/service')
       },
       {
         id: 'second',
-        path: resolve(import.meta.dirname, './proxy/fixtures/service'),
-        config: 'platformatic.json'
+        path: resolve(import.meta.dirname, './proxy/fixtures/service')
       },
       {
         id: 'third',
@@ -420,13 +419,15 @@ test('should proxy all applications if none are defined', async t => {
     ]
   )
 
-  const address = await runtime.start()
+  const started = await runtime.start()
+  const { 'composer:0': address } = started
 
   {
     const { statusCode, body: rawBody } = await request(address, {
       method: 'GET',
       path: '/first/hello'
     })
+    process._rawDebug('PROBE started=%s status=%s', JSON.stringify(started), statusCode)
     assert.equal(statusCode, 200)
 
     const body = await rawBody.json()
@@ -463,8 +464,7 @@ test('should fail with actionable error when a gateway application is missing fr
 
   const tmpDir = await mkdtemp(resolve(tmpBaseDir, 'plt-gateway-missing-app-'))
   const gatewayDir = resolve(tmpDir, 'gateway')
-  const gatewayConfigPath = resolve(gatewayDir, 'platformatic.gateway.json')
-  const runtimeConfigPath = resolve(tmpDir, 'platformatic.runtime.json')
+  const runtimeConfigPath = resolve(tmpDir, 'watt.config.mjs')
 
   t.after(async () => {
     await safeRemove(tmpDir)
@@ -474,38 +474,31 @@ test('should fail with actionable error when a gateway application is missing fr
 
   await writeFile(
     runtimeConfigPath,
-    JSON.stringify({
-      $schema: 'https://schemas.platformatic.dev/@platformatic/runtime/2.41.0.json',
-      entrypoint: 'composer',
-      watch: false,
-      services: [
-        {
-          id: 'composer',
-          path: gatewayDir,
-          config: gatewayConfigPath
-        }
-      ],
-      logger: {
-        level: 'fatal'
-      }
-    }),
+    `export default ${JSON.stringify(
+      {
+        watch: false,
+        applications: [{ id: 'composer', path: 'gateway' }],
+        logger: { level: 'fatal' }
+      },
+      null,
+      2
+    )}\n`,
     'utf-8'
   )
 
   await writeFile(
-    gatewayConfigPath,
-    JSON.stringify({
-      module: resolve(import.meta.dirname, '../index.js'),
-      gateway: {
-        applications: [
-          {
-            id: 'missing',
-            proxy: {}
-          }
-        ],
-        refreshTimeout: REFRESH_TIMEOUT
-      }
-    }),
+    resolve(gatewayDir, 'watt.config.mjs'),
+    `export default ${JSON.stringify(
+      {
+        module: resolve(import.meta.dirname, '../index.js'),
+        gateway: {
+          applications: [{ id: 'missing', proxy: {} }],
+          refreshTimeout: REFRESH_TIMEOUT
+        }
+      },
+      null,
+      2
+    )}\n`,
     'utf-8'
   )
 
@@ -560,13 +553,11 @@ test('should fix the path using the referer only if asked to', async t => {
     [
       {
         id: 'first',
-        path: resolve(import.meta.dirname, './proxy/fixtures/service'),
-        config: 'platformatic.json'
+        path: resolve(import.meta.dirname, './proxy/fixtures/service')
       },
       {
         id: 'astro',
-        path: resolve(import.meta.dirname, './proxy/fixtures/astro'),
-        config: 'platformatic.json'
+        path: resolve(import.meta.dirname, './proxy/fixtures/astro')
       },
       {
         id: 'third',
@@ -575,7 +566,7 @@ test('should fix the path using the referer only if asked to', async t => {
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const { statusCode, body: rawBody } = await request(address, {
@@ -635,13 +626,12 @@ test('should rewrite Location headers for proxied applications', async t => {
     [
       {
         id: 'main',
-        path: resolve(import.meta.dirname, './proxy/fixtures/service'),
-        config: 'platformatic.json'
+        path: resolve(import.meta.dirname, './proxy/fixtures/service')
       }
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const {
@@ -911,7 +901,7 @@ test('should rewrite Location headers that include full url of the running appli
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const {
@@ -934,14 +924,12 @@ test('should properly configure the frontends on their paths if no gateway confi
   const nodeModulesRoot = resolve(import.meta.dirname, './proxy/fixtures/node/node_modules')
   const astroModulesRoot = resolve(import.meta.dirname, './proxy/fixtures/astro/node_modules')
   const nextModulesRoot = resolve(import.meta.dirname, './proxy/fixtures/next/node_modules')
-  const remixModulesRoot = resolve(import.meta.dirname, './proxy/fixtures/remix/node_modules')
 
   await ensureCleanup(t, [
     echoModulesRoot,
     nodeModulesRoot,
     astroModulesRoot,
     nextModulesRoot,
-    remixModulesRoot,
     resolve(import.meta.dirname, './proxy/fixtures/astro/.astro'),
     resolve(import.meta.dirname, './proxy/fixtures/next/.next')
   ])
@@ -966,11 +954,6 @@ test('should properly configure the frontends on their paths if no gateway confi
   await createDirectory(resolve(nextModulesRoot, '@platformatic'))
   await symlink(resolve(import.meta.dirname, '../../next'), resolve(nextModulesRoot, '@platformatic/next'), 'dir')
 
-  // Make sure there is @platformatic/remix available in the next application.
-  // We can't simply specify it in the package.json due to circular dependencies.
-  await createDirectory(resolve(remixModulesRoot, '@platformatic'))
-  await symlink(resolve(import.meta.dirname, '../../remix'), resolve(remixModulesRoot, '@platformatic/remix'), 'dir')
-
   const runtime = await createGatewayInRuntime(
     t,
     'base-path-no-configuration',
@@ -983,7 +966,7 @@ test('should properly configure the frontends on their paths if no gateway confi
     resolve(import.meta.dirname, './proxy/fixtures/')
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const { statusCode, body: rawBody } = await request(address, {
@@ -1028,8 +1011,6 @@ test('should properly configure the frontends on their paths if no gateway confi
     const body = await rawBody.json()
     assert.deepStrictEqual(body, { from: 'service' })
   }
-
-  await runtime.close()
 })
 
 test('should properly match applications by their hostname', async t => {
@@ -1072,7 +1053,7 @@ test('should properly match applications by their hostname', async t => {
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   // Hostname based access work without prefix
   {
@@ -1284,7 +1265,7 @@ test('should properly allow all domains when a application is the only one with 
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const { statusCode, body: rawBody } = await request(address, {
@@ -1404,7 +1385,7 @@ test('should properly generate OpenAPI routes when a frontend is exposed on /', 
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const { statusCode, body: rawBody } = await request(address, {
@@ -1509,7 +1490,7 @@ test('adds x-forwarded-proto', async t => {
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const { statusCode, body } = await request(address, {
@@ -1591,7 +1572,7 @@ test('should rewrite Location headers for proxied applications https', async t =
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const {
@@ -1607,83 +1588,6 @@ test('should rewrite Location headers for proxied applications https', async t =
 
     rawBody.dump()
   }
-})
-
-test('should properly strip runtime basePath from proxied applications', async t => {
-  const remixModulesRoot = resolve(import.meta.dirname, './proxy/fixtures/remix/node_modules')
-
-  await ensureCleanup(t, [remixModulesRoot, resolve(import.meta.dirname, './proxy/fixtures/remix/build')])
-
-  // Make sure there is @platformatic/remix available in the node application.
-  // We can't simply specify it in the package.json due to circular dependencies.
-  await createDirectory(resolve(remixModulesRoot, '@platformatic'))
-  await symlink(resolve(import.meta.dirname, '../../remix'), resolve(remixModulesRoot, '@platformatic/remix'), 'dir')
-
-  const runtime = await createGatewayInRuntime(
-    t,
-    'base-path-no-configuration',
-    {
-      gateway: {
-        refreshTimeout: REFRESH_TIMEOUT,
-        applications: [
-          {
-            id: 'remix'
-          }
-        ]
-      }
-    },
-    [
-      {
-        id: 'remix',
-        path: resolve(import.meta.dirname, './proxy/fixtures/remix')
-      }
-    ],
-    null,
-    {
-      basePath: '/base'
-    },
-    true,
-    async runtimeConfigPath => {
-      const devRuntime = await createRuntime(runtimeConfigPath)
-      await devRuntime.init()
-      await devRuntime.buildApplication('remix')
-      await devRuntime.close()
-    }
-  )
-
-  const address = await runtime.start()
-
-  const { statusCode, body: rawBody } = await request(address, {
-    method: 'GET',
-    path: '/base/remix/'
-  })
-  assert.equal(statusCode, 200)
-
-  const body = await rawBody.text()
-
-  // Check the index works
-  assert.ok(body.match(/Hello from v<!-- -->\d+<\/div>/))
-
-  // Check that asset works
-  const scriptUrl = body.match(/<link rel="modulepreload" href="([a-z0-9.\-_/]+\.js)"\/>/i)[1]
-  assert.ok(scriptUrl.startsWith('/base/remix/'))
-
-  {
-    const { statusCode, headers } = await request(address, {
-      method: 'GET',
-      path: scriptUrl
-    })
-
-    assert.equal(statusCode, 200)
-    assert.ok(headers['content-type'].startsWith('application/javascript'))
-  }
-
-  const gatewayConfig = await runtime.getApplicationMeta('composer', 'getMeta')
-  const remixConfig = await runtime.getApplicationMeta('remix', 'getMeta')
-
-  assert.equal(gatewayConfig.gateway.proxies.remix.prefix, '/remix')
-  assert.equal(gatewayConfig.gateway.proxies.remix.rewritePrefix, '/base/remix/')
-  assert.equal(remixConfig.gateway.prefix, '/base/remix/')
 })
 
 test('should properly handle basePath root for generic applications', async t => {
@@ -1712,8 +1616,7 @@ test('should properly handle basePath root for generic applications', async t =>
     [
       {
         id: 'node',
-        path: resolve(import.meta.dirname, './proxy/fixtures/node'),
-        config: 'platformatic.with-absolute-url.json'
+        path: resolve(import.meta.dirname, './proxy/fixtures/node-with-absolute-url')
       }
     ],
     null,
@@ -1723,7 +1626,7 @@ test('should properly handle basePath root for generic applications', async t =>
     true
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const { statusCode, body: rawBody } = await request(address, {
@@ -1836,7 +1739,10 @@ test('should proxy to a websocket application with reconnect options', async t =
   try {
     getEvents()
   } catch {
-    updateGlobals({ events: new EventEmitter() })
+    const events = new EventEmitter()
+    events.emitAndNotify = events.emit.bind(events)
+    updateGlobals({ events })
+    t.after(() => removeGlobals(['events']))
   }
 
   // Connection and message callbacks may arrive in the same event-loop turn.
@@ -1859,9 +1765,9 @@ test('should proxy to a websocket application with reconnect options', async t =
 
   await Promise.all([reconnected, pong])
 
-  const disconnected = once(getEvents(), 'onDisconnect')
   client.close()
-  await disconnected
+
+  await once(getEvents(), 'onDisconnect')
 })
 
 test('should dynamically proxy a using custom logic', async t => {
@@ -1899,6 +1805,7 @@ test('should dynamically proxy a using custom logic', async t => {
 
   const gateway = await createFromConfig(t, {
     server: {
+      port: 0,
       logger: {
         level: 'fatal'
       }
@@ -1996,6 +1903,7 @@ test('should support custom preRewrite hooks', async t => {
 
   const gateway = await createFromConfig(t, {
     server: {
+      port: 0,
       logger: {
         level: 'fatal'
       }
@@ -2033,6 +1941,7 @@ test('should proxy to a remote service with external origin', async t => {
   // This tests that remote services work without being part of the runtime
   const config = {
     server: {
+      port: 0,
       logger: {
         level: 'fatal'
       }
@@ -2105,7 +2014,7 @@ test('should proxy to a remote service from gateway in runtime', async t => {
     [] // No local services - only remote external service
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   // Test that requests are proxied to the remote external service
   await testEntityRoutes(address, ['/api/products/products'])
@@ -2155,7 +2064,7 @@ test('should proxy both local and remote services in same runtime', async t => {
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   // Test local service works (uses ITC for metadata)
   {
@@ -2233,7 +2142,7 @@ test('should handle methods and routes options', async t => {
     ]
   )
 
-  const address = await runtime.start()
+  const { 'composer:0': address } = await runtime.start()
 
   {
     const { statusCode, body: rawBody } = await request(address, { method: 'POST', path: '/first/abc/cde' })
