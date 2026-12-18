@@ -48,6 +48,7 @@
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
     "@fastify/error": "^4.0.0",
+    "@platformatic/memoria": "^0.4.0",
     "@platformatic/prom-client": "^2.0.0",
     "pino": "^10.1.0"
   },

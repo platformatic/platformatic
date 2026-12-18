@@ -307,7 +307,9 @@ sharedContext.update({ featureFlags: { checkout: true } })
 const currentContext = sharedContext.get()
 ```
 
-`sharedContext.update(contextUpdate, options?)` merges by default. Pass `{ overwrite: true }` to replace the current context.
+`sharedContext.update(contextUpdate, options?)` merges by default. Pass `{ overwrite: true }` to replace
+the application data. Top-level keys starting with `watt:` are reserved for internal applications
+and survive replacement. Writing a reserved key from a user application rejects the entire update.
 
 ## Health checks and lifecycle
 
@@ -422,6 +424,43 @@ import { setConnectionString, setOpenapiSchema } from '@platformatic/globals'
 setConnectionString('postgres://dbuser:dbpass@mydbhost/apidb')
 setOpenapiSchema(openapiSchema)
 ```
+
+## Application caches
+
+Applications in one Watt runtime share the names defined by [`caches`](./configuration.md#caches).
+Each application worker opens a Memoria client on first use and reuses it until it closes.
+Closing a client releases that worker's connection. It does not delete the cache.
+
+- `getCache(name = 'default', options?)` returns a Memoria `WorkerCache` or rejects with `PLT_RUNTIME_CACHE_NOT_FOUND`.
+  Pass `{ create: true }` to create the cache atomically if it is missing. Other cache options apply only when creating it.
+- `getCaches()` returns an array of cache names.
+- `createCache(name, options?)` creates a cache and returns its client. Duplicate names reject with `PLT_RUNTIME_DUPLICATE_CACHE`.
+- `deleteCache(name)` removes the cache for the lifetime of the runtime. Missing names reject with `PLT_RUNTIME_CACHE_NOT_FOUND`. Deletion does not erase persistent Valkey data.
+
+All four functions return promises. When caches are disabled, they reject with `PLT_GLOBALS_CACHES_DISABLED`.
+Use `await getCache('users', { throwOnMissing: false })` to receive `undefined` if caches are disabled
+or the name is missing. Connection errors still reject.
+
+### Cache entries
+
+`await cache.get(key)` returns an entry with a `value` property, or `undefined` on a miss.
+`await cache.set(key, value)` writes an entry. `await cache.delete(key)` removes one entry,
+whereas `await deleteCache(name)` removes the named cache from the registry.
+
+### Cache worker recovery
+
+After a cache worker crash, Watt restores the current registry, including dynamic creations and
+deletions. In-memory entries are lost. A full runtime restart reloads the original configuration.
+The first client connection does not retry. During reconnection, operations reject with
+`MEMORIA_DISCONNECTED` and are not replayed.
+Existing clients retry by name up to ten times, waiting one second before each attempt.
+If you delete and recreate a cache during this window, existing clients can reconnect to it.
+If the cache worker confirms the name is still missing on the last attempt, the client closes
+and the application keeps running. Other permanent reconnection failures cause the application
+worker to exit and Watt applies its restart policy.
+
+See [Share a product cache between Watt applications](../../guides/cache-application-data.md)
+for an example of reading and invalidating entries from different applications.
 
 ## HTTP cache and client metrics
 

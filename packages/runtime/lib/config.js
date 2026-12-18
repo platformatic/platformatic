@@ -67,9 +67,7 @@ function parseRuntimeWorkers (config) {
   workers.cooldowns.scaleDownAfterScaleDownMs ??= 20000
 
   if (workers.maximum < workers.minimum) {
-    throw new InvalidArgumentError(
-      `Workers minimum (${workers.minimum}) must not exceed maximum (${workers.maximum})`
-    )
+    throw new InvalidArgumentError(`Workers minimum (${workers.minimum}) must not exceed maximum (${workers.maximum})`)
   }
   if (workers.dynamic) {
     workers.static = workers.minimum ?? 1
@@ -87,9 +85,7 @@ function parseApplicationWorkers (applicationConfig, config) {
   }
 
   if (workers.maximum < workers.minimum) {
-    throw new InvalidArgumentError(
-      `Workers minimum (${workers.minimum}) must not exceed maximum (${workers.maximum})`
-    )
+    throw new InvalidArgumentError(`Workers minimum (${workers.minimum}) must not exceed maximum (${workers.maximum})`)
   }
   if (workers.dynamic) {
     for (const key of ['eluThreshold', 'heapThresholdMb']) {
@@ -355,7 +351,9 @@ export async function prepareRuntimeApplication (config, application) {
     }
 
     try {
-      application.sourcePath = dirname(findPackageJSON(application.module, resolvePath(config[kMetadata].root, 'noop.js')))
+      application.sourcePath = dirname(
+        findPackageJSON(application.module, resolvePath(config[kMetadata].root, 'noop.js'))
+      )
     } catch (error) {
       throw new MissingDependencyError(application.module, { cause: error })
     }
@@ -386,6 +384,20 @@ export async function prepareRuntimeApplication (config, application) {
   return finalizeApplication(config, application)
 }
 
+function normalizeCaches (caches) {
+  // Add the implicit cache before dropping disabled entries so default: false can leave an empty map.
+  const normalized = { default: true, ...caches }
+  for (const name in normalized) {
+    if (normalized[name] === false) {
+      delete normalized[name]
+    } else if (normalized[name] === true) {
+      normalized[name] = {}
+    }
+  }
+
+  return normalized
+}
+
 // The half of the transform the loader does not own: inspector options, worker counts, the
 // per-application preparation, and the runtime-level normalizations. This is reached directly,
 // having already expanded autoload and resolved enabled in the eval worker.
@@ -395,6 +407,12 @@ export async function finalizeConfiguration (config, applications, context, prod
 
   // Root-level workers
   parseRuntimeWorkers(config)
+
+  if (config.caches === false) {
+    delete config.caches
+  } else if (config.caches) {
+    config.caches = normalizeCaches(config.caches)
+  }
 
   for (let i = 0; i < applications.length; ++i) {
     await prepare(config, applications[i])

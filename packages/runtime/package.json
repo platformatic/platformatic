@@ -56,6 +56,7 @@
     "@opentelemetry/sdk-metrics": "^3.1.1",
     "@platformatic/db": "workspace:*",
     "@platformatic/gateway": "workspace:*",
+    "@platformatic/memoria-valkey": "^0.4.0",
     "@platformatic/node": "workspace:*",
     "@platformatic/service": "workspace:*",
     "@platformatic/sql-graphql": "workspace:*",
@@ -93,6 +94,7 @@
     "@platformatic/foundation": "workspace:*",
     "@platformatic/globals": "workspace:*",
     "@platformatic/itc": "workspace:*",
+    "@platformatic/memoria": "^0.4.0",
     "@platformatic/metrics": "workspace:*",
     "@platformatic/prom-client": "^2.0.0",
     "@platformatic/tracing": "workspace:*",
@@ -118,6 +120,14 @@
     "undici": "^8.5.0",
     "undici-thread-interceptor": "^2.4.0",
     "ws": "^8.16.0"
+  },
+  "peerDependencies": {
+    "@platformatic/memoria-valkey": "^0.4.0"
+  },
+  "peerDependenciesMeta": {
+    "@platformatic/memoria-valkey": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=24.20.0"

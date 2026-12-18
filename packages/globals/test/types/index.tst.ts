@@ -47,6 +47,19 @@ test("PlatformaticGlobal", () => {
   expect(platformatic.valkeyClients).type.toBe<Map<string, any>>()
 });
 
+test('named caches', () => {
+  expect(globals.getCache()).type.toBe<Promise<globals.WorkerCache>>()
+  expect(globals.getCache<string>('users')).type.toBe<Promise<globals.WorkerCache<string>>>()
+  expect(globals.getCache<string>('users', { throwOnMissing: false })).type.toBe<Promise<globals.WorkerCache<string> | undefined>>()
+  expect(globals.getCaches()).type.toBe<Promise<string[]>>()
+  expect(globals.createCache<number>('counts', { ttl: 5000 })).type.toBe<Promise<globals.WorkerCache<number>>>()
+  expect(globals.getCache('users', { create: true, adapter: 'redis', url: 'redis://localhost' })).type.toBe<Promise<globals.WorkerCache>>()
+  expect(globals.getCache<number>('counts', { create: true, ttl: 5000 })).type.toBe<Promise<globals.WorkerCache<number>>>()
+  expect(globals.getCache).type.not.toBeCallableWith('users', { create: true, adapter: 'unknown' })
+  expect(globals.createCache).type.not.toBeCallableWith('users', { adapter: 'unknown' })
+  expect(globals.deleteCache('users')).type.toBe<Promise<void>>()
+})
+
 test("updateGlobals", () => {
   expect(globals.updateGlobals({ config: {} })).type.toBe<PlatformaticGlobal>()
   expect(globals.updateGlobals).type.toBeCallableWith({ logger: {} as Pino.Logger })

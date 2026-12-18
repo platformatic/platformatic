@@ -38,6 +38,45 @@ runtimeLogger.title = 'RuntimeLoggerOptions'
 
 schemaComponents.runtimeProperties.logger = runtimeLogger
 
+const cacheInteger = {
+  type: 'integer',
+  minimum: 0,
+  maximum: Number.MAX_SAFE_INTEGER
+}
+
+const cacheProperties = {
+  ttl: {
+    ...cacheInteger,
+    description: 'Fresh lifetime in milliseconds. Zero disables expiration.'
+  },
+  staleTtl: {
+    ...cacheInteger,
+    description: 'Additional stale lifetime in milliseconds.'
+  },
+  maxEntries: {
+    ...cacheInteger,
+    description: 'Maximum number of entries held in local memory.'
+  },
+  expirationResolution: {
+    ...cacheInteger,
+    description: 'Local expiration cleanup interval in milliseconds.'
+  }
+}
+
+const cachePort = {
+  type: 'integer',
+  minimum: 1,
+  maximum: 65535
+}
+
+const cacheEndpoint = {
+  host: {
+    type: 'string',
+    minLength: 1
+  },
+  port: cachePort
+}
+
 const platformaticRuntimeSchema = {
   $id: `https://schemas.platformatic.dev/@platformatic/runtime/${version}.json`,
   $schema: 'http://json-schema.org/draft-07/schema#',
@@ -45,6 +84,82 @@ const platformaticRuntimeSchema = {
   type: 'object',
   properties: {
     ...schemaComponents.runtimeProperties,
+    caches: {
+      description: 'Enable named caches. Set default to false to omit the implicit in-memory cache.',
+      anyOf: [
+        { type: 'boolean' },
+        {
+          type: 'object',
+          propertyNames: {
+            minLength: 1
+          },
+          additionalProperties: {
+            anyOf: [
+              { type: 'boolean' },
+              {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                  adapter: {
+                    type: 'string',
+                    enum: ['memory']
+                  },
+                  ...cacheProperties
+                }
+              },
+              {
+                type: 'object',
+                additionalProperties: false,
+                required: ['adapter'],
+                properties: {
+                  adapter: {
+                    type: 'string',
+                    enum: ['valkey', 'redis']
+                  },
+                  ...cacheProperties,
+                  prefix: {
+                    type: 'string'
+                  },
+                  url: {
+                    type: 'string'
+                  },
+                  connection: {
+                    type: 'object',
+                    properties: cacheEndpoint
+                  },
+                  nodes: {
+                    type: 'array',
+                    minItems: 1,
+                    items: {
+                      anyOf: [
+                        {
+                          type: 'string',
+                          minLength: 1
+                        },
+                        cachePort,
+                        {
+                          type: 'object',
+                          minProperties: 1,
+                          additionalProperties: false,
+                          properties: cacheEndpoint
+                        }
+                      ]
+                    }
+                  },
+                  cluster: {
+                    type: 'object'
+                  },
+                  tracking: {
+                    type: 'string',
+                    enum: ['auto', 'native', 'pubsub']
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
     versionMismatch: {
       type: 'string',
       enum: ['warn', 'error'],

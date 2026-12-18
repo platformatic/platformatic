@@ -319,6 +319,14 @@ export class Runtime extends EventEmitter {
     this.#applications = new Map()
     this.#internalApplications = new Map()
     if (!this.#context.build) {
+      if (config.caches) {
+        this.#addInternalApplication({
+          id: 'cache',
+          module: join(import.meta.dirname, 'cache-capability.js'),
+          config: { caches: config.caches }
+        })
+      }
+
       for (const application of this.#context[kInternalApplications] ?? []) {
         this.#addInternalApplication(application)
       }
@@ -1672,15 +1680,27 @@ export class Runtime extends EventEmitter {
   }
 
   async updateSharedContext (options = {}) {
-    const { context, overwrite = false } = options
+    const { context, overwrite = false, internalApplicationId } = options
 
-    const sharedContext = overwrite ? {} : this.#sharedContext
+    for (const key of Object.keys(context ?? {})) {
+      if (key.startsWith('watt:') && key !== internalApplicationId) {
+        throw new InvalidArgumentError(`Shared context key "${key}" is reserved`)
+      }
+    }
+
+    // Internal applications need their recovery state even when public context is replaced.
+    const sharedContext = overwrite
+      ? Object.fromEntries(Object.entries(this.#sharedContext).filter(([key]) => key.startsWith('watt:')))
+      : this.#sharedContext
     Object.assign(sharedContext, context)
-
     this.#sharedContext = sharedContext
 
     const promises = []
     for (const worker of this.#workers.values()) {
+      if (internalApplicationId && worker[kApplicationId] !== internalApplicationId) {
+        continue
+      }
+
       promises.push(sendViaITC(worker, 'setSharedContext', sharedContext))
     }
 
