@@ -356,7 +356,11 @@ export class PredictiveWorkersScaler {
       }
 
       const { priority, minimum, maximum } = this.#appConfigs.get(appId)
-      const target = targetByAppId[appId] ?? Math.min(workersCount, maximum)
+      // An application above its maximum is scaled down to it, even during its cooldowns
+      let target = targetByAppId[appId] ?? workersCount
+      if (workersCount > maximum) {
+        target = Math.min(target, maximum)
+      }
       const heapPerWorker = heapPerWorkerByAppId[appId]
 
       // The cooldowns are ignored, so an overloaded application does not look idle during them
