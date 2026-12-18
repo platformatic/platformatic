@@ -54,6 +54,9 @@ try {
   if (process.platform === 'darwin') {
     execFileSync('codesign', ['--sign', '-', '--force', output], { stdio: 'inherit' })
   }
+} catch (error) {
+  console.error(`Failed to build the Watt executable: ${error.message}`)
+  process.exitCode = 1
 } finally {
   await rm(staging, { recursive: true, force: true })
 }
