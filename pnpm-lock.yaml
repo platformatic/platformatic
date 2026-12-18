@@ -2739,8 +2739,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       pprof-format:
-        specifier: ^2.1.0
-        version: 2.4.1
+        specifier: ^3.0.0
+        version: 3.0.0
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -10613,6 +10613,9 @@ packages:
 
   pprof-format@2.4.1:
     resolution: {integrity: sha512-p3ngTT9NuBp1kzky3rNXUKWrgsh2EfAwyDjbjbx/49pdQhfh2aEcPgfWxLYXPwvXRzhPUcgW0Uecn9ixJIm4xQ==}
+
+  pprof-format@3.0.0:
+    resolution: {integrity: sha512-HuJN7PJwjfwW3dkidvH65Qu1+Ent/kgs7wYlmslccZTn7Fm4AgeuSiyGgsegKCoGUSH+2aJEzSYfssR3FmnUUw==}
 
   prelude-ls@1.2.1:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
@@ -21992,6 +21995,8 @@ snapshots:
   powershell-utils@0.2.1: {}
 
   pprof-format@2.4.1: {}
+
+  pprof-format@3.0.0: {}
 
   prelude-ls@1.2.1: {}
 
