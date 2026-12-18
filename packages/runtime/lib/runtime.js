@@ -365,13 +365,7 @@ export class Runtime extends EventEmitter {
     this.#createWorkersBroadcastChannel()
 
     if (this.#config.workers.dynamic) {
-      if (this.#config.workers.dynamic === false) {
-        this.logger.warn(
-          `Worker scaler disabled because the "workers" configuration is set to ${this.#config.workers.static}.`
-        )
-      } else {
-        this.#dynamicWorkersScaler = new DynamicWorkersScaler(this, this.#config.workers)
-      }
+      this.#dynamicWorkersScaler = new DynamicWorkersScaler(this, this.#config.workers)
     }
 
     // Load extensions before creating any worker so that custom ITC handlers
@@ -692,7 +686,7 @@ export class Runtime extends EventEmitter {
       const workers = application.workers
 
       if (
-        (workers.static > 1 || workers.minimum > 1) &&
+        workers.static > 1 &&
         application.entrypoint &&
         !features.node.reusePort &&
         !usesPerWorkerPorts
@@ -863,7 +857,6 @@ export class Runtime extends EventEmitter {
     await this.#registerApplicationSchedulerJobs(id)
 
     this.emitAndNotify('application:started', id)
-    await this.#dynamicWorkersScaler?.applyPendingUpdate(id)
   }
 
   async stopApplication (id, silent = false, dependents = []) {

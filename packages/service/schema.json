@@ -1364,6 +1364,10 @@
                         "type": "number",
                         "minimum": 1
                       },
+                      "initialCount": {
+                        "type": "number",
+                        "minimum": 1
+                      },
                       "minimum": {
                         "type": "number",
                         "minimum": 1
@@ -3754,6 +3758,10 @@
                   "type": "object",
                   "properties": {
                     "static": {
+                      "type": "number",
+                      "minimum": 1
+                    },
+                    "initialCount": {
                       "type": "number",
                       "minimum": 1
                     },

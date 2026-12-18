@@ -670,6 +670,7 @@ export interface PlatformaticGatewayConfig {
         | string
         | {
             static?: number;
+            initialCount?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;
@@ -1463,6 +1464,7 @@ export interface PlatformaticGatewayConfig {
         | string
         | {
             static?: number;
+            initialCount?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;

@@ -1,5 +1,4 @@
 import assert from 'node:assert'
-import { once } from 'node:events'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -131,27 +130,20 @@ for (const [name, file] of Object.entries(configurations)) {
     })
   })
 
-  test(`should scale applications to their min workers at start (configuration ${name})`, async t => {
+  test(`should start applications with their min workers (configuration ${name})`, async t => {
     const configFile = join(fixturesDir, 'worker-scaler', file)
     const app = await createRuntime(configFile, null, {
       async transform (config, ...args) {
-        config = await transform(config, ...args)
-        config.workers.minimum = 3
+        config.workers = { ...config.workers, minimum: 3 }
 
-        for (const app of config.applications) {
-          app.workers.minimum = 3
-        }
-
-        return config
+        return transform(config, ...args)
       }
     })
 
-    const updatePromise = once(app, 'application:resources:workers:updated')
     await app.start()
 
     t.after(() => app.close())
 
-    await updatePromise
     const workers = await app.getWorkers()
 
     const service2Workers = []
@@ -214,3 +206,31 @@ for (const [name, file] of Object.entries(configurations)) {
     assert.strictEqual(service2Workers.length, 1)
   })
 }
+
+test('should start applications with their initial workers', async t => {
+  const configFile = join(fixturesDir, 'worker-scaler', 'platformatic.json')
+  const app = await createRuntime(configFile, null, {
+    async transform (config, ...args) {
+      config.autoload.mappings = {
+        'service-2': { id: 'service-2', workers: { initialCount: 3, minimum: 2 } }
+      }
+
+      return transform(config, ...args)
+    }
+  })
+
+  await app.start()
+
+  t.after(() => app.close())
+
+  const workers = await app.getWorkers()
+
+  const service2Workers = []
+
+  for (const worker of Object.values(workers)) {
+    if (worker.application === 'service-2') {
+      service2Workers.push(worker)
+    }
+  }
+  assert.strictEqual(service2Workers.length, 3)
+})
