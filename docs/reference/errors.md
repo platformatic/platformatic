@@ -36,6 +36,10 @@
 
 **Message:** Fastify instance is already listening. Cannot call "addGatewayOnRouteHook"!
 
+### PLT_GATEWAY_GRAPHQL_SUBSCRIPTION_NO_TCP_UPSTREAM
+
+**Message:** Cannot compose the GraphQL subscriptions of the "%s" application because it does not expose a TCP server. Set "websocket": true on the application or make it listen on a TCP port (e.g. "useHttp": true), set "graphql.host" to its address, or set "graphql.subscriptions" to false.
+
 ### PLT_GATEWAY_INVALID_CUSTOM_HANDLER
 
 **Message:** Custom proxy handler "%s" must be a function.

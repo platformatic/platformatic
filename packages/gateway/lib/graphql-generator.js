@@ -23,7 +23,7 @@ async function graphqlGeneratorPlugin (app, opts) {
     const graphqlSupergraph = await fetchGraphqlSubgraphs(applications, opts.graphql, app)
     graphqlConfig.schema = graphqlSupergraph.sdl
     graphqlConfig.resolvers = graphqlSupergraph.resolvers
-    graphqlConfig.subscription = false // TODO support subscriptions, will be !!opts.graphql.subscriptions
+    graphqlConfig.subscription = Boolean(opts.graphql?.subscriptions)
     app.graphqlSupergraph = graphqlSupergraph
   }
 
