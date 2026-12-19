@@ -317,6 +317,7 @@ export interface PlatformaticComposerConfig {
             static?: number;
             minimum?: number;
             maximum?: number;
+            priority?: number;
             scaleUpELU?: number;
             scaleDownELU?: number;
             [k: string]: unknown;
@@ -1110,6 +1111,7 @@ export interface PlatformaticComposerConfig {
             static?: number;
             minimum?: number;
             maximum?: number;
+            priority?: number;
             scaleUpELU?: number;
             scaleDownELU?: number;
             [k: string]: unknown;

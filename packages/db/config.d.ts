@@ -708,6 +708,7 @@ export interface PlatformaticDatabaseConfig {
             static?: number;
             minimum?: number;
             maximum?: number;
+            priority?: number;
             scaleUpELU?: number;
             scaleDownELU?: number;
             [k: string]: unknown;
@@ -1501,6 +1502,7 @@ export interface PlatformaticDatabaseConfig {
             static?: number;
             minimum?: number;
             maximum?: number;
+            priority?: number;
             scaleUpELU?: number;
             scaleDownELU?: number;
             [k: string]: unknown;

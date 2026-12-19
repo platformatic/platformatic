@@ -10,6 +10,7 @@ export const kOriginalWorkers = Symbol('plt.runtime.application.dynamicWorkersSc
 const defaultCooldown = 20_000
 const defaultGracePeriod = 30_000
 const scaleIntervalPeriod = 60_000
+const minFreeMemory = 100 * 1024 * 1024
 
 export class DynamicWorkersScaler {
   #status
@@ -71,7 +72,8 @@ export class DynamicWorkersScaler {
 
   async start () {
     this.#memoryInfo = await getMemoryInfo()
-    this.#maxTotalMemory ??= this.#memoryInfo.total * 0.9
+    const totalMemory = this.#memoryInfo.total
+    this.#maxTotalMemory ??= Math.min(totalMemory * 0.9, totalMemory - minFreeMemory)
 
     this.#checkScalingInterval = setInterval(this.#checkScaling.bind(this), scaleIntervalPeriod)
     this.#healthCheckTimeout = setTimeout(this.#chechHealth.bind(this), healthCheckInterval)
@@ -112,6 +114,7 @@ export class DynamicWorkersScaler {
       config.maxWorkers = application.workers.maximum
       config.scaleUpELU = application.workers.scaleUpELU
       config.scaleDownELU = application.workers.scaleDownELU
+      config.priority = application.workers.priority
     }
 
     config.minWorkers ??= this.#minWorkers
@@ -221,7 +224,11 @@ export class DynamicWorkersScaler {
       }
 
       const availableMemory = this.#maxTotalMemory - mem.used
-      const recommendations = this.#algorithm.getRecommendations(appsWorkersInfo, { availableMemory })
+      const processMemory = process.memoryUsage.rss()
+      const recommendations = this.#algorithm.getRecommendations(appsWorkersInfo, {
+        availableMemory,
+        processMemory
+      })
 
       if (recommendations.length > 0) {
         await this.#applyRecommendations(recommendations)
@@ -238,8 +245,13 @@ export class DynamicWorkersScaler {
     const resourcesUpdates = []
 
     for (const recommendation of recommendations) {
-      const { applicationId, workersCount, direction } = recommendation
-      this.#runtime.logger.info(`Scaling ${direction} the "${applicationId}" app to ${workersCount} workers`)
+      const { applicationId, workersCount, direction, prioritizedApp } = recommendation
+
+      let message = `Scaling ${direction} the "${applicationId}" app to ${workersCount} workers`
+      if (prioritizedApp) {
+        message += ` to free resources for the "${prioritizedApp}" app with a higher priority`
+      }
+      this.#runtime.logger.info(message)
 
       resourcesUpdates.push({ application: applicationId, workers: workersCount })
     }
