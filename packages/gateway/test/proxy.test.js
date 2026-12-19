@@ -1359,6 +1359,228 @@ test('should properly allow all domains when a application is the only one with 
   }
 })
 
+async function createHostnameGateway (t, applications) {
+  const nodeModulesRoot = resolve(import.meta.dirname, './proxy/fixtures/node/node_modules')
+
+  await ensureCleanup(t, [nodeModulesRoot])
+
+  // Make sure there is @platformatic/node available in the node application.
+  // We can't simply specify it in the package.json due to circular dependencies.
+  await createDirectory(resolve(nodeModulesRoot, '@platformatic'))
+  await symlink(resolve(import.meta.dirname, '../../node'), resolve(nodeModulesRoot, '@platformatic/node'), 'dir')
+
+  const runtime = await createGatewayInRuntime(
+    t,
+    'base-path-no-configuration',
+    { gateway: { refreshTimeout: REFRESH_TIMEOUT, applications } },
+    [
+      {
+        id: 'node',
+        path: resolve(import.meta.dirname, './proxy/fixtures/node')
+      },
+      {
+        id: 'service',
+        path: resolve(import.meta.dirname, './proxy/fixtures/service')
+      }
+    ]
+  )
+
+  return runtime.start()
+}
+
+test('should treat a hostname object with root true as a hostname string', async t => {
+  const address = await createHostnameGateway(t, [
+    {
+      id: 'service',
+      proxy: { hostname: { name: 'service.example.com', root: true } }
+    },
+    {
+      id: 'node',
+      proxy: { hostname: { name: 'node.example.com' } }
+    }
+  ])
+
+  // Hostname based access works without prefix
+  {
+    const { statusCode, body: rawBody } = await request(address, {
+      method: 'GET',
+      path: '/id',
+      headers: { host: 'service.example.com' }
+    })
+    assert.equal(statusCode, 200)
+    assert.deepStrictEqual(await rawBody.json(), { from: 'service' })
+  }
+
+  {
+    const { statusCode, body: rawBody } = await request(address, {
+      method: 'GET',
+      path: '/id',
+      headers: { host: 'node.example.com' }
+    })
+    assert.equal(statusCode, 200)
+    assert.deepStrictEqual(await rawBody.json(), { from: 'node' })
+  }
+
+  // Hostname based access does not work with prefix
+  {
+    const { statusCode } = await request(address, {
+      method: 'GET',
+      path: '/service/id',
+      headers: { host: 'service.example.com' }
+    })
+    assert.equal(statusCode, 404)
+  }
+
+  // Regular access with prefix works, on any other host
+  {
+    const { statusCode, body: rawBody } = await request(address, {
+      method: 'GET',
+      path: '/service/id',
+      headers: { host: 'whatever.example.com' }
+    })
+    assert.equal(statusCode, 200)
+    assert.deepStrictEqual(await rawBody.json(), { from: 'service' })
+  }
+
+  {
+    const { statusCode, body: rawBody } = await request(address, {
+      method: 'GET',
+      path: '/node/id'
+    })
+    assert.equal(statusCode, 200)
+    assert.deepStrictEqual(await rawBody.json(), { from: 'node' })
+  }
+})
+
+test('should proxy an application at its prefix of a host alone when the hostname object has root false', async t => {
+  const address = await createHostnameGateway(t, [
+    {
+      id: 'service',
+      proxy: { hostname: { name: 'api.example.com', root: false } }
+    },
+    {
+      id: 'node',
+      proxy: { prefix: '/' }
+    }
+  ])
+
+  // The prefix of the host reaches the application
+  {
+    const { statusCode, body: rawBody } = await request(address, {
+      method: 'GET',
+      path: '/service/id',
+      headers: { host: 'api.example.com' }
+    })
+    assert.equal(statusCode, 200)
+    assert.deepStrictEqual(await rawBody.json(), { from: 'service' })
+  }
+
+  {
+    const { statusCode, body: rawBody } = await request(address, {
+      method: 'POST',
+      path: '/service/echo',
+      headers: { host: 'api.example.com', 'content-type': 'text/plain' },
+      body: 'REQUEST'
+    })
+    assert.equal(statusCode, 200)
+    assert.equal(await rawBody.text(), 'REQUEST')
+  }
+
+  // The root of the host is not the application's: it goes to the application at /
+  {
+    const { statusCode, body: rawBody } = await request(address, {
+      method: 'GET',
+      path: '/id',
+      headers: { host: 'api.example.com' }
+    })
+    assert.equal(statusCode, 200)
+    assert.deepStrictEqual(await rawBody.json(), { from: 'node' })
+  }
+
+  // The prefix of any other host does not reach the application, it goes to the application at /
+  for (const headers of [{ host: 'other.example.com' }, {}]) {
+    const { statusCode, body: rawBody } = await request(address, {
+      method: 'GET',
+      path: '/service/id',
+      headers
+    })
+    assert.equal(statusCode, 404)
+    assert.deepStrictEqual(await rawBody.json(), { ok: false, url: '/service/id' })
+  }
+
+  {
+    const { statusCode, body: rawBody } = await request(address, {
+      method: 'GET',
+      path: '/id',
+      headers: { host: 'other.example.com' }
+    })
+    assert.equal(statusCode, 200)
+    assert.deepStrictEqual(await rawBody.json(), { from: 'node' })
+  }
+})
+
+test('should leave the hostnames with root false out of the hosts the other prefixes are not of', async t => {
+  const address = await createHostnameGateway(t, [
+    {
+      id: 'service',
+      proxy: { hostname: 'service.example.com' }
+    },
+    {
+      id: 'node',
+      proxy: { hostname: { name: 'node.example.com', root: false } }
+    }
+  ])
+
+  // The prefix of the application at the root of a host is of every other host, one with root false too
+  for (const host of ['node.example.com', 'whatever.example.com']) {
+    const { statusCode, body: rawBody } = await request(address, {
+      method: 'GET',
+      path: '/service/id',
+      headers: { host }
+    })
+    assert.equal(statusCode, 200)
+    assert.deepStrictEqual(await rawBody.json(), { from: 'service' })
+  }
+
+  {
+    const { statusCode } = await request(address, {
+      method: 'GET',
+      path: '/service/id',
+      headers: { host: 'service.example.com' }
+    })
+    assert.equal(statusCode, 404)
+  }
+
+  // The application with root false is at its prefix of its host alone, and not at the root of it
+  {
+    const { statusCode, body: rawBody } = await request(address, {
+      method: 'GET',
+      path: '/node/id',
+      headers: { host: 'node.example.com' }
+    })
+    assert.equal(statusCode, 200)
+    assert.deepStrictEqual(await rawBody.json(), { from: 'node' })
+  }
+
+  for (const headers of [{ host: 'service.example.com' }, { host: 'whatever.example.com' }, {}]) {
+    const { statusCode } = await request(address, {
+      method: 'GET',
+      path: '/node/id',
+      headers
+    })
+    assert.equal(statusCode, 404)
+  }
+
+  {
+    const { statusCode } = await request(address, {
+      method: 'GET',
+      path: '/id',
+      headers: { host: 'node.example.com' }
+    })
+    assert.equal(statusCode, 404)
+  }
+})
+
 test('should properly generate OpenAPI routes when a frontend is exposed on /', async t => {
   const astroModulesRoot = resolve(import.meta.dirname, './proxy/fixtures/astro/node_modules')
 
