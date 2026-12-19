@@ -1800,8 +1800,8 @@ importers:
         specifier: ^2.0.20
         version: 2.0.20
       cron:
-        specifier: ^4.1.0
-        version: 4.4.2
+        specifier: ^5.0.0
+        version: 5.0.0
       debounce:
         specifier: ^4.0.0
         version: 4.0.0
@@ -7497,8 +7497,8 @@ packages:
     resolution: {integrity: sha512-IBWsY8xznyQrcHn8h4bC8/4ErNke5elzgG8GcqF4RFPw6aHkWWRc7Tgw6upjaTX/CT/yQgqYENkxYsTYN+hW2g==}
     engines: {node: '>=18'}
 
-  cron@4.4.2:
-    resolution: {integrity: sha512-sXlg/D5CdX7M4q3isDCbBD3XCHXExr3yBFwfZ1xaSe/IUVd3DmsnVzeSRjLlJeohbK+j4UtdKmY9k735RMl5XQ==}
+  cron@5.0.0:
+    resolution: {integrity: sha512-Jpg6T2kOff2VbEWuK23gqYT443RSVJobWyk8yWyR4eVQqiYHA8X8EZjQWLqrM0qXFzs+Na2bgqdJmKlM3fnjAA==}
     engines: {node: '>=18.x'}
 
   croner@11.0.1:
@@ -17918,7 +17918,7 @@ snapshots:
       crc-32: 1.2.2
       readable-stream: 4.8.0
 
-  cron@4.4.2:
+  cron@5.0.0:
     dependencies:
       '@types/luxon': 3.7.6
       luxon: 3.7.2
