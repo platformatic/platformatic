@@ -115,7 +115,7 @@ export const graphqlComposerOptions = {
   type: 'object',
   properties: {
     ...graphqlBase.properties,
-    // TODO support subscriptions, subscriptions: { type: 'boolean', default: false },
+    subscriptions: { type: 'boolean', default: false },
     onSubgraphError: { typeof: 'function' },
     defaultArgsAdapter: {
       oneOf: [{ typeof: 'function' }, { type: 'string' }]

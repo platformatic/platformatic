@@ -1,31 +1,20 @@
+import { getITC } from '@platformatic/globals'
 import { compose } from '@platformatic/graphql-composer'
 import { buildSchema } from 'graphql'
 import { readFile } from 'node:fs/promises'
-import { CouldNotReadGraphQLSchemaFileError, InvalidGraphQLSchemaFileError } from './errors.js'
+import {
+  CouldNotReadGraphQLSchemaFileError,
+  GraphqlSubscriptionNoTcpUpstreamError,
+  InvalidGraphQLSchemaFileError
+} from './errors.js'
 
 const placeholderSdl = 'Query { _info: String }'
 const placeholderResolvers = { Query: { _info: '@platformatic/gateway' } }
 
-// TODO support subscriptions
-// const defaultSubscriptionsOptions = {
-//   onError: function onGatewaySubscriptionsError (ctx, topic, err) {
-//     // TODO log.error({err})
-//     throw err
-//   },
-//   publish (ctx, topic, payload) {
-//     ctx.pubsub.publish({ topic, payload })
-//   },
-//   subscribe (ctx, topic) {
-//     return ctx.pubsub.subscribe(topic)
-//   },
-//   unsubscribe (ctx, topic) {
-//     ctx.pubsub.close()
-//   }
-// }
-
 function toGatewayOptions (options, app) {
   return {
     logger: app.log,
+    subscriptions: options?.subscriptions,
     defaultArgsAdapter: options?.defaultArgsAdapter,
     addEntitiesResolvers: options?.addEntitiesResolvers,
     entities: options?.entities,
@@ -59,7 +48,49 @@ export function isSameGraphqlSchema (a, b) {
   return a?.sdl === b?.sdl
 }
 
-export function applicationToSubgraphConfig (application, sdl) {
+function isMeshHost (host) {
+  try {
+    return new URL(host).hostname.endsWith('.plt.local')
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The TCP address of a local application of the runtime, as the runtime tells it now, or undefined:
+ * workers bind a new ephemeral port on every (re)start, so it is asked each time it is needed.
+ * The URL of the runtime's mesh, `http://<id>.plt.local`, is not one a WebSocket can be opened at.
+ * @param {Object} application
+ * @returns {Promise<string|undefined>}
+ */
+async function meshApplicationTcpUrl (application) {
+  const itc = getITC({ throwOnMissing: false })
+  if (!itc) {
+    return undefined
+  }
+
+  const meta = await itc.send('getApplicationMeta', application.id)
+  return (meta.gateway ?? meta.composer)?.url
+}
+
+/**
+ * The WebSocket URL of the GraphQL endpoint of a subgraph that is reached over the runtime's mesh
+ * for queries, at its TCP address
+ * @param {Object} application
+ * @returns {Promise<string>}
+ */
+async function meshSubscriptionUrl (application) {
+  const url = await meshApplicationTcpUrl(application)
+  if (!url) {
+    throw new GraphqlSubscriptionNoTcpUpstreamError(application.id)
+  }
+
+  const subscriptionUrl = new URL(`${url}${application.graphql.graphqlEndpoint ?? '/graphql'}`)
+  subscriptionUrl.protocol = subscriptionUrl.protocol === 'https:' ? 'wss:' : 'ws:'
+  return subscriptionUrl.toString()
+}
+
+export function applicationToSubgraphConfig (application, sdl, { subscriptions = false } = {}) {
   if (!application.graphql) {
     return
   }
@@ -75,7 +106,30 @@ export function applicationToSubgraphConfig (application, sdl) {
   if (sdl !== undefined) {
     subgraph.sdl = sdl
   }
+
+  // Queries go to an application of the runtime over its mesh, and a WebSocket can not be opened
+  // there: the subscriptions of an application are opened at its TCP address, as for each
+  // WebSocket proxied to it. An application of another host is subscribed to at that host.
+  if (subscriptions && isMeshHost(subgraph.server.host)) {
+    subgraph.server.subscriptionUrl = () => meshSubscriptionUrl(application)
+  }
   return subgraph
+}
+
+// An application whose subscriptions are composed must be reachable over TCP: tell it at boot,
+// instead of at the first subscription.
+async function assertSubscriptionsReachable (subscriptionSubgraphs, applications) {
+  for (const application of applications) {
+    const name = application.graphql.name || application.id || application.origin
+    const host = application.graphql.host || application.origin
+    if (!subscriptionSubgraphs.has(name) || !isMeshHost(host)) {
+      continue
+    }
+
+    if (!(await meshApplicationTcpUrl(application))) {
+      throw new GraphqlSubscriptionNoTcpUpstreamError(application.id)
+    }
+  }
 }
 
 // A schema file is read once, on the first composition: the schema of the application is neither fetched
@@ -112,13 +166,19 @@ async function readGraphqlSchemaFile (application) {
 export async function fetchGraphqlSubgraphs (applications, options, app, composeEndpointMissCache) {
   const subgraphs = []
   for (const application of applications) {
-    const subgraph = applicationToSubgraphConfig(application, await readGraphqlSchemaFile(application))
+    const subgraph = applicationToSubgraphConfig(application, await readGraphqlSchemaFile(application), {
+      subscriptions: options?.subscriptions
+    })
     if (subgraph) {
       subgraphs.push(subgraph)
     }
   }
 
   const gateway = await compose({ ...toGatewayOptions(options, app), subgraphs, composeEndpointMissCache })
+
+  if (options?.subscriptions) {
+    await assertSubscriptionsReachable(gateway.subscriptionSubgraphs, applications)
+  }
 
   return createSupergraph({
     logger: app.log,

@@ -495,6 +495,7 @@ export interface PlatformaticGatewayConfig {
     };
     graphql?: {
       graphiql?: boolean;
+      subscriptions?: boolean;
       onSubgraphError?: {
         [k: string]: unknown;
       };
