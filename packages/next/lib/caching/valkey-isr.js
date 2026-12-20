@@ -3,7 +3,7 @@ import { getConfig, getPrometheus, hasField } from '@platformatic/globals'
 import {
   createPlatformaticLogger,
   deserialize,
-  ensureMsgpackr,
+  ensureMsgpack,
   ensureRedis,
   getConnection,
   getEntryLifetime,
@@ -40,7 +40,7 @@ export class CacheHandler {
     options ??= {}
 
     ensureRedis()
-    ensureMsgpackr()
+    ensureMsgpack()
 
     this.#standalone = options.standalone
     this.#config = options.config
