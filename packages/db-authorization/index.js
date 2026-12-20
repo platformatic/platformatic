@@ -173,6 +173,36 @@ async function auth (app, opts) {
       const allFields = Object.keys(type.camelCasedFields)
       const primaryKeyFields = Array.from(type.primaryKeys, primaryKey => type.fields[primaryKey].camelcase)
 
+      // sql-mapper accepts both the camelCase field names and the database
+      // column names: rules use the former, so the latter are translated.
+      const columnToCamel = new Map()
+      for (const [column, field] of Object.entries(type.fields)) {
+        columnToCamel.set(column, field.camelcase)
+      }
+
+      // Returns a copy of the input with camelCase keys, so that defaults and
+      // checks cannot be overridden by the column name (e.g. `user_id` for `userId`)
+      function normalizeInput (input) {
+        if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+          return input
+        }
+        const normalized = {}
+        for (const key of Object.keys(input)) {
+          normalized[columnToCamel.get(key) ?? key] = input[key]
+        }
+        return normalized
+      }
+
+      function hasAllPrimaryKeys (input) {
+        const keyed = type.fixInput(input)
+        for (const key of type.primaryKeys) {
+          if (keyed[key] === undefined) {
+            return false
+          }
+        }
+        return true
+      }
+
       function useOriginal (skipAuth, ctx) {
         if (skipAuth === false && !ctx) {
           throw new Error('Cannot set skipAuth to `false` without ctx')
@@ -219,35 +249,37 @@ async function auth (app, opts) {
           const rule = await findRuleForRequestUser(ctx, rules, roleKey, anonymousRole, isRolePath, roleMergeStrategy)
           checkReadableFields(rule, fields || allFields)
 
-          if (!rule.save) {
+          if (!rule.save && !getInsertRule(rule)) {
             throw new Unauthorized()
           }
-          checkFieldsFromRule(rule.save, fields || allFields)
-          checkInputFromRuleFields(rule.save, input)
 
-          if (rule.defaults) {
-            for (const key of Object.keys(rule.defaults)) {
-              const defaults = rule.defaults[key]
-              if (typeof defaults === 'function') {
-                input[key] = await defaults({ user: request.user, ctx, input })
-              } else {
-                input[key] = request.user[defaults]
-              }
-            }
+          input = normalizeInput(input)
+          const inputFields = input ? Object.keys(input) : []
+          if (input) {
+            await applyDefaults(rule, input, request.user, ctx)
           }
 
-          let hasAllPrimaryKeys = true
-          const whereConditions = {}
-          const keyed = type.fixInput(input)
-          for (const key of type.primaryKeys) {
-            if (keyed[key] === undefined) {
-              hasAllPrimaryKeys = false
-              break
-            }
-            whereConditions[type.fields[key].camelcase] = { eq: keyed[key] }
-          }
+          // Primary keys are looked up after the defaults are applied, so that a
+          // default cannot turn an insert into an unchecked update
+          const isUpdate = !!input && hasAllPrimaryKeys(input)
+          // sql-mapper creates the record when no row has the primary keys, but
+          // then the check of the existing row below fails: an update cannot be
+          // used to bypass the `insert` permission
+          const operationRule = isUpdate ? rule.save : getInsertRule(rule)
 
-          if (hasAllPrimaryKeys) {
+          if (!operationRule) {
+            throw new Unauthorized()
+          }
+          checkFieldsFromRule(operationRule, fields || allFields)
+          checkInputFromRuleFields(operationRule, [inputFields])
+          checkInputFromRuleChecks(operationRule, [input], request.user, !isUpdate)
+
+          if (isUpdate) {
+            const whereConditions = {}
+            const keyed = type.fixInput(input)
+            for (const key of type.primaryKeys) {
+              whereConditions[type.fields[key].camelcase] = { eq: keyed[key] }
+            }
             const where = await fromRuleToWhere(ctx, rule.save, whereConditions, request.user)
 
             const found = await type.find({
@@ -260,8 +292,6 @@ async function auth (app, opts) {
             if (found.length === 0) {
               throw new Unauthorized()
             }
-
-            return originalSave({ input, ctx, fields, ...restOpts })
           }
 
           return originalSave({ input, ctx, fields, ...restOpts })
@@ -273,26 +303,23 @@ async function auth (app, opts) {
           }
           const request = getRequestFromContext(ctx)
           const rule = await findRuleForRequestUser(ctx, rules, roleKey, anonymousRole, isRolePath, roleMergeStrategy)
+          const operationRule = getInsertRule(rule)
 
-          if (!rule.save) {
+          if (!operationRule) {
             throw new Unauthorized()
           }
 
-          checkFieldsFromRule(rule.save, fields || allFields)
-          checkInputFromRuleFields(rule.save, inputs)
+          checkFieldsFromRule(operationRule, fields || allFields)
+          if (Array.isArray(inputs)) {
+            inputs = inputs.map(normalizeInput)
+            checkInputFromRuleFields(operationRule, inputs.map(input => (input ? Object.keys(input) : [])))
 
-          /* istanbul ignore else */
-          if (rule.defaults) {
             for (const input of inputs) {
-              for (const key of Object.keys(rule.defaults)) {
-                const defaults = rule.defaults[key]
-                if (typeof defaults === 'function') {
-                  input[key] = await defaults({ user: request.user, ctx, input })
-                } else {
-                  input[key] = request.user[defaults]
-                }
+              if (input) {
+                await applyDefaults(rule, input, request.user, ctx)
               }
             }
+            checkInputFromRuleChecks(operationRule, inputs, request.user, true)
           }
 
           checkReadableFields(rule, fields || allFields)
@@ -331,7 +358,10 @@ async function auth (app, opts) {
           // user and returns the updated rows: the rule's fields restrict all three.
           checkFieldsFromRule(rule.updateMany, fields || allFields)
           if (restOpts.input) {
-            checkInputFromRuleFields(rule.updateMany, restOpts.input)
+            restOpts.input = normalizeInput(restOpts.input)
+            checkInputFromRuleFields(rule.updateMany, [Object.keys(restOpts.input)])
+            // The rows must still satisfy the rule's checks after the update
+            checkInputFromRuleChecks(rule.updateMany, [restOpts.input], request.user)
           }
           checkWhereFromRule(rule.updateMany, where)
           where = await fromRuleToWhere(ctx, rule.updateMany, where, request.user)
@@ -546,27 +576,137 @@ function checkOrderByFromRule (rule, orderBy) {
   }
 }
 
-const validateInputs = (inputs, fieldsFromRule) => {
-  for (const input of inputs) {
-    const inputFields = Object.keys(input)
-    for (const inputField of inputFields) {
-      if (!fieldsFromRule.includes(inputField)) {
-        throw new UnauthorizedField(inputField)
+// `inputFields` is the list of the fields set by the user in each input
+function checkInputFromRuleFields (rule, inputFields) {
+  const { fields: fieldsFromRule } = rule
+  /* istanbul ignore else */
+  if (fieldsFromRule) {
+    for (const fields of inputFields) {
+      for (const inputField of fields) {
+        if (!fieldsFromRule.includes(inputField)) {
+          throw new UnauthorizedField(inputField)
+        }
       }
     }
   }
 }
 
-function checkInputFromRuleFields (rule, inputs) {
-  const { fields: fieldsFromRule } = rule
-  /* istanbul ignore else */
-  if (fieldsFromRule) {
-    if (!Array.isArray(inputs)) {
-      // save
-      validateInputs([inputs], fieldsFromRule)
+// `insert` is a separate permission for the creation of new rows. When it is
+// not specified, the `save` permission applies.
+function getInsertRule (rule) {
+  return rule.insert !== undefined ? rule.insert : rule.save
+}
+
+async function applyDefaults (rule, input, user, ctx) {
+  if (!rule.defaults) {
+    return
+  }
+  for (const key of Object.keys(rule.defaults)) {
+    const defaults = rule.defaults[key]
+    if (typeof defaults === 'function') {
+      input[key] = await defaults({ user, ctx, input })
     } else {
-      // insert
-      validateInputs(inputs, fieldsFromRule)
+      input[key] = user?.[defaults]
+    }
+  }
+}
+
+// The `checks` of a rule, as a list of [field, [[operator, user property]]]
+function getInputChecks (rule) {
+  if (typeof rule !== 'object' || !rule.checks) {
+    return []
+  }
+  const checks = []
+  for (const key of Object.keys(rule.checks)) {
+    const clauses = rule.checks[key]
+    // case: "userId": "X-PLATFORMATIC-USER-ID"
+    // case: userId: { eq: 'X-PLATFORMATIC-USER-ID' }
+    checks.push([key, typeof clauses === 'string' ? [['eq', clauses]] : Object.entries(clauses)])
+  }
+  return checks
+}
+
+function normalizeValue (value) {
+  if (value instanceof Date) {
+    return value.toISOString()
+  }
+  return String(value)
+}
+
+function valueEquals (a, b) {
+  return normalizeValue(a) === normalizeValue(b)
+}
+
+function compareValues (a, b) {
+  const numA = typeof a === 'number' ? a : typeof a === 'string' && a.trim() !== '' ? Number(a) : NaN
+  const numB = typeof b === 'number' ? b : typeof b === 'string' && b.trim() !== '' ? Number(b) : NaN
+  if (Number.isFinite(numA) && Number.isFinite(numB)) {
+    return numA - numB
+  }
+  const dateA = a instanceof Date ? a.getTime() : Date.parse(a)
+  const dateB = b instanceof Date ? b.getTime() : Date.parse(b)
+  if (Number.isFinite(dateA) && Number.isFinite(dateB)) {
+    return dateA - dateB
+  }
+  // The values cannot be compared: deny
+  throw new Unauthorized()
+}
+
+function satisfiesClause (value, operator, expected) {
+  switch (operator) {
+    case 'eq':
+      return valueEquals(value, expected)
+    case 'neq':
+      return !valueEquals(value, expected)
+    case 'in':
+      return Array.isArray(expected) ? expected.some(e => valueEquals(value, e)) : valueEquals(value, expected)
+    case 'nin':
+      return Array.isArray(expected) ? !expected.some(e => valueEquals(value, e)) : !valueEquals(value, expected)
+    case 'gt':
+      return value !== null && compareValues(value, expected) > 0
+    case 'gte':
+      return value !== null && compareValues(value, expected) >= 0
+    case 'lt':
+      return value !== null && compareValues(value, expected) < 0
+    case 'lte':
+      return value !== null && compareValues(value, expected) <= 0
+    default:
+      // Operators such as `like` cannot be verified on the input
+      return false
+  }
+}
+
+// The checks of a rule for a write operation also apply to the values written:
+// otherwise a user allowed to save only the rows with `userId` equal to their
+// own could create rows for another user, or move their rows to another user.
+// On update the fields not present in the input are not changed, so they are
+// not checked; a new row must instead satisfy all the checks (`isInsert`).
+function checkInputFromRuleChecks (rule, inputs, user, isInsert = false) {
+  const checks = getInputChecks(rule)
+  if (checks.length === 0) {
+    return
+  }
+  for (const input of inputs) {
+    if (input === null || typeof input !== 'object') {
+      continue
+    }
+    for (const [key, clauses] of checks) {
+      if (!Object.hasOwn(input, key) || input[key] === undefined) {
+        if (isInsert) {
+          throw new Unauthorized()
+        }
+        continue
+      }
+      for (const [operator, property] of clauses) {
+        const expected = user?.[property]
+        // A user without the checked property cannot write the field
+        if (expected === undefined || expected === null) {
+          throw new Unauthorized()
+        }
+        if (!satisfiesClause(input[key], operator, expected)) {
+          throw new Unauthorized()
+        }
+      }
     }
   }
 }
@@ -578,12 +718,14 @@ function checkSaveMandatoryFieldsInRules (type, rules) {
     .map(({ camelcase }) => camelcase)
 
   for (const rule of rules) {
-    const { entity, save } = rule
-    if (save && save.fields) {
-      const fields = save.fields
-      for (const mField of mandatoryFields) {
-        if (!fields.includes(mField)) {
-          throw new MissingNotNullableError(mField, entity)
+    const { entity } = rule
+    for (const operation of [rule.save, rule.insert]) {
+      if (operation && operation.fields) {
+        const fields = operation.fields
+        for (const mField of mandatoryFields) {
+          if (!fields.includes(mField)) {
+            throw new MissingNotNullableError(mField, entity)
+          }
         }
       }
     }
