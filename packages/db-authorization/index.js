@@ -406,6 +406,20 @@ async function auth (app, opts) {
   })
 }
 
+// A check on a user property that the user does not have must not match
+// anything: in SQL `eq: null` would match the rows where the field is NULL
+function assertCheckedUserProperties (checks, user) {
+  for (const clauses of Object.values(checks)) {
+    const properties = typeof clauses === 'string' ? [clauses] : Object.values(clauses ?? {})
+    for (const property of properties) {
+      const value = user?.[property]
+      if (value === undefined || value === null) {
+        throw new Unauthorized()
+      }
+    }
+  }
+}
+
 async function fromRuleToWhere (ctx, rule, where, user) {
   if (!rule) {
     throw new Unauthorized()
@@ -419,6 +433,7 @@ async function fromRuleToWhere (ctx, rule, where, user) {
 
     /* istanbul ignore else */
     if (checks) {
+      assertCheckedUserProperties(checks, request.user)
       for (const key of Object.keys(checks)) {
         const clauses = checks[key]
         if (typeof clauses === 'string') {
