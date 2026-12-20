@@ -55,7 +55,7 @@
     "json-schema-to-typescript": "^16.0.0",
     "neostandard": "^0.14.0",
     "nuxt": "^4.4.8",
-    "tstyche": "^7.0.0",
+    "tstyche": "^8.0.0",
     "typescript": "~6.0.3",
     "vite": "^8.2.2",
     "vue": "^3.5.22",

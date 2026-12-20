@@ -34,7 +34,7 @@
     "fastify": "^5.0.0",
     "neostandard": "^0.14.0",
     "openapi-types": "^13.0.0",
-    "tstyche": "^7.0.0",
+    "tstyche": "^8.0.0",
     "typescript": "~6.0.3",
     "why-is-node-running": "^3.0.0",
     "yaml": "^2.4.1"

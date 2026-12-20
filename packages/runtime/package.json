@@ -69,7 +69,7 @@
     "pino-abstract-transport": "^3.0.0",
     "pino-sentry-transport": "^1.6.0",
     "split2": "^4.2.0",
-    "tstyche": "^7.0.0",
+    "tstyche": "^8.0.0",
     "typescript": "~6.0.3",
     "undici-oidc-interceptor": "^0.9.0",
     "why-is-node-running": "^3.0.0"

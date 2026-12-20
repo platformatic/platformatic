@@ -48,7 +48,7 @@
     "neostandard": "^0.14.0",
     "pino": "^10.1.0",
     "pino-test": "^2.0.0",
-    "tstyche": "^7.0.0",
+    "tstyche": "^8.0.0",
     "typescript": "~6.0.3"
   },
   "engines": {

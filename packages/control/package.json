@@ -29,7 +29,7 @@
     "execa": "^10.0.0",
     "neostandard": "^0.14.0",
     "split2": "^4.2.0",
-    "tstyche": "^7.0.0",
+    "tstyche": "^8.0.0",
     "typescript": "~6.0.3"
   },
   "dependencies": {

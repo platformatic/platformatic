@@ -45,7 +45,7 @@
     "nitro": "^3.0.261103-rc",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "tstyche": "^7.0.0",
+    "tstyche": "^8.0.0",
     "typescript": "~6.0.3",
     "vite": "^8.2.2",
     "vite-plugin-solid": "^2.11.10",

@@ -263,8 +263,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -342,8 +342,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -453,8 +453,8 @@ importers:
         specifier: ^4.2.0
         version: 4.2.0
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -720,8 +720,8 @@ importers:
         specifier: ^4.2.0
         version: 4.2.0
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -790,8 +790,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -912,8 +912,8 @@ importers:
         specifier: ^2.0.0
         version: 2.0.0
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -1087,8 +1087,8 @@ importers:
         specifier: ^4.2.0
         version: 4.2.0
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -1139,8 +1139,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -1170,8 +1170,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -1204,8 +1204,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -1293,8 +1293,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       tsx:
         specifier: ^4.19.0
         version: 4.23.16
@@ -1384,8 +1384,8 @@ importers:
         specifier: ^16.1.0
         version: 16.5.3(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -1439,8 +1439,8 @@ importers:
         specifier: ^2.12.9
         version: 2.14.0(acorn@8.19.0)(better-sqlite3@13.0.3)(mysql2@3.24.6(@types/node@26.6.12))(oxc-parser@0.152.0)(rolldown@1.3.4)(srvx@0.11.22)(supports-color@10.2.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -1503,8 +1503,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       tsx:
         specifier: ^4.19.0
         version: 4.23.16
@@ -1564,8 +1564,8 @@ importers:
         specifier: ^4.4.8
         version: 4.7.1(@babel/plugin-syntax-jsx@7.29.7(@babel/core@7.29.7(supports-color@10.2.2)))(@babel/plugin-syntax-typescript@7.29.7(@babel/core@7.29.7(supports-color@10.2.2)))(@oxc-project/types@0.160.0)(@types/node@26.6.12)(@vue/compiler-sfc@3.5.46)(acorn@8.19.0)(better-sqlite3@13.0.3)(confbox@0.3.2)(db0@0.3.4(better-sqlite3@13.0.3)(mysql2@3.24.6(@types/node@26.6.12)))(dotenv@17.4.2)(esbuild@0.28.2)(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(giget@3.3.1)(lightningcss@1.33.0)(mlly@1.8.2)(mysql2@3.24.6(@types/node@26.6.12))(nitro@3.0.261103-rc)(optionator@0.9.4)(oxc-parser@0.152.0)(rolldown@1.5.1)(rollup-plugin-visualizer@7.1.3(rolldown@1.5.1)(rollup@4.68.8))(rollup@4.68.8)(srvx@1.0.8)(supports-color@10.2.2)(terser@5.51.2)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -1649,8 +1649,8 @@ importers:
         specifier: ^7.10.0
         version: 7.18.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -1728,8 +1728,8 @@ importers:
         specifier: ^19.1.0
         version: 19.3.1(react@19.3.1)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -1933,8 +1933,8 @@ importers:
         specifier: ^4.2.0
         version: 4.2.0
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -2157,8 +2157,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -2227,8 +2227,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -2328,8 +2328,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -2404,8 +2404,8 @@ importers:
         specifier: ^13.0.0
         version: 13.0.1
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -2474,8 +2474,8 @@ importers:
         specifier: ^19.1.0
         version: 19.3.1(react@19.3.1)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -2626,8 +2626,8 @@ importers:
         specifier: ^19.1.0
         version: 19.3.1(react@19.3.1)
       tstyche:
-        specifier: ^7.0.0
-        version: 7.2.5(typescript@6.0.3)
+        specifier: ^8.0.0
+        version: 8.0.0(typescript@6.0.3)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -11767,12 +11767,12 @@ packages:
     resolution: {integrity: sha512-LxhtAkPDTkVCMQjt2h6eBVY28KCjikZqZfMcC15YBeNjkgUpdCfBu5HoiOTDu86v6smE8yOjyEktJ8hlbANHQA==}
     engines: {node: '>=0.6.x'}
 
-  tstyche@7.2.5:
-    resolution: {integrity: sha512-FlC7XYKNfvti6345d5Bpf/U6zZ98y3btlwbtrzeiIotVYeaO4ysq0s4pnkF9cLkWfjnP4Hm+Fq+TXNsfF8EVaA==}
-    engines: {node: '>=22'}
+  tstyche@8.0.0:
+    resolution: {integrity: sha512-4h222mHLRoged6T32DfzG80zPbZ+amUpxKONpakktWwQwvwYqzCdw9p7QH+l4rmAZtJUKPksVI9i7ypBJITxyA==}
+    engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
-      typescript: '>=5.4'
+      typescript: '>=5.4 <7.0 || >=7.1'
     peerDependenciesMeta:
       typescript:
         optional: true
@@ -23288,7 +23288,7 @@ snapshots:
 
   tsscmp@1.0.6: {}
 
-  tstyche@7.2.5(typescript@6.0.3):
+  tstyche@8.0.0(typescript@6.0.3):
     optionalDependencies:
       typescript: 6.0.3
 

@@ -37,7 +37,7 @@
     "cleaner-spec-reporter": "^3.0.0",
     "eslint": "10",
     "neostandard": "^0.14.0",
-    "tstyche": "^7.0.0",
+    "tstyche": "^8.0.0",
     "typescript": "~6.0.3"
   },
   "engines": {

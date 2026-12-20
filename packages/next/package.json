@@ -52,7 +52,7 @@
     "@types/react-dom": "^19.1.7",
     "cleaner-spec-reporter": "^3.0.0",
     "eslint": "10",
-    "tstyche": "^7.0.0",
+    "tstyche": "^8.0.0",
     "execa": "^10.0.0",
     "fastify": "^5.7.3",
     "json-schema-to-typescript": "^16.0.0",

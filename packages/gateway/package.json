@@ -40,7 +40,7 @@
     "self-cert": "^2.1.0",
     "single-user-cache": "^2.0.0",
     "split2": "^4.2.0",
-    "tstyche": "^7.0.0",
+    "tstyche": "^8.0.0",
     "typescript": "~6.0.3",
     "why-is-node-running": "3",
     "ws": "^8.16.0"
