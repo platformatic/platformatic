@@ -389,12 +389,13 @@ async function fromRuleToWhere (ctx, rule, where, user) {
           // userId: {
           //   eq: 'X-PLATFORMATIC-USER-ID'
           // }
+          // All the operators apply, e.g. { gt: 'X-MIN', lt: 'X-MAX' }
+          const condition = {}
           for (const clauseKey of Object.keys(clauses)) {
             const clause = clauses[clauseKey]
-            where[key] = {
-              [clauseKey]: request.user[clause]
-            }
+            condition[clauseKey] = request.user[clause]
           }
+          where[key] = condition
         }
       }
     }

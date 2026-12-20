@@ -78,7 +78,7 @@ For more fine-grained control, use the `checks` field to define conditions under
 }
 ```
 
-Here a user with a `user` role executes a `findPage` operation and can access all the data for `userId` metadata with the value key `X-PLATFORMATIC-USER-ID`. It's possible to specify more complex rules using all the supported [where clause operators](../../sql-mapper/entities/api.md#where-clause).
+Here a user with a `user` role executes a `findPage` operation and can access all the data for `userId` metadata with the value key `X-PLATFORMATIC-USER-ID`. It's possible to specify more complex rules using all the supported [where clause operators](../../sql-mapper/entities/api.md#where-clause). When a check has several operators, all of them apply: `{ "id": { "gt": "X-MIN-ID", "lt": "X-MAX-ID" } }` matches the rows with `id` between the two values.
 
 :::important
 Note that `userId` MUST exist as a field in the database table to use this feature.
