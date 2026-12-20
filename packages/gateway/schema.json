@@ -1764,6 +1764,10 @@
             "addEntitiesResolvers": {
               "type": "boolean",
               "default": false
+            },
+            "cacheControl": {
+              "type": "boolean",
+              "default": false
             }
           },
           "additionalProperties": false

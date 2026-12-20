@@ -569,6 +569,7 @@ export interface PlatformaticGatewayConfig {
         };
       };
       addEntitiesResolvers?: boolean;
+      cacheControl?: boolean;
     };
     addEmptySchema?: boolean;
     refreshTimeout?: number;
