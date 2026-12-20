@@ -84,6 +84,8 @@ Here a user with a `user` role executes a `findPage` operation and can access al
 Note that `userId` MUST exist as a field in the database table to use this feature.
 :::
 
+If the user does not have the property used by a check (for example the `X-PLATFORMATIC-USER-ID` claim is missing from the JWT, or it is `null`), the operation is rejected: a check never matches the rows where the field is `NULL`.
+
 ### GraphQL events and subscriptions
 
 Platformatic DB supports GraphQL subscriptions, which require specific authorization checks based on `find` permissions. The only permissions that are supported are:
