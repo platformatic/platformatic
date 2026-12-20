@@ -370,6 +370,16 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
 
     It's important to note GraphQL subscriptions are not supported in the gateway yet.
 
+  - **`persistedQueries`** (`object`) - The [persisted queries](https://github.com/mercurius-js/mercurius/blob/master/docs/persisted-queries.md) of the composed schema, a map of the hash of each query to the query, as the Mercurius `persistedQueries` option. A client sends the hash in `query`, with `persisted: true`.
+  - **`onlyPersisted`** (`boolean`) - Whether the composed schema answers only the `persistedQueries`, as the Mercurius `onlyPersisted` option. It also disables GraphiQL.
+  - **`persistedQueryProvider`** (`object`) - The provider of the persisted queries, as the Mercurius `persistedQueryProvider` option: an object of its functions. In a JSON configuration, `{ "type": "automatic" }` is the automatic persisted queries of Mercurius, compatible with Apollo Client, with an optional `maxSize` of the cache of the queries (default `1024`). With persisted queries, a client can send a query as a `GET` with a short URL, which a shared cache can store.
+
+  ```json
+  "graphql": {
+    "persistedQueryProvider": { "type": "automatic", "maxSize": 5000 }
+  }
+  ```
+
 - **`refreshTimeout`** (`number`) - The number of milliseconds to wait for check for changes in the applications. If not specified, the default value is `1000`; set to `0` to disable. This is only supported if the Gateway is running within a [Platformatic Runtime](../runtime/overview.md).
 
 - **`restartOnApplicationChange`** (`boolean`) - Whether to restart the Gateway when an application is added to or removed from the Runtime, so it can recompose its routes. Default is `true`, and that is what you want for a Gateway that proxies applications registered in the Runtime.
