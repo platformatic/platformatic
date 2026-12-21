@@ -472,6 +472,9 @@
 ### PLT_SQL_MAPPER_UNSUPPORTED_OPERATOR_FOR_NON_ARRAY
 **Message:** Unsupported operator for non Array field 
 
+### PLT_SQL_MAPPER_UNSUPPORTED_ORDER_BY_DIRECTION
+**Message:** Unsupported orderBy direction %s, it must be asc or desc 
+
 ### PLT_SQL_MAPPER_UNSUPPORTED_WHERE_CLAUSE
 **Message:** Unsupported where clause %s 
 

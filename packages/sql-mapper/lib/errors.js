@@ -37,6 +37,11 @@ export const UnsupportedWhereClauseError = createError(
   `${ERROR_PREFIX}_UNSUPPORTED_WHERE_CLAUSE`,
   'Unsupported where clause %s'
 )
+export const UnsupportedOrderByDirectionError = createError(
+  `${ERROR_PREFIX}_UNSUPPORTED_ORDER_BY_DIRECTION`,
+  'Unsupported orderBy direction %s, it must be asc or desc',
+  400
+)
 export const UnsupportedOperatorForArrayFieldError = createError(
   `${ERROR_PREFIX}_UNSUPPORTED_OPERATOR`,
   'Unsupported operator for Array field'

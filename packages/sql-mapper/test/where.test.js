@@ -1157,3 +1157,48 @@ test('pagination can be disabled', async () => {
   deepEqual((await entity.find({ limit, paginate: true })).length, limit)
   deepEqual((await entity.find({ limit, paginate: false })).length, posts.length)
 })
+
+test('orderBy direction must be asc or desc', async () => {
+  const mapper = await connect({
+    ...connInfo,
+    log: fakeLogger,
+    async onDatabaseLoad (db, sql) {
+      test.after(async () => {
+        await clear(db, sql)
+        db.dispose()
+      })
+      await clear(db, sql)
+
+      if (isSQLite) {
+        await db.query(sql`CREATE TABLE posts (
+          id INTEGER PRIMARY KEY,
+          title VARCHAR(42)
+        );`)
+      } else {
+        await db.query(sql`CREATE TABLE posts (
+          id SERIAL PRIMARY KEY,
+          title VARCHAR(42)
+        );`)
+      }
+    }
+  })
+
+  const entity = mapper.entities.post
+  await entity.insertMany({ inputs: [{ title: 'Dog' }, { title: 'Cat' }] })
+
+  deepEqual(
+    (await entity.find({ orderBy: [{ field: 'title', direction: 'ASC' }], fields: ['title'] })).map(p => p.title),
+    ['Cat', 'Dog']
+  )
+  deepEqual(
+    (await entity.find({ orderBy: [{ field: 'title', direction: 'Desc' }], fields: ['title'] })).map(p => p.title),
+    ['Dog', 'Cat']
+  )
+
+  for (const direction of ['asc, (SELECT 1)', 'desc -- ', 'up', '', undefined, 1]) {
+    await rejects(entity.find({ orderBy: [{ field: 'title', direction }] }), {
+      code: 'PLT_SQL_MAPPER_UNSUPPORTED_ORDER_BY_DIRECTION',
+      statusCode: 400
+    }, String(direction))
+  }
+})

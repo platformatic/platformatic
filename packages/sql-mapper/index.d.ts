@@ -617,6 +617,7 @@ export namespace errors {
   export const UnknownFieldError: (key: string) => FastifyError
   export const InputNotProvidedError: () => FastifyError
   export const UnsupportedWhereClauseError: (where: string) => FastifyError
+  export const UnsupportedOrderByDirectionError: (direction: string) => FastifyError
   export const UnsupportedOperatorForArrayFieldError: () => FastifyError
   export const UnsupportedOperatorForNonArrayFieldError: () => FastifyError
   export const ParamNotAllowedError: (offset: string) => FastifyError
