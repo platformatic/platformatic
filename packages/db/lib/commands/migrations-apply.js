@@ -1,3 +1,4 @@
+import { validationOptions } from '@platformatic/basic'
 import { loadConfiguration } from '@platformatic/foundation'
 import { utimesSync } from 'node:fs'
 import { transform } from '../config.js'
@@ -8,7 +9,7 @@ import { generateTypes } from './types.js'
 
 export async function applyMigrations (logger, configFile, args, context) {
   const { parseArgs, logFatalError } = context
-  const config = await loadConfiguration(configFile, schema, { transform })
+  const config = await loadConfiguration(configFile, schema, { transform, validationOptions })
 
   const {
     values: { to, rollback }
