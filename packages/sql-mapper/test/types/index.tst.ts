@@ -271,6 +271,7 @@ test('sql mapper errors types', () => {
   expect(errors.UnsupportedWhereClauseError).type.toBe<ErrorWithOneParam>()
   expect(errors.UnsupportedOperatorForArrayFieldError).type.toBe<ErrorWithNoParams>()
   expect(errors.UnsupportedOperatorForNonArrayFieldError).type.toBe<ErrorWithNoParams>()
+  expect(errors.UnsupportedOrderByDirectionError).type.toBe<ErrorWithOneParam>()
   expect(errors.ParamNotAllowedError).type.toBe<ErrorWithOneParam>()
   expect(errors.InvalidPrimaryKeyTypeError).type.toBe<ErrorWithTwoParams>()
   expect(errors.ParamLimitNotAllowedError).type.toBe<ErrorWithTwoParams>()

@@ -400,6 +400,10 @@
 
 **Message:** Unsupported operator for non Array field
 
+### PLT_SQL_MAPPER_UNSUPPORTED_ORDER_BY_DIRECTION
+
+**Message:** Unsupported orderBy direction %s, it must be asc or desc
+
 ### PLT_SQL_MAPPER_PARAM_NOT_ALLOWED
 
 **Message:** Param offset=%s not allowed. It must be not negative value.

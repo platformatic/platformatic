@@ -10,6 +10,7 @@ import {
   UnknownFieldError,
   UnsupportedOperatorForArrayFieldError,
   UnsupportedOperatorForNonArrayFieldError,
+  UnsupportedOrderByDirectionError,
   UnsupportedWhereClauseError
 } from './errors.js'
 import { wrapDB } from './telemetry.js'
@@ -452,11 +453,15 @@ function createMapper (
         if (!field) {
           throw new UnknownFieldError(order.field)
         }
-        let direction = order.direction.toLowerCase()
+        // The direction is written in the query as is: only asc and desc are allowed
+        let direction = typeof order.direction === 'string' ? order.direction.toLowerCase() : order.direction
+        if (direction !== 'asc' && direction !== 'desc') {
+          throw new UnsupportedOrderByDirectionError(order.direction)
+        }
         if (isBackwardPagination) {
           direction = direction === 'asc' ? 'desc' : 'asc'
         }
-        return sql`${sql.ident(field)} ${sql.__dangerous__rawValue(direction)}`
+        return sql`${sql.ident(field)} ${direction === 'asc' ? sql`ASC` : sql`DESC`}`
       })
       query = sql`${query} ORDER BY ${sql.join(orderBy, sql`, `)}`
     }
