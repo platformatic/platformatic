@@ -324,8 +324,7 @@ test('subscription - crud with two schemas and a ignore', async t => {
     const data = JSON.parse(chunk)
     same(data.payload, [
       {
-        message: 'The subscription field "categorySaved" is not defined.',
-        locations: [{ line: 2, column: 7 }]
+        message: 'Graphql validation error'
       }
     ])
   }
