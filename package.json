@@ -1,7 +1,7 @@
 {
   "name": "platformatic",
   "type": "module",
-  "version": "3.82.0",
+  "version": "3.82.2",
   "private": true,
   "scripts": {
     "test": "pnpm -r --workspace-concurrency=1 --if-present test",
@@ -23,11 +23,11 @@
     "generate-errors-doc": "node ./scripts/generate-errors-doc.js",
     "global-links": "cd packages/cli && pnpm add -g . && cd ../wattpm && pnpm add -g . && cd ../create-wattpm && pnpm add -g ."
   },
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "pnpm@12.30.1",
   "devDependencies": {
     "@fastify/pre-commit": "^2.1.0",
     "cookie": "^2.0.1",
-    "markdownlint-cli2": "^0.24.0"
+    "markdownlint-cli2": "^0.25.0"
   },
   "pre-commit": "lint:updated-only, gen-schemas-types"
 }

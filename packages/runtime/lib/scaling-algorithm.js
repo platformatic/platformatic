@@ -135,8 +135,11 @@ export class ScalingAlgorithm {
 
         if (
           !scaleUpCandidate ||
-          recommendation.scaleUpELU > scaleUpCandidate.scaleUpELU ||
-          (recommendation.scaleUpELU === scaleUpCandidate.scaleUpELU && workersCount < scaleUpCandidate.workersCount)
+          recommendation.scaleUpELU > scaleUpCandidate.elu ||
+          (
+            recommendation.scaleUpELU === scaleUpCandidate.elu &&
+            workersCount < scaleUpCandidate.workersCount
+          )
         ) {
           scaleUpCandidate = {
             applicationId,
@@ -237,7 +240,7 @@ export class ScalingAlgorithm {
   }
 
   #getMetricsTimeWindow () {
-    return Math.max(scaleUpTimeWindow, scaleDownTimeWindow) * 1000
+    return Math.max(scaleUpTimeWindow, scaleDownTimeWindow)
   }
 
   #getApplicationScaleRecommendation (applicationId) {

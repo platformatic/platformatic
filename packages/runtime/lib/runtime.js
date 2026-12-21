@@ -23,11 +23,12 @@ import {
 import fastify from 'fastify'
 import { EventEmitter, once } from 'node:events'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { STATUS_CODES } from 'node:http'
 import { createRequire } from 'node:module'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join } from 'node:path'
+import { getAssetKeys, isSea } from 'node:sea'
 import { Readable } from 'node:stream'
 import { finished } from 'node:stream/promises'
 import { setImmediate as immediate, setTimeout as sleep } from 'node:timers/promises'
@@ -189,6 +190,7 @@ export class Runtime extends EventEmitter {
 
   #status // starting, started, stopping, stopped, closed
   #root
+  #seaPreload
   #config
   #env
   #pinoLevelKey
@@ -349,9 +351,11 @@ export class Runtime extends EventEmitter {
       collectProcessMetrics(this.#processMetricsRegistry)
     }
 
+    await this.#setupSeaPreload()
+
     // Create the logger before the management API, the extensions and the health/metrics servers
     // so that all of them can use it.
-    const [logger, destination, context] = await createLogger(config)
+    const [logger, destination, context] = await createLogger(config, this.#seaPreload?.execArgv)
     this.logger = logger
     this.#loggerDestination = destination
     this.#loggerContext = context
@@ -599,6 +603,7 @@ export class Runtime extends EventEmitter {
       }
     }
 
+    await this.#closeSeaPreload()
     this.#updateStatus('closed')
   }
 
@@ -2534,6 +2539,37 @@ export class Runtime extends EventEmitter {
     this.emitAndNotify('application:init', id)
   }
 
+  async #setupSeaPreload () {
+    if (!isSea() || !getAssetKeys().some(key => key === 'node:sea:vfs.zip' || key === 'bin/cli.js')) {
+      return
+    }
+
+    // Transport and application workers need the same file before they can mount the SEA VFS.
+    const source = await readFile(new URL('./sea.js', import.meta.url))
+    const directory = await mkdtemp(join(tmpdir(), 'watt-sea-'))
+    const file = join(directory, 'sea.mjs')
+    const url = pathToFileURL(file)
+    url.searchParams.set('worker', kWorkerFile)
+    // Workers with explicit execArgv do not inherit the SEA warning settings.
+    const execArgv = process.execArgv.filter(arg => arg.startsWith('--disable-warning='))
+    execArgv.push('--experimental-vfs', '--import', url.href)
+    this.#seaPreload = { directory, url, execArgv }
+    await writeFile(file, source)
+  }
+
+  async #closeSeaPreload () {
+    if (this.#seaPreload) {
+      await rm(this.#seaPreload.directory, { recursive: true, force: true })
+      this.#seaPreload = null
+    }
+  }
+
+  #addSeaTelemetryHook (execArgv, hookUrl) {
+    const preload = new URL(this.#seaPreload.url)
+    preload.searchParams.set('hook', hookUrl.href)
+    execArgv.push('--import', preload.href)
+  }
+
   async #setupWorker (config, applicationConfig, workersCount, applicationId, index, enabled = true, attempt = 0) {
     const restartOnError = this.#getApplicationRestartOnError(config, applicationConfig)
     const workerId = `${applicationId}:${index}`
@@ -2567,7 +2603,7 @@ export class Runtime extends EventEmitter {
     const health = deepmerge(config.health ?? {}, applicationConfig.health ?? {})
 
     // A copy, since the options below are appended each time a worker of the application is set up
-    const execArgv = [...(applicationConfig.execArgv ?? [])]
+    const execArgv = [...(this.#seaPreload?.execArgv ?? []), ...(applicationConfig.execArgv ?? [])]
 
     if (!applicationConfig.skipTelemetryHooks && config.telemetry && config.telemetry.enabled !== false) {
       const require = createRequire(import.meta.url)
@@ -2577,7 +2613,11 @@ export class Runtime extends EventEmitter {
 
       // We need the following because otherwise some open telemetry instrumentations won't work with ESM (like express)
       // see: https://github.com/open-telemetry/opentelemetry-js/blob/main/doc/esm-support.md#instrumentation-hook-required-for-esm
-      execArgv.push('--import', `data:text/javascript, import { register } from 'node:module'; register('${hookUrl}')`)
+      if (this.#seaPreload) {
+        this.#addSeaTelemetryHook(execArgv, hookUrl)
+      } else {
+        execArgv.push('--import', `data:text/javascript, import { register } from 'node:module'; register('${hookUrl}')`)
+      }
       execArgv.push('--import', pathToFileURL(openTelemetrySetupPath))
     }
 
