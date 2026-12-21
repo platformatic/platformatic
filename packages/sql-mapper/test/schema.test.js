@@ -549,3 +549,39 @@ test('recreate mapper from schema', async () => {
   equal(pageEntity.pluralName, 'pages')
   ok(true)
 })
+
+test('[pg] updateMany updates the table of the entity schema', { skip: !isPg }, async () => {
+  async function onDatabaseLoad (db, sql) {
+    await clear(db, sql)
+    test.after(async () => {
+      await clear(db, sql)
+      db.dispose()
+    })
+
+    await db.query(sql`CREATE TABLE IF NOT EXISTS pages (
+      id SERIAL PRIMARY KEY,
+      title VARCHAR(255) NOT NULL
+    );`)
+    await db.query(sql`CREATE SCHEMA IF NOT EXISTS test1;`)
+    await db.query(sql`CREATE TABLE IF NOT EXISTS "test1"."pages" (
+      id SERIAL PRIMARY KEY,
+      title VARCHAR(255) NOT NULL
+    );`)
+    await db.query(sql`INSERT INTO pages (title) VALUES ('public page')`)
+    await db.query(sql`INSERT INTO "test1"."pages" (title) VALUES ('test1 page')`)
+  }
+  const mapper = await connect({
+    connectionString: connInfo.connectionString,
+    log: fakeLogger,
+    onDatabaseLoad,
+    ignore: {},
+    hooks: {},
+    schema: ['public', 'test1']
+  })
+  const { publicPage, test1Page } = mapper.entities
+
+  const updated = await test1Page.updateMany({ where: { id: { eq: 1 } }, input: { title: 'updated' } })
+  deepEqual(updated, [{ id: '1', title: 'updated' }])
+  deepEqual(await test1Page.find({}), [{ id: '1', title: 'updated' }])
+  deepEqual(await publicPage.find({}), [{ id: '1', title: 'public page' }])
+})
