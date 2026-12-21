@@ -97,9 +97,7 @@ test('users can find only the authorized fields', async () => {
             savePage(input: { title: "TITLE_1", author: "AUTHOR_1", topic: "TOPIC_1", reviewedBy: "TEST" }) {
               id
               title
-              author 
               topic
-              userId
             }
           }
         `
@@ -113,9 +111,7 @@ test('users can find only the authorized fields', async () => {
           savePage: {
             id: 1,
             title: 'TITLE_1',
-            author: 'AUTHOR_1',
-            topic: 'TOPIC_1',
-            userId: 42
+            topic: 'TOPIC_1'
           }
         }
       },

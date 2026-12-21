@@ -204,6 +204,7 @@ async function auth (app, opts) {
           authorizedWrite.ctx === ctx &&
           authorizedWrite.inputs === inputs
         ) {
+          checkReadableFields(authorizedWrite.rule, fields || allFields)
           checkFieldsFromRule(authorizedWrite.rule.save, fields || allFields)
           return authorizedWrite
         }
@@ -218,6 +219,7 @@ async function auth (app, opts) {
         const isArray = Array.isArray(inputs)
         let normalizedInputs = (isArray ? inputs : [inputs]).map(normalizeWriteInput)
 
+        checkReadableFields(rule, fields || allFields)
         checkFieldsFromRule(rule.save, fields || allFields)
         checkInputFromRuleFields(rule.save, isArray ? normalizedInputs : normalizedInputs[0])
 
@@ -344,6 +346,7 @@ async function auth (app, opts) {
           const request = getRequestFromContext(ctx)
           const rule = await findRuleForRequestUser(ctx, rules, roleKey, anonymousRole, isRolePath, roleMergeStrategy)
 
+          checkReadableFields(rule, fields || allFields, where)
           // delete returns the deleted rows and accepts a where clause from the
           // user, so the rule's fields restrict both, as they do for find.
           checkFieldsFromRule(rule.delete, fields || allFields)
@@ -363,6 +366,7 @@ async function auth (app, opts) {
           if (!rule.updateMany) {
             throw new Unauthorized()
           }
+          checkReadableFields(rule, fields || allFields, where)
           // updateMany writes the input, filters with a where clause from the
           // user and returns the updated rows: the rule's fields restrict all three.
           checkFieldsFromRule(rule.updateMany, fields || allFields)
@@ -528,6 +532,16 @@ function checkFieldsFromRule (rule, fields) {
         throw new UnauthorizedField(field)
       }
     }
+  }
+}
+
+// Write operations return the rows they change and delete and updateMany
+// filter them with a where clause from the user: the fields that the find
+// rule hides cannot be read through them either.
+function checkReadableFields (rule, fields, where) {
+  if (rule.find?.fields) {
+    checkFieldsFromRule(rule.find, fields)
+    checkWhereFromRule(rule.find, where)
   }
 }
 

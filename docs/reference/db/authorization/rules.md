@@ -132,6 +132,8 @@ The `fields` list of a `find` rule also applies to the `where` and `orderBy` cla
 
 The `fields` list of an `updateMany` rule applies to the input, the `where` clause and the returned fields, so a user cannot write, filter on or read back a field that is not in the list. The `fields` list of a `delete` rule applies to the `where` clause and the returned fields. In both cases, when no fields are selected all the fields of the entity are returned, so the request is rejected unless the list contains every field: clients must select the fields they need, as with `find`. The REST bulk update route (`PUT /<entity>/`) requires all the not-nullable fields in the body, so an `updateMany` rule used by that route must list them.
 
+The `fields` list of a `find` rule also limits the write operations, which return the rows they change: the fields returned by `save`, `insert`, `updateMany` and `delete`, and the `where` clause of `updateMany` and `delete`, must be in the list. Otherwise a hidden field could be read back from the result of a write, or recovered with a filter such as `where.secret.like=a%` on a bulk update. In the example above, a user creating a page must select `id` and `title` only, e.g. `POST /pages?fields=id,title`. A field missing from the `find` list can still be written when the write rule allows it.
+
 ## Set Entity Fields from User Metadata
 
 Defaults are used in database insert and are default fields added automatically populated from user metadata
