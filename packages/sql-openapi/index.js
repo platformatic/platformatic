@@ -167,11 +167,10 @@ async function setupOpenAPI (app, opts) {
         countIgnoredRelations
       })
     } else {
-      // TODO support ignore
       app.register(manyToMany, {
         entity,
         prefix: localPrefix,
-        ignore,
+        ignore: ignore[entity.singularName] || {},
         ignoreRoutes,
         ignoreAllReverseRoutes
       })
