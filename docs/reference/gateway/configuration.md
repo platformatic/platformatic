@@ -51,7 +51,11 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
       :::
 
     - **`routes`** (`array of string`, default: `['/', '/*']`) - Route patterns handled by this proxy application. Useful when multiple applications share the same `prefix` and need path-based routing. Route patterns follow Fastify route syntax for parameters and wildcards (for example, `/users/:id` and `/public/*`). See the [Fastify route URL syntax documentation](https://fastify.dev/docs/latest/Reference/Routes/#url-building) for details.
-    - **`hostname`** (`string`) - An additional domain name this application is reachable at. It will be matched against requests' `Host` header. When a hostname is specified, the service is accessible without the prefix when the Host header matches.
+    - **`hostname`** (`string` or `object`) - A domain name this application is reachable at. It will be matched against requests' `Host` header. It is either a string, or an object with the following properties:
+      - **`name`** (`string`) - The domain name.
+      - **`root`** (`boolean`, default: `true`) - Whether the application is proxied at the root of that host.
+
+      With a string, or with `root` set to `true`, the application is accessible without the prefix when the Host header matches, and at its prefix on every other host. With `root` set to `false`, the application is proxied at its prefix of that host alone: it is not proxied at the root of that host, nor at its prefix on any other host, and a request of another host goes on to the other routes it matches, such as another application proxied at `/`. A host with `root` set to `false` does not exclude the prefixes of the other applications from it; only a host proxied at the root of an application does.
     - **`compression`** (`boolean`) - Set to `false` to leave the responses of this application alone when [`compression`](#compression) is enabled: the gateway does not compress them and forwards the `Accept-Encoding` header of the client unchanged. Use it for an application which serves its own pre-compressed files, such as a Vite application with `vite.preCompressed`.
     - **`upstream`** (`string`) - The origin URL to proxy requests to. Required for external services. Not needed for Platformatic Runtime applications where the application `id` is used; will be ignored when using `custom.getUpstream`.
     - **`ws`** (`object`) - WebSocket proxy configuration. Supports the following options:
@@ -344,6 +348,28 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
         "hostname": "tenant1.example.com",
         "upstream": "http://tenant1-service"
       }
+    }
+    ```
+
+    **Example: An application at its prefix of one host alone**
+
+    The `api` application is proxied at `/api` of `api.example.com` only, while the `site` application is proxied at `/` of every host, `api.example.com` included for the paths `api` does not handle.
+
+    ```json
+    {
+      "applications": [
+        {
+          "id": "api",
+          "proxy": {
+            "prefix": "/api",
+            "hostname": { "name": "api.example.com", "root": false }
+          }
+        },
+        {
+          "id": "site",
+          "proxy": { "prefix": "/" }
+        }
+      ]
     }
     ```
 
