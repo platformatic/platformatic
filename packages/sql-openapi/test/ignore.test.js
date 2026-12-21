@@ -349,3 +349,71 @@ test('show a warning if there is no ignored entity field', async t => {
 
   await app.ready()
 })
+
+test('ignored columns cannot be used to filter or sort', async t => {
+  const app = fastify()
+  app.register(sqlMapper, {
+    ...connInfo,
+    async onDatabaseLoad (db, sql) {
+      await clear(db, sql)
+      await db.query(sql`CREATE TABLE users (
+        id INTEGER PRIMARY KEY,
+        name VARCHAR(42),
+        password_hash VARCHAR(255),
+        pin VARCHAR(10)
+      );`)
+      await db.query(sql`CREATE TABLE memberships (
+        org_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        secret VARCHAR(42),
+        PRIMARY KEY (org_id, user_id)
+      );`)
+      await db.query(sql`INSERT INTO users (id, name, password_hash, pin) VALUES (1, 'a', 'hashed-secret', '1234')`)
+      await db.query(sql`INSERT INTO memberships (org_id, user_id, secret) VALUES (1, 2, 'topsecret')`)
+    }
+  })
+  app.register(sqlOpenAPI, {
+    ignore: {
+      user: { passwordHash: true, pin: true },
+      membership: { secret: true }
+    }
+  })
+  t.after(async () => {
+    await clear(app.platformatic.db, app.platformatic.sql)
+    await app.close()
+  })
+  await app.ready()
+
+  const parameters = []
+  for (const path of Object.values(app.swagger().paths)) {
+    for (const operation of Object.values(path)) {
+      parameters.push(...(operation.parameters ?? []).map(p => p.name))
+    }
+  }
+  for (const field of ['passwordHash', 'pin', 'secret']) {
+    equal(parameters.some(name => name.startsWith(`where.${field}.`) || name === `orderby.${field}`), false, field)
+  }
+
+  // The ignored filters are removed from the query, so they do not change the result
+  for (const url of ['/users?where.passwordHash.like=zzz%25', '/users?where.pin.eq=0000', '/users?orderby.passwordHash=asc']) {
+    const res = await app.inject({ url })
+    equal(res.statusCode, 200, url)
+    same(res.json(), [{ id: '1', name: 'a' }], url)
+  }
+  {
+    const res = await app.inject({ url: '/memberships?where.secret.like=zzz%25' })
+    equal(res.statusCode, 200)
+    same(res.json(), [{ orgId: '1', userId: '2' }])
+  }
+
+  for (const url of ['/users?where.or=(passwordHash.like=hashed%25)', '/users?where.or=(name.eq=b|pin.like=12%25)']) {
+    const res = await app.inject({ url })
+    equal(res.statusCode, 400, url)
+    equal(res.json().code, 'PLT_SQL_OPENAPI_UNKNOWN_FIELD', url)
+  }
+  {
+    const res = await app.inject({ url: '/users?where.or=(name.eq=a|id.eq=2)' })
+    equal(res.statusCode, 200)
+    same(res.json(), [{ id: '1', name: 'a' }])
+  }
+})

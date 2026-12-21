@@ -31,6 +31,8 @@ app.register(require('@platformatic/sql-openapi'), {
 ```
 In this example, the `name` field within the `category` entity will be ignored and not included in the API.
 
+The field is named in camelCase, as in the API. An ignored field is left out of the responses and of the `fields` parameter, and cannot be used in `where`, `where.or` or `orderby`. It is still part of the entity in the other APIs, such as GraphQL and the entity API used by plugins: use [`@platformatic/db-authorization`](../db/authorization/overview.md) rules to restrict access to it.
+
 ## Ignoring entity routes
 
 You can also ignore specific auto-generated routes for an entity.

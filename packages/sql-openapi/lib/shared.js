@@ -8,11 +8,12 @@ const arrayFieldListModifiers = ['contains', 'contained', 'overlaps']
 export function generateArgs (entity, ignore) {
   const sortedEntityFields = Object.keys(entity.fields).sort()
 
+  // The keys of ignore are field names, the keys of entity.fields column names
   const whereArgs = sortedEntityFields.reduce((acc, name) => {
-    if (ignore[name]) {
+    const field = entity.fields[name]
+    if (ignore[field.camelcase]) {
       return acc
     }
-    const field = entity.fields[name]
     const baseKey = `where.${field.camelcase}.`
     /* istanbul ignore next */
     if (field.isArray) {
@@ -43,7 +44,7 @@ export function generateArgs (entity, ignore) {
   const orderByArgs = sortedEntityFields.reduce((acc, name) => {
     const field = entity.fields[name]
 
-    if (ignore[name] || field.isArray) {
+    if (ignore[field.camelcase] || field.isArray) {
       return acc
     }
     const key = `orderby.${field.camelcase}`
@@ -84,6 +85,9 @@ export function rootEntityRoutes (
 
   if (!ignoredGETRoute) {
     const { buildCursorHeaders, transformQueryToCursor } = buildCursorUtils(app, entity)
+    // The fields that can be filtered on, ignored fields excluded
+    const whereFields = new Set(Object.keys(whereArgs).map(key => key.split('.')[1]))
+    whereFields.delete('or')
 
     app.get(
       '/',
@@ -158,7 +162,7 @@ export function rootEntityRoutes (
               .map(v => v.split('='))
               .reduce((acc, [k, v]) => {
                 const [field, modifier] = k.split('.')
-                if (!entity.camelCasedFields[field]) {
+                if (!whereFields.has(field)) {
                   throw new errors.UnknownFieldError(field)
                 }
                 if (modifier === 'in' || modifier === 'nin') {
