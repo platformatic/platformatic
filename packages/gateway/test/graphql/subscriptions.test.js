@@ -28,7 +28,7 @@ function withTimeout (promise, what) {
 
 // A client of the graphql-transport-ws protocol, which is what the gateway speaks to its clients:
 // `next()` is the next message of the server, `{ type: 'close', code }` when it closes the socket.
-async function openSubscription (origin, query, { headers, path = '/graphql' } = {}) {
+async function openSubscription (origin, query, { headers, payload, path = '/graphql' } = {}) {
   const socket = new WebSocket(`${origin.replace('http://', 'ws://')}${path}`, 'graphql-transport-ws', { headers })
   const messages = []
   let wake
@@ -49,7 +49,7 @@ async function openSubscription (origin, query, { headers, path = '/graphql' } =
   }
 
   await withTimeout(once(socket, 'open'), 'the socket to open')
-  socket.send(JSON.stringify({ type: 'connection_init' }))
+  socket.send(JSON.stringify({ type: 'connection_init', payload }))
   assert.equal((await next()).type, 'connection_ack')
   socket.send(JSON.stringify({ id: '1', type: 'subscribe', payload: { query } }))
 
@@ -92,8 +92,9 @@ async function createCounterApplication (t) {
         caller: {
           // what the subgraph received of the upgrade of the gateway
           subscribe: async function * (_, args, context) {
-            const { 'x-principal': principal, 'x-from-the-client': fromTheClient, authorization } = context.request.headers
-            yield { caller: JSON.stringify({ principal, fromTheClient, authorization }) }
+            const { 'x-principal': principal, 'x-from-the-client': fromTheClient, 'x-from-the-payload': fromThePayload, authorization } =
+              context.request.headers
+            yield { caller: JSON.stringify({ principal, fromTheClient, fromThePayload, authorization }) }
           }
         }
       }
@@ -171,6 +172,55 @@ test('should send the subgraph the headers the gateway set on the upgrade', asyn
     fromTheClient: 'kept',
     authorization: 'Bearer token'
   })
+})
+
+test('should send the subgraph the headers of the upgrade as the gateway left them, never the connection_init payload', async t => {
+  const { origin } = await createCounterApplication(t)
+
+  const gateway = await createFromConfig(t, {
+    server: { logger: { level: 'fatal' } },
+    gateway: {
+      applications: [{ id: 'counter', origin, graphql: true }],
+      graphql: { subscriptions: true }
+    },
+    plugins: { paths: [hook] }
+  })
+  const gatewayOrigin = await gateway.start({ listen: true })
+
+  // Mercurius adds the keys of the payload that the request does not have yet to its headers when the client
+  // subscribes: the one the hook sets is the hook's, the others are not headers of the upgrade at all.
+  const { socket, next } = await openSubscription(gatewayOrigin, 'subscription { caller }', {
+    headers: { 'x-from-the-client': 'kept' },
+    payload: { 'x-principal': 'forged-by-the-payload', 'x-from-the-payload': 'forged', 'x-from-the-client': 'forged' }
+  })
+  t.after(() => socket.terminate())
+
+  const { payload } = await next()
+  assert.deepEqual(JSON.parse(payload.data.caller), {
+    principal: 'from-the-hook',
+    fromTheClient: 'kept'
+  })
+})
+
+test('should not send the subgraph a header that the gateway did not set from the connection_init payload', async t => {
+  const { origin } = await createCounterApplication(t)
+
+  const gateway = await createFromConfig(t, {
+    server: { logger: { level: 'fatal' } },
+    gateway: {
+      applications: [{ id: 'counter', origin, graphql: true }],
+      graphql: { subscriptions: true }
+    }
+  })
+  const gatewayOrigin = await gateway.start({ listen: true })
+
+  const { socket, next } = await openSubscription(gatewayOrigin, 'subscription { caller }', {
+    payload: { 'x-principal': 'forged-by-the-payload', 'x-from-the-payload': 'forged' }
+  })
+  t.after(() => socket.terminate())
+
+  const { payload } = await next()
+  assert.deepEqual(JSON.parse(payload.data.caller), {})
 })
 
 test('should close the subscription of the application when the client closes its own', async t => {

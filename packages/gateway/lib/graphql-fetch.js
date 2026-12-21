@@ -32,7 +32,7 @@ function toGatewayOptions (options, app) {
   }
 }
 
-export function createSupergraph ({ sdl = null, resolvers = {} } = {}) {
+export function createSupergraph ({ sdl = null, resolvers = {}, subscriptionContext } = {}) {
   // in case of temporary failures of subgraphs on watching, the application can restart if no subgraphs are (tempoary) available
   if (!sdl) {
     return {
@@ -40,7 +40,7 @@ export function createSupergraph ({ sdl = null, resolvers = {} } = {}) {
       resolvers: placeholderResolvers
     }
   }
-  return { sdl, resolvers }
+  return { sdl, resolvers, subscriptionContext }
 }
 
 export function isSameGraphqlSchema (a, b) {
@@ -191,6 +191,8 @@ export async function fetchGraphqlSubgraphs (applications, options, app, compose
   return createSupergraph({
     logger: app.log,
     sdl: gateway.toSdl(),
-    resolvers: gateway.resolvers
+    resolvers: gateway.resolvers,
+    // gives the headers of the upgrade of a client, as the gateway's hooks left them, to its subscriptions
+    subscriptionContext: options?.subscriptions ? (socket, request) => gateway.subscriptionContext(socket, request) : undefined
   })
 }
