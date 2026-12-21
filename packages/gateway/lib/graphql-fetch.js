@@ -90,15 +90,25 @@ async function meshSubscriptionUrl (application) {
   return subscriptionUrl.toString()
 }
 
+// The name and the host of the subgraph of an application, which the composition and the check of its
+// subscriptions share.
+function subgraphNameOf (application) {
+  return application.graphql.name || application.id || application.origin
+}
+
+function subgraphHostOf (application) {
+  return application.graphql.host || application.origin
+}
+
 export function applicationToSubgraphConfig (application, sdl, { subscriptions = false } = {}) {
   if (!application.graphql) {
     return
   }
   const subgraph = {
-    name: application.graphql.name || application.id || application.origin,
+    name: subgraphNameOf(application),
     entities: application.graphql.entities,
     server: {
-      host: application.graphql.host || application.origin,
+      host: subgraphHostOf(application),
       composeEndpoint: application.graphql.composeEndpoint,
       graphqlEndpoint: application.graphql.graphqlEndpoint
     }
@@ -117,12 +127,10 @@ export function applicationToSubgraphConfig (application, sdl, { subscriptions =
 }
 
 // An application whose subscriptions are composed must be reachable over TCP: tell it at boot,
-// instead of at the first subscription.
+// instead of at the first subscription. Each composition checks it again, the one of a refresh too.
 async function assertSubscriptionsReachable (subscriptionSubgraphs, applications) {
   for (const application of applications) {
-    const name = application.graphql.name || application.id || application.origin
-    const host = application.graphql.host || application.origin
-    if (!subscriptionSubgraphs.has(name) || !isMeshHost(host)) {
+    if (!subscriptionSubgraphs.has(subgraphNameOf(application)) || !isMeshHost(subgraphHostOf(application))) {
       continue
     }
 
