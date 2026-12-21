@@ -217,6 +217,7 @@ async function auth (app, opts) {
           }
           const request = getRequestFromContext(ctx)
           const rule = await findRuleForRequestUser(ctx, rules, roleKey, anonymousRole, isRolePath, roleMergeStrategy)
+          checkReadableFields(rule, fields || allFields)
 
           if (!rule.save) {
             throw new Unauthorized()
@@ -294,6 +295,7 @@ async function auth (app, opts) {
             }
           }
 
+          checkReadableFields(rule, fields || allFields)
           return originalInsert({ inputs, ctx, fields, ...restOpts })
         },
 
@@ -303,6 +305,7 @@ async function auth (app, opts) {
           }
           const request = getRequestFromContext(ctx)
           const rule = await findRuleForRequestUser(ctx, rules, roleKey, anonymousRole, isRolePath, roleMergeStrategy)
+          checkReadableFields(rule, fields || allFields, where)
 
           // delete returns the deleted rows and accepts a where clause from the
           // user, so the rule's fields restrict both, as they do for find.
@@ -319,6 +322,7 @@ async function auth (app, opts) {
           }
           const request = getRequestFromContext(ctx)
           const rule = await findRuleForRequestUser(ctx, rules, roleKey, anonymousRole, isRolePath, roleMergeStrategy)
+          checkReadableFields(rule, fields || allFields, where)
 
           if (!rule.updateMany) {
             throw new Unauthorized()
@@ -488,6 +492,16 @@ function checkFieldsFromRule (rule, fields) {
         throw new UnauthorizedField(field)
       }
     }
+  }
+}
+
+// Write operations return the rows they change and delete and updateMany
+// filter them with a where clause from the user: the fields that the find
+// rule hides cannot be read through them either.
+function checkReadableFields (rule, fields, where) {
+  if (rule.find?.fields) {
+    checkFieldsFromRule(rule.find, fields)
+    checkWhereFromRule(rule.find, where)
   }
 }
 
