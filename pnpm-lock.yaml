@@ -934,8 +934,8 @@ importers:
         specifier: ^1.10.0
         version: 1.10.0
       '@platformatic/memoria':
-        specifier: ^0.4.0
-        version: 0.4.0
+        specifier: ^0.5.0
+        version: 0.5.0
       '@platformatic/prom-client':
         specifier: ^2.0.0
         version: 2.0.0
@@ -1474,8 +1474,8 @@ importers:
         specifier: workspace:*
         version: link:../itc
       '@platformatic/memoria':
-        specifier: ^0.4.0
-        version: 0.4.0
+        specifier: ^0.5.0
+        version: 0.5.0
       '@platformatic/metrics':
         specifier: workspace:*
         version: link:../metrics
@@ -1571,8 +1571,8 @@ importers:
         specifier: workspace:*
         version: link:../gateway
       '@platformatic/memoria-valkey':
-        specifier: ^0.4.0
-        version: 0.4.0(@platformatic/memoria@0.4.0)(supports-color@10.2.2)
+        specifier: ^0.5.0
+        version: 0.5.0(@platformatic/memoria@0.5.0)(supports-color@10.2.2)
       '@platformatic/node':
         specifier: workspace:*
         version: link:../node
@@ -4504,6 +4504,10 @@ packages:
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
     engines: {node: '>=14'}
 
+  '@platformatic/dynamic-buffer@0.4.1':
+    resolution: {integrity: sha512-zVPMgZphxXbllZgJTgFPoJoEDXKhDVM7H7+a0Tw52xpkNOm6FVVOn1iuUWSw73Loo3wWNNRlrpHN7YvKiP/Qfw==}
+    engines: {node: '>= 22.19.0'}
+
   '@platformatic/dynamic-buffer@0.6.0':
     resolution: {integrity: sha512-EhSFuWB7UJ5rRu0BWHo7p/fkiNbPAR4WMTtxoLLy24LsjT4Zae3Z6q/rY+TT0sqhr8OKaveTbEwsceJobD2FOQ==}
     engines: {node: '>= 22.19.0'}
@@ -4522,13 +4526,13 @@ packages:
     resolution: {integrity: sha512-oFXAi7DDRVGHqPzfkpcs8i3TKx3ppz4YQ1KIkNEkJWYpzglJv6Xkc/aF4tgUZBaUptEGLorwE4SsEFVGspgh0A==}
     engines: {node: '>=22.19.0'}
 
-  '@platformatic/memoria-valkey@0.4.0':
-    resolution: {integrity: sha512-L+gln3UaMnK/cBqcxnGOc5u14UJAtguH5YNY4pIdRhGLsabhOO1kdvTTml6xnAksmIdBSNiDFYyhgUsOoyIU3Q==}
+  '@platformatic/memoria-valkey@0.5.0':
+    resolution: {integrity: sha512-bCMacb+4x1Eez3WziFL2ENxzIlezQZiMDSdCVPnOcCgey+CTY5DRKME1q46Qpac0nqN7nANDj4XzEw/nqChHxw==}
     peerDependencies:
-      '@platformatic/memoria': ^0.4.0
+      '@platformatic/memoria': ^0.5.0
 
-  '@platformatic/memoria@0.4.0':
-    resolution: {integrity: sha512-xLsfbnYbqM75qLXSJIAcN0k9RNNH1FUe3t6pNLEoGYk38ut1XFLmn0RWQie7gEBAOiGSQSEL2YCWg0zSHa2z3g==}
+  '@platformatic/memoria@0.5.0':
+    resolution: {integrity: sha512-hREvisnuo5evR3OVwt97PCEI3AD4q5lLEoI87DCb6rcQJ2DljkU0olV9O/Ebb6rl7KC1OBfZDRS6VtW2pNfYiw==}
 
   '@platformatic/openapi-schema-validator@3.0.0':
     resolution: {integrity: sha512-SHEY5v1Q5EliMaIpXdPCye0QkhFVOoHkEqA8v9qkrO1PqvVOcpii1WqEHYrZZB430sEmrHqEWZInt15EUsR7mw==}
@@ -7284,6 +7288,9 @@ packages:
     resolution: {integrity: sha512-eKCa6bwnJhvxj14kZk5NCPc6Hb6BdsU9DZcOnmQKSnO1VKrfV0zCvtttPZUsBvjmNDn8rpcJfpwSYnHBjc95MQ==}
     engines: {node: '>=18.18.0'}
 
+  hwp@0.5.0:
+    resolution: {integrity: sha512-IFWeFX72NsnHzCOTNdNLc+dN84d9oLMdLtqYsPLZeKwpO9S+1pztxJ7k88sqio/QZyRC5wrgY5xm16A0kscPHA==}
+
   hyperid@4.0.0:
     resolution: {integrity: sha512-vjhh0CG44/iGjcNEjebL0BpRDR+C7d1KZ1Yqf92ralTOO5JjZiGHQT0bjDaKuNu1kk3jB+5jGFhNbxkT0wcQmA==}
 
@@ -8139,12 +8146,13 @@ packages:
     resolution: {integrity: sha512-i6B10drbwC367nWEBFVLh7INlBd0+Lphp748g/JucaDk5rQgKTdMTUvxcsymiXvopqSoVeei4Cxdjs6qlos8gg==}
     hasBin: true
 
+  msgpack5@7.0.1:
+    resolution: {integrity: sha512-sJHYe95TDHXmhp4MT+4a2Iy/NuVGtvAWJIp+0fCWF/hiIGB4uUSrPoe/KIXdr2Yesx3zE9uleFJU2slzQD29AA==}
+    engines: {node: '>= 22.19.0'}
+
   msgpackr-extract@3.0.7:
     resolution: {integrity: sha512-/dOQboWnkR1cjm88XyH/cGSivECGgyQu3814+bNUAq5wACQC8Ya/CViB9WApvWJ5Hya/JJQQmUeBFOZj8MLjGA==}
     hasBin: true
-
-  msgpackr@1.12.1:
-    resolution: {integrity: sha512-4EUH9tQHnMmEgzW/MdAP0KIfa1T9AF+htl0ffe2n5vb2EKn9y2co8ccpgWko6S52Jy1PQZKwRnx5/KkYjtd9MQ==}
 
   msgpackr@2.1.4:
     resolution: {integrity: sha512-TvP18sX5U3MXoHHSUZen/FagaNTEJObyb8OlnJcNbqN6Ux/oCwYJrHhCOzi31bItyW/Efz1IDnRDKQ23j4ZuvA==}
@@ -12757,6 +12765,8 @@ snapshots:
   '@pkgjs/parseargs@0.11.0':
     optional: true
 
+  '@platformatic/dynamic-buffer@0.4.1': {}
+
   '@platformatic/dynamic-buffer@0.6.0':
     dependencies:
       buffer: 6.0.3
@@ -12794,15 +12804,16 @@ snapshots:
       - supports-color
     optional: true
 
-  '@platformatic/memoria-valkey@0.4.0(@platformatic/memoria@0.4.0)(supports-color@10.2.2)':
+  '@platformatic/memoria-valkey@0.5.0(@platformatic/memoria@0.5.0)(supports-color@10.2.2)':
     dependencies:
-      '@platformatic/memoria': 0.4.0
+      '@platformatic/memoria': 0.5.0
+      hwp: 0.5.0
       iovalkey: 0.4.0(supports-color@10.2.2)
-      msgpackr: 1.12.1
+      msgpack5: 7.0.1
     transitivePeerDependencies:
       - supports-color
 
-  '@platformatic/memoria@0.4.0':
+  '@platformatic/memoria@0.5.0':
     dependencies:
       '@standard-schema/spec': 1.1.0
       mnemonist: 0.40.8
@@ -15801,6 +15812,8 @@ snapshots:
 
   human-signals@8.0.1: {}
 
+  hwp@0.5.0: {}
+
   hyperid@4.0.0:
     dependencies:
       buffer: 6.0.3
@@ -16807,6 +16820,13 @@ snapshots:
       int64-buffer: 1.1.3
       isarray: 2.0.5
 
+  msgpack5@7.0.1:
+    dependencies:
+      '@platformatic/dynamic-buffer': 0.4.1
+      inherits: 2.0.4
+      readable-stream: 3.6.2
+      safe-buffer: 5.2.1
+
   msgpackr-extract@3.0.7:
     dependencies:
       node-gyp-build-optional-packages: 5.2.2
@@ -16818,10 +16838,6 @@ snapshots:
       '@msgpackr-extract/msgpackr-extract-linux-x64': 3.0.7
       '@msgpackr-extract/msgpackr-extract-win32-x64': 3.0.7
     optional: true
-
-  msgpackr@1.12.1:
-    optionalDependencies:
-      msgpackr-extract: 3.0.7
 
   msgpackr@2.1.4:
     optionalDependencies:

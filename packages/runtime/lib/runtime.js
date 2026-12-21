@@ -316,11 +316,11 @@ export class Runtime extends EventEmitter {
     this.#applications = new Map()
     this.#internalApplications = new Map()
     if (!this.#context.build) {
-      if (config.caches) {
+      if (config.cache) {
         this.#addInternalApplication({
           id: 'cache',
           module: join(import.meta.dirname, 'cache-capability.js'),
-          config: { caches: config.caches }
+          config: { cache: config.cache }
         })
       }
 

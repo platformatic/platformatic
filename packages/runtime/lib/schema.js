@@ -84,78 +84,49 @@ const platformaticRuntimeSchema = {
   type: 'object',
   properties: {
     ...schemaComponents.runtimeProperties,
-    caches: {
-      description: 'Enable named caches. Set default to false to omit the implicit in-memory cache.',
+    cache: {
+      description: 'Configure the default cache shared by all applications. Set true to use memory.',
       anyOf: [
         { type: 'boolean' },
         {
           type: 'object',
-          propertyNames: {
-            minLength: 1
-          },
-          additionalProperties: {
-            anyOf: [
-              { type: 'boolean' },
-              {
-                type: 'object',
-                additionalProperties: false,
-                properties: {
-                  adapter: {
-                    type: 'string',
-                    enum: ['memory']
-                  },
-                  ...cacheProperties
-                }
-              },
-              {
-                type: 'object',
-                additionalProperties: false,
-                required: ['adapter'],
-                properties: {
-                  adapter: {
-                    type: 'string',
-                    enum: ['valkey', 'redis']
-                  },
-                  ...cacheProperties,
-                  prefix: {
-                    type: 'string'
-                  },
-                  url: {
-                    type: 'string'
-                  },
-                  connection: {
+          additionalProperties: false,
+          properties: {
+            adapter: { type: 'string', enum: ['memory'] },
+            ...cacheProperties
+          }
+        },
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['adapter'],
+          properties: {
+            adapter: { type: 'string', enum: ['valkey', 'redis'] },
+            ...cacheProperties,
+            prefix: { type: 'string' },
+            url: { type: 'string' },
+            connection: {
+              type: 'object',
+              properties: cacheEndpoint
+            },
+            nodes: {
+              type: 'array',
+              minItems: 1,
+              items: {
+                anyOf: [
+                  { type: 'string', minLength: 1 },
+                  cachePort,
+                  {
                     type: 'object',
+                    minProperties: 1,
+                    additionalProperties: false,
                     properties: cacheEndpoint
-                  },
-                  nodes: {
-                    type: 'array',
-                    minItems: 1,
-                    items: {
-                      anyOf: [
-                        {
-                          type: 'string',
-                          minLength: 1
-                        },
-                        cachePort,
-                        {
-                          type: 'object',
-                          minProperties: 1,
-                          additionalProperties: false,
-                          properties: cacheEndpoint
-                        }
-                      ]
-                    }
-                  },
-                  cluster: {
-                    type: 'object'
-                  },
-                  tracking: {
-                    type: 'string',
-                    enum: ['auto', 'native', 'pubsub']
                   }
-                }
+                ]
               }
-            ]
+            },
+            cluster: { type: 'object' },
+            tracking: { type: 'string', enum: ['auto', 'native', 'pubsub'] }
           }
         }
       ]

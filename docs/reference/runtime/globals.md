@@ -427,15 +427,18 @@ setOpenapiSchema(openapiSchema)
 
 ## Application caches
 
-Applications in one Watt runtime share the names defined by [`caches`](./configuration.md#caches).
+Enable [`cache`](./configuration.md#cache) to share a default cache across all applications in
+one Watt runtime. Only the runtime can create or remove `default`. Both `createCache('default')`
+and `deleteCache('default')` reject with `PLT_RUNTIME_RESERVED_CACHE_NAME`.
+
 Each application worker opens a Memoria client on first use and reuses it until it closes.
 Closing a client releases that worker's connection. It does not delete the cache.
 
 - `getCache(name = 'default', options?)` returns a Memoria `WorkerCache` or rejects with `PLT_RUNTIME_CACHE_NOT_FOUND`.
   Pass `{ create: true }` to create the cache atomically if it is missing. Other cache options apply only when creating it.
-- `getCaches()` returns an array of cache names.
+- `getCaches()` returns an array of cache names, including `default`.
 - `createCache(name, options?)` creates a cache and returns its client. Duplicate names reject with `PLT_RUNTIME_DUPLICATE_CACHE`.
-- `deleteCache(name)` removes the cache for the lifetime of the runtime. Missing names reject with `PLT_RUNTIME_CACHE_NOT_FOUND`. Deletion does not erase persistent Valkey data.
+- `deleteCache(name)` removes a dynamically created cache. Missing names reject with `PLT_RUNTIME_CACHE_NOT_FOUND`. Deletion does not erase persistent Valkey data.
 
 All four functions return promises. When caches are disabled, they reject with `PLT_GLOBALS_CACHES_DISABLED`.
 Use `await getCache('users', { throwOnMissing: false })` to receive `undefined` if caches are disabled
@@ -449,8 +452,9 @@ whereas `await deleteCache(name)` removes the named cache from the registry.
 
 ### Cache worker recovery
 
-After a cache worker crash, Watt restores the current registry, including dynamic creations and
-deletions. In-memory entries are lost. A full runtime restart reloads the original configuration.
+After a cache worker crash, Watt restores the default cache from configuration and recreates
+any dynamic caches still registered. In-memory entries are lost. A full runtime restart starts
+with only the configured default cache.
 The first client connection does not retry. During reconnection, operations reject with
 `MEMORIA_DISCONNECTED` and are not replayed.
 Existing clients retry by name up to ten times, waiting one second before each attempt.

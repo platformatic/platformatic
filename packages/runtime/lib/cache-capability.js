@@ -10,12 +10,22 @@ import {
   DuplicateCacheError,
   InvalidArgumentError,
   MissingValkeyAdapterError,
+  ReservedCacheNameError,
   RuntimeAbortedError
 } from './errors.js'
 import { InternalCapability } from './internal-capability.js'
 import { schema } from './schema.js'
 
-const validateCaches = createCapabilityValidator(schema.properties.caches)
+const validateCache = createCapabilityValidator(schema.properties.cache)
+
+function validateDefinition (name, options) {
+  if (name === 'default') {
+    throw new ReservedCacheNameError()
+  }
+  if (typeof name !== 'string' || !name || typeof options !== 'object' || !validateCache(options)) {
+    throw new InvalidArgumentError('Invalid cache definition')
+  }
+}
 
 class CacheCapability extends InternalCapability {
   #servers
@@ -93,7 +103,7 @@ class CacheCapability extends InternalCapability {
     const { adapter = 'memory', url, ...settings } = options
     let cache
     if (adapter === 'memory') {
-      cache = createMemoryCache(settings)
+      cache = createMemoryCache({ ...settings, name })
     } else {
       if (url !== undefined) {
         if (settings.connection || settings.nodes) {
@@ -112,21 +122,19 @@ class CacheCapability extends InternalCapability {
   }
 
   async _start () {
-    const saved = (await this.#sharedContext.get())[this.applicationId]
-    if (saved !== undefined && (!saved || typeof saved !== 'object' || !validateCaches(saved))) {
+    const { [this.applicationId]: saved = {} } = await this.#sharedContext.get()
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
       throw new InvalidArgumentError('Invalid saved cache definitions')
     }
 
     try {
-      // Static entries refer back to the original configuration instead of copying credentials.
-      for (const [name, definition] of Object.entries(saved ?? this.config.caches)) {
-        if (definition === false || (definition === true && !Object.hasOwn(this.config.caches, name))) {
-          throw new InvalidArgumentError('Invalid saved cache definition')
-        }
+      // Only dynamically created caches need to be restored from shared context.
+      this.#servers.set('default', { server: await this.#createServer('default', this.config.cache) })
 
-        const options = definition === true ? this.config.caches[name] : definition
+      for (const [name, options] of Object.entries(saved)) {
+        validateDefinition(name, options)
         const server = await this.#createServer(name, options)
-        this.#servers.set(name, { server, definition: saved ? definition : true })
+        this.#servers.set(name, { server, definition: options })
       }
     } catch (error) {
       await this._stop()
@@ -172,15 +180,13 @@ class CacheCapability extends InternalCapability {
   }
 
   async #create ({ name, options = {} }, reuse) {
-    if (this.#servers.has(name)) {
-      if (reuse) {
-        return
-      }
-      throw new DuplicateCacheError(name)
+    if (reuse && this.#servers.has(name)) {
+      return
     }
 
-    if (typeof name !== 'string' || typeof options !== 'object' || !validateCaches({ [name]: options })) {
-      throw new InvalidArgumentError('Invalid cache definition')
+    validateDefinition(name, options)
+    if (this.#servers.has(name)) {
+      throw new DuplicateCacheError(name)
     }
 
     const server = await this.#createServer(name, options)
@@ -195,10 +201,16 @@ class CacheCapability extends InternalCapability {
   }
 
   #definitions () {
-    return Object.fromEntries([...this.#servers].map(([name, entry]) => [name, entry.definition]))
+    const definitions = Object.fromEntries([...this.#servers].map(([name, entry]) => [name, entry.definition]))
+    delete definitions.default
+    return definitions
   }
 
   async #delete (name) {
+    if (name === 'default') {
+      throw new ReservedCacheNameError()
+    }
+
     const entry = this.#servers.get(name)
     if (!entry) {
       throw new CacheNotFoundError(name)

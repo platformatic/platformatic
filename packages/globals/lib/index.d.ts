@@ -21,7 +21,9 @@ export interface CacheEndpoint {
   port?: number
 }
 
-export interface ValkeyCacheOptions extends Omit<MemoryCacheOptions, 'schema'> {
+type SharedCacheOptions = Pick<MemoryCacheOptions, 'ttl' | 'staleTtl' | 'maxEntries' | 'expirationResolution'>
+
+export interface ValkeyCacheOptions extends SharedCacheOptions {
   adapter: 'valkey' | 'redis'
   url?: string
   prefix?: string
@@ -31,7 +33,7 @@ export interface ValkeyCacheOptions extends Omit<MemoryCacheOptions, 'schema'> {
   tracking?: 'auto' | 'native' | 'pubsub'
 }
 
-export interface LocalCacheOptions extends Omit<MemoryCacheOptions, 'schema'> {
+export interface LocalCacheOptions extends SharedCacheOptions {
   adapter?: 'memory'
 }
 

@@ -40,28 +40,27 @@ export default createWattConfig({
       })
     }
   ],
-  caches: {
-    default: false,
-    products: { ttl: 60000, maxEntries: 1000 }
-  }
+  cache: { ttl: 60000, maxEntries: 1000 }
 })
 ```
 
 `@platformatic/service` creates a Fastify server for each application and loads its
-`index.js` as a plugin. Both plugins use the same named cache, `products`, so we can
-turn off the implicit `default` cache.
+`index.js` as a plugin. The `cache` setting gives both plugins access to the same
+in-memory cache, with room for 1,000 entries and a one-minute lifetime.
 
 ## Change the price where the data lives
 
 Start with `web/catalog/index.js`. The catalog owns the database. It stores prices in
-cents and uses the product SKU as both the database key and the cache key.
+cents. We'll use the `products` namespace in the default cache so a product and a coupon
+can have the same code without overwriting each other.
 
 ```js
 import { getCache } from '@platformatic/globals'
 import { DatabaseSync } from 'node:sqlite'
 
 export default async function catalog (app) {
-  const products = await getCache('products')
+  const cache = await getCache()
+  const products = cache.namespace('products')
   const db = new DatabaseSync(new URL('./shop.db', import.meta.url))
   app.addHook('onClose', async () => db.close())
 
@@ -116,7 +115,8 @@ an `X-Product-Source` header so you can follow each request without reading the 
 import { getCache } from '@platformatic/globals'
 
 export default async function storefront (app) {
-  const products = await getCache('products')
+  const cache = await getCache()
+  const products = cache.namespace('products')
 
   app.get('/products/:sku', async (request, reply) => {
     const { sku } = request.params
@@ -139,7 +139,7 @@ export default async function storefront (app) {
 }
 ```
 
-`getCache('products')` gives each worker a client for the same cache. A hit returns
+`getCache()` gives each worker a client for the default cache. A hit returns
 an entry, so the handler sends `entry.value`. On a miss, the request goes through
 Watt's internal network to `catalog.plt.local`. Only successful lookups go into the
 cache. If a shopper guesses the URL of a product we haven't published yet, their
@@ -185,7 +185,7 @@ curl -i http://127.0.0.1:3042/products/grinder
 
 The first response says `catalog` and shows `3900`. The next says `cache` and still
 shows `3900`. The catalog never had to find out which storefront worker served the
-first request. It only needed the cache name and the SKU.
+first request. Both applications used the same namespace and SKU.
 
 Try restarting Watt and reading the grinder again. The first request goes back to
 the catalog, but the sale price survives because SQLite stores it in `web/catalog/shop.db`.
@@ -207,13 +207,13 @@ npm install @platformatic/memoria-valkey
 
 Use Valkey 9 or later or Redis 8 or later. Set `VALKEY_URL` in both deployments to
 the same database, for example `valkey://localhost:6379/0` for a local test. Replace
-the `products` definition in `watt.config.js` with:
+the `cache` setting in `watt.config.js` with:
 
 ```js
-products: {
+cache: {
   adapter: 'valkey',
   url: process.env.VALKEY_URL,
-  prefix: 'shop-products',
+  prefix: 'shop',
   ttl: 60000,
   maxEntries: 1000
 }
@@ -230,8 +230,7 @@ above, sending the update to one server and the storefront requests to the other
 
 ## When to create a cache in code
 
-The shop always has a product catalog, so `products` belongs in the configuration.
-Now suppose a supplier sends a spreadsheet of new products every night. Several import
+Suppose a supplier sends a spreadsheet of new products every night. Several import
 workers need to look up the same supplier codes, but the codes can change with each
 file. Give each import its own cache:
 
@@ -251,7 +250,8 @@ Pass the same import ID to every worker in the runtime. If two workers open the 
 at once, Watt creates it once. Have the coordinator call `finishImport` after the last
 worker finishes. The five-minute TTL expires individual entries, not the cache itself.
 
-That's why the price update used `products.delete(sku)`: we wanted to forget one
-grinder, not take the whole catalog cache away from the storefront.
+The import cache lives in memory even if the shop's default cache uses Valkey.
+The name `default` is reserved: applications can delete individual products from
+that cache, but only Watt manages the cache itself.
 See the [cache API](../reference/runtime/globals.md#application-caches) and
-[configuration reference](../reference/runtime/configuration.md#caches) for the full options.
+[configuration reference](../reference/runtime/configuration.md#cache) for the full options.

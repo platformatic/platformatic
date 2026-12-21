@@ -51,22 +51,22 @@ passing the function to the factory.
 
 Per-application configuration files accept the same functional form and receive the same context.
 
-## `caches`
+## `cache`
 
-The top-level `caches` setting in `watt.config.js` or `watt.config.ts` applies to every application
-in the runtime. One dedicated worker hosts all named caches.
+The top-level `cache` setting in `watt.config.js` or `watt.config.ts` configures one default
+cache shared by all applications in the runtime. `getCache()` and `getCache('default')` access
+the same cache.
 
-| Setting | Caches available at startup |
+| Setting | Behavior |
 | --- | --- |
 | Omitted or `false` | Caching is disabled. Watt starts no cache worker. |
-| `true`, `{}` or `{ default: true }` | One in-memory cache named `default`. |
-| `{ products: true }` | Two in-memory caches: `default` and `products`. |
-| `{ default: false }` | An empty registry. Applications can create caches at runtime. |
-| `{ default: false, products: { ttl: 60000 } }` | Only `products`, with a one-minute lifetime. |
+| `cache: true` or `cache: {}` | Enable the default in-memory cache. |
+| `cache: { ttl: 60000 }` | Keep entries fresh for one minute in memory. |
+| `cache: { adapter: 'valkey', url: process.env.VALKEY_URL }` | Use Valkey for the default cache. |
 
-Each key is a non-empty cache name. Its value is an options object, `true` (equivalent to `{}`),
-or `false` (omit this name at startup). The [cache API](./globals.md#application-caches) accepts
-the same options objects when creating caches.
+Create additional named caches with the [cache API](./globals.md#application-caches) at runtime.
+They run in the same dedicated worker and accept the options below. Each has its own settings;
+it does not inherit the default cache's adapter or TTL. The name `default` is reserved.
 
 ### Cache options
 

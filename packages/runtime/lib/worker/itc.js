@@ -300,7 +300,7 @@ export async function setupITC (controller, application, dispatcher, sharedConte
   const logger = getLogger()
   const messaging = new MessagingITC(controller.applicationConfig.id, workerData.config, logger)
   let caches
-  if (!workerData.internal && workerData.config.caches) {
+  if (!workerData.internal && workerData.config.cache) {
     const { CacheClients } = await import('./caches.js')
     caches = new CacheClients(messaging, logger)
     updateGlobals({ caches })

@@ -48,6 +48,8 @@ test("PlatformaticGlobal", () => {
 });
 
 test('named caches', () => {
+  expect<keyof globals.LocalCacheOptions>().type.toBe<'adapter' | 'ttl' | 'staleTtl' | 'maxEntries' | 'expirationResolution'>()
+  expect<Extract<keyof globals.ValkeyCacheOptions, 'name' | 'discoverable' | 'namespace'>>().type.toBe<never>()
   expect(globals.getCache()).type.toBe<Promise<globals.WorkerCache>>()
   expect(globals.getCache<string>('users')).type.toBe<Promise<globals.WorkerCache<string>>>()
   expect(globals.getCache<string>('users', { throwOnMissing: false })).type.toBe<Promise<globals.WorkerCache<string> | undefined>>()
