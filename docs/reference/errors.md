@@ -388,6 +388,10 @@
 
 **Message:** Input not provided.
 
+### PLT_SQL_MAPPER_RECORD_NOT_FOUND
+
+**Message:** No %s matches the primary keys of the input
+
 ### PLT_SQL_MAPPER_UNSUPPORTED_WHERE_CLAUSE
 
 **Message:** Unsupported where clause %s

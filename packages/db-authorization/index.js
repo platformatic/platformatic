@@ -183,12 +183,20 @@ async function auth (app, opts) {
       // Returns a copy of the input with camelCase keys, so that defaults and
       // checks cannot be overridden by the column name (e.g. `user_id` for `userId`)
       function normalizeInput (input) {
+        // sql-mapper saves any other value (e.g. `0` or `''`) as an empty row,
+        // which no check would have been applied to
         if (input === null || typeof input !== 'object' || Array.isArray(input)) {
-          return input
+          throw new Unauthorized()
         }
         const normalized = {}
         for (const key of Object.keys(input)) {
-          normalized[columnToCamel.get(key) ?? key] = input[key]
+          const field = columnToCamel.get(key) ?? key
+          // Assigning __proto__ would replace the prototype of the copy: its
+          // values would be hidden from the checks, but not from sql-mapper
+          if (field === '__proto__') {
+            throw new UnauthorizedField(key)
+          }
+          normalized[field] = input[key]
         }
         return normalized
       }
@@ -254,14 +262,12 @@ async function auth (app, opts) {
           }
 
           input = normalizeInput(input)
-          const inputFields = input ? Object.keys(input) : []
-          if (input) {
-            await applyDefaults(rule, input, request.user, ctx)
-          }
+          const inputFields = Object.keys(input)
+          await applyDefaults(rule, input, request.user, ctx)
 
           // Primary keys are looked up after the defaults are applied, so that a
           // default cannot turn an insert into an unchecked update
-          const isUpdate = !!input && hasAllPrimaryKeys(input)
+          const isUpdate = hasAllPrimaryKeys(input)
           // sql-mapper creates the record when no row has the primary keys, but
           // then the check of the existing row below fails: an update cannot be
           // used to bypass the `insert` permission
@@ -292,6 +298,10 @@ async function auth (app, opts) {
             if (found.length === 0) {
               throw new Unauthorized()
             }
+
+            // The row can be deleted after the check: sql-mapper must not create
+            // it then, as the insert permission and checks were not verified
+            return originalSave({ input, ctx, fields, ...restOpts, upsert: false })
           }
 
           return originalSave({ input, ctx, fields, ...restOpts })
@@ -310,17 +320,16 @@ async function auth (app, opts) {
           }
 
           checkFieldsFromRule(operationRule, fields || allFields)
-          if (Array.isArray(inputs)) {
-            inputs = inputs.map(normalizeInput)
-            checkInputFromRuleFields(operationRule, inputs.map(input => (input ? Object.keys(input) : [])))
-
-            for (const input of inputs) {
-              if (input) {
-                await applyDefaults(rule, input, request.user, ctx)
-              }
-            }
-            checkInputFromRuleChecks(operationRule, inputs, request.user, true)
+          if (!Array.isArray(inputs)) {
+            throw new Unauthorized()
           }
+          inputs = inputs.map(normalizeInput)
+          checkInputFromRuleFields(operationRule, inputs.map(input => Object.keys(input)))
+
+          for (const input of inputs) {
+            await applyDefaults(rule, input, request.user, ctx)
+          }
+          checkInputFromRuleChecks(operationRule, inputs, request.user, true)
 
           checkReadableFields(rule, fields || allFields)
           return originalInsert({ inputs, ctx, fields, ...restOpts })
@@ -357,7 +366,7 @@ async function auth (app, opts) {
           // updateMany writes the input, filters with a where clause from the
           // user and returns the updated rows: the rule's fields restrict all three.
           checkFieldsFromRule(rule.updateMany, fields || allFields)
-          if (restOpts.input) {
+          if (restOpts.input !== undefined) {
             restOpts.input = normalizeInput(restOpts.input)
             checkInputFromRuleFields(rule.updateMany, [Object.keys(restOpts.input)])
             // The rows must still satisfy the rule's checks after the update

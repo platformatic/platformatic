@@ -29,6 +29,7 @@ export const IgnoredRelationColumnAmbiguousError = createError(
 )
 export const UnknownFieldError = createError(`${ERROR_PREFIX}_UNKNOWN_FIELD`, 'Unknown field %s')
 export const InputNotProvidedError = createError(`${ERROR_PREFIX}_INPUT_NOT_PROVIDED`, 'Input not provided.')
+export const RecordNotFoundError = createError(`${ERROR_PREFIX}_RECORD_NOT_FOUND`, 'No %s matches the primary keys of the input', 404)
 export const CannotAccessDatabaseFileError = createError(
   `${ERROR_PREFIX}_CANNOT_ACCESS_DATABASE_FILE`,
   'Cannot open SQLite database file "%s": %s'

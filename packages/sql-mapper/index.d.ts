@@ -256,6 +256,12 @@ interface Save<EntityFields> {
      */
     fields?: string[],
     /**
+     * When `false`, an input with all the primary keys only updates the
+     * existing row: if there is none, the save fails instead of inserting it.
+     * Default: `true`.
+     */
+    upsert?: boolean,
+    /**
      * If present, the entity participates in transaction
      */
     tx?: Database,
@@ -555,6 +561,7 @@ export namespace errors {
   export const IgnoredRelationColumnAmbiguousError: (entry: string, schemas: string) => FastifyError
   export const UnknownFieldError: (key: string) => FastifyError
   export const InputNotProvidedError: () => FastifyError
+  export const RecordNotFoundError: (entityName: string) => FastifyError
   export const UnsupportedWhereClauseError: (where: string) => FastifyError
   export const UnsupportedOrderByDirectionError: (direction: string) => FastifyError
   export const UnsupportedOperatorForArrayFieldError: () => FastifyError

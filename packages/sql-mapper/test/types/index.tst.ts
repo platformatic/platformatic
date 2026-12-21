@@ -268,6 +268,7 @@ test('sql mapper errors types', () => {
   expect(errors.TableMustBeAStringError).type.toBe<ErrorWithOneAnyParam>()
   expect(errors.UnknownFieldError).type.toBe<ErrorWithOneParam>()
   expect(errors.InputNotProvidedError).type.toBe<ErrorWithNoParams>()
+  expect(errors.RecordNotFoundError).type.toBe<ErrorWithOneParam>()
   expect(errors.UnsupportedWhereClauseError).type.toBe<ErrorWithOneParam>()
   expect(errors.UnsupportedOperatorForArrayFieldError).type.toBe<ErrorWithNoParams>()
   expect(errors.UnsupportedOperatorForNonArrayFieldError).type.toBe<ErrorWithNoParams>()

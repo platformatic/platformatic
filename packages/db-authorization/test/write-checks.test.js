@@ -207,3 +207,65 @@ test('save checks with comparison operators apply to the input', async t => {
 
   deepEqual((await app.platformatic.entities.page.find({})).map(r => r.userId), [43])
 })
+
+test('a save cannot create the row when it is deleted after the check', async t => {
+  // Deletes the row after db-authorization has checked it, before sql-mapper updates it
+  async function deleteBeforeUpdate (app) {
+    app.platformatic.addEntityHooks('page', {
+      async save (original, opts) {
+        const { db, sql } = app.platformatic
+        await db.query(sql`DELETE FROM pages WHERE id = 1`)
+        return original(opts)
+      }
+    })
+  }
+  const app = await buildApp(t, { rules: [{ ...ownPagesRule, insert: false }] }, { plugin: deleteBeforeUpdate })
+  await seed(app, [{ title: 'mine', userId: 42 }])
+  const token = await app.jwt.sign({ 'X-PLATFORMATIC-USER-ID': 42, 'X-PLATFORMATIC-ROLE': 'user' })
+
+  const res = await app.inject({ method: 'PUT', url: '/pages/1', headers: bearer(token), body: { title: 'recreated' } })
+  equal(res.statusCode, 404, res.body)
+  deepEqual(await app.platformatic.entities.page.find({}), [], 'no row was inserted')
+})
+
+test('the input of write operations must be an object without __proto__', async t => {
+  async function rawPlugin (app) {
+    app.post('/raw/:op', async (request, reply) => {
+      const ctx = { app, reply }
+      const { page } = app.platformatic.entities
+      // JSON.parse keeps __proto__ as an own key, as a body parser allowing it would
+      const value = JSON.parse(request.body.value)
+      switch (request.params.op) {
+        case 'save':
+          return page.save({ input: value, fields: ['title'], ctx })
+        case 'insert':
+          return page.insert({ inputs: value, fields: ['title'], ctx })
+        default:
+          return page.updateMany({ where: { id: { eq: 1 } }, input: value, fields: ['title'], ctx })
+      }
+    })
+  }
+  const rule = { ...ownPagesRule, insert: { fields: ['title', 'userId'] }, defaults: { userId: 'X-PLATFORMATIC-USER-ID' } }
+  const app = await buildApp(t, { rules: [rule] }, { plugin: rawPlugin })
+  await seed(app, [{ title: 'mine', userId: 42 }])
+  const token = await app.jwt.sign({ 'X-PLATFORMATIC-USER-ID': 42, 'X-PLATFORMATIC-ROLE': 'user' })
+
+  const attempts = [
+    ['save', '0'],
+    ['save', '""'],
+    ['save', 'false'],
+    ['save', '{ "title": "a", "__proto__": { "id": 2 } }'],
+    ['insert', '[0]'],
+    ['insert', '"ab"'],
+    ['insert', '[{ "title": "a", "__proto__": { "id": 2 } }]'],
+    ['updateMany', '0'],
+    ['updateMany', '{ "title": "a", "__proto__": { "userId": 43 } }']
+  ]
+  const results = []
+  for (const [op, value] of attempts) {
+    const res = await app.inject({ method: 'POST', url: `/raw/${op}`, headers: bearer(token), body: { value } })
+    results.push(`${op} ${value}: ${res.statusCode}`)
+  }
+  deepEqual(results, attempts.map(([op, value]) => `${op} ${value}: 403`))
+  deepEqual(await app.platformatic.entities.page.find({}), [{ id: 1, title: 'mine', userId: 42 }])
+})

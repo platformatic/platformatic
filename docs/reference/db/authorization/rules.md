@@ -114,6 +114,8 @@ For `save`, `insert` and `updateMany`, the checks restrict both the rows that ca
 
 For example, with `"save": { "checks": { "userId": "X-PLATFORMATIC-USER-ID" } }`, a user with `X-PLATFORMATIC-USER-ID` equal to `42` can create pages only with `userId` set to `42`, and cannot change the `userId` of their pages. The `eq`, `neq`, `in`, `nin`, `gt`, `gte`, `lt` and `lte` operators are verified on the input; with any other operator, writing the checked field is rejected. These checks are not applied to [programmatic rules](#programmatic-rules), whose functions only return the `where` clause.
 
+A `save` with all the primary keys is an update of an existing row: if the row is deleted after it has been checked, the save fails with `PLT_SQL_MAPPER_RECORD_NOT_FOUND` instead of creating it. The input of a write operation must be an object.
+
 ## Restrict Access to Entity Fields
 
 Platformatic DB allows the specification of `fields` arrays in authorization rules to limit the columns a user can interact with during database operations. 

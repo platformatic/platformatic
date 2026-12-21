@@ -7,6 +7,7 @@ import {
   InvalidPrimaryKeyTypeError,
   MissingWhereClauseError,
   ParamNotAllowedError,
+  RecordNotFoundError,
   UnknownFieldError,
   UnsupportedOperatorForArrayFieldError,
   UnsupportedOperatorForNonArrayFieldError,
@@ -173,6 +174,9 @@ function createMapper (
       const res = await queries.updateOne(db, sql, table, schema, input, primaryKeys, fieldsToRetrieve)
       if (res) {
         return fixOutput(res)
+      }
+      if (args.upsert === false) {
+        throw new RecordNotFoundError(entityName)
       }
       // If we are here, the record does not exist, so we create it
       // this is inefficient because it will do 2 queries.

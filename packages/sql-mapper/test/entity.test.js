@@ -198,6 +198,45 @@ test('empty save', async () => {
   deepEqual(insertResult, { id: '1', theTitle: null })
 })
 
+test('save with upsert false does not insert a missing row', async () => {
+  async function onDatabaseLoad (db, sql) {
+    await clear(db, sql)
+    test.after(async () => {
+      await clear(db, sql)
+      db.dispose()
+    })
+    if (isSQLite) {
+      await db.query(sql`CREATE TABLE pages (
+        id INTEGER PRIMARY KEY,
+        the_title VARCHAR(42)
+      );`)
+    } else {
+      await db.query(sql`CREATE TABLE pages (
+        id SERIAL PRIMARY KEY,
+        the_title VARCHAR(255)
+      );`)
+    }
+    await db.query(sql`INSERT INTO pages (the_title) VALUES ('foo')`)
+  }
+  const mapper = await connect({
+    connectionString: connInfo.connectionString,
+    log: fakeLogger,
+    onDatabaseLoad,
+    ignore: {},
+    hooks: {}
+  })
+  const entity = mapper.entities.page
+
+  const updated = await entity.save({ input: { id: 1, theTitle: 'bar' }, fields: ['id', 'theTitle'], upsert: false })
+  deepEqual(updated, { id: '1', theTitle: 'bar' })
+
+  await rejects(entity.save({ input: { id: 2, theTitle: 'baz' }, upsert: false }), {
+    code: 'PLT_SQL_MAPPER_RECORD_NOT_FOUND',
+    statusCode: 404
+  })
+  deepEqual(await entity.find({ fields: ['id', 'theTitle'] }), [{ id: '1', theTitle: 'bar' }])
+})
+
 test('insert with empty inputs array returns an empty array', async () => {
   async function onDatabaseLoad (db, sql) {
     await clear(db, sql)
