@@ -40,7 +40,7 @@
     "amaro": "^2.0.0",
     "iovalkey": "^0.4.0",
     "light-my-request": "^6.0.0",
-    "msgpackr": "^2.0.0",
+    "msgpack5": "^7.0.1",
     "semver": "^7.6.3"
   },
   "devDependencies": {
