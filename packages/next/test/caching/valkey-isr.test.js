@@ -1,5 +1,5 @@
 import Redis from 'iovalkey'
-import { unpack } from 'msgpackr'
+import msgpack5 from 'msgpack5'
 import { deepStrictEqual, notDeepStrictEqual, ok } from 'node:assert'
 import { createHash } from 'node:crypto'
 import { readFile, rename, writeFile } from 'node:fs/promises'
@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { test } from 'node:test'
 import { parse, satisfies } from 'semver'
 import { fixturesDir, getLogsFromFile, setFixturesDir, updateFile } from '../../../basic/test/helper.js'
-import { keyFor } from '../../lib/caching/valkey-common.js'
+import { keyFor, MAP_EXTENSION_TYPE } from '../../lib/caching/valkey-common.js'
 import { CacheHandler } from '../../lib/caching/valkey-isr.js'
 import {
   base64ValueMatcher,
@@ -22,6 +22,9 @@ import {
   verifyValkeySequence,
   withValkeyUser
 } from './helper.js'
+
+const { decode: unpack } = msgpack5({ mapExtension: MAP_EXTENSION_TYPE })
+
 setFixturesDir(resolve(import.meta.dirname, '../fixtures'))
 const configuration = 'caching-valkey'
 

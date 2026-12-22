@@ -1,6 +1,7 @@
 import { deepEqual, strictEqual } from 'node:assert'
+import Ajv from 'ajv'
 import test from 'node:test'
-import { fastifyServer, isEnabled, omitProperties, overridableValue, removeDefaults, server } from '../index.js'
+import { fastifyServer, health, isEnabled, logger, omitProperties, overridableValue, removeDefaults, server } from '../index.js'
 
 test('overridableValue - should create schema with anyOf and default', () => {
   const spec = { type: 'number', minimum: 0 }
@@ -132,4 +133,13 @@ test('isEnabled - should resolve booleans by environment', () => {
 test('isEnabled - should enable for an environment the object does not name', () => {
   strictEqual(isEnabled({ production: false }, 'development'), true)
   strictEqual(isEnabled({}, 'production'), true)
+})
+
+test('logger and health schemas - compile with Ajv\'s default strict mode with no warning', () => {
+  const warnings = []
+  const ajv = new Ajv({ allowUnionTypes: true, logger: { log () {}, warn: message => warnings.push(message), error () {} } })
+  ajv.addKeyword('resolvePath')
+  ajv.addKeyword('resolveModule')
+  ajv.compile({ type: 'object', properties: { logger, health } })
+  deepEqual(warnings, [])
 })

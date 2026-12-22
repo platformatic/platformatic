@@ -159,6 +159,20 @@ function applyHeaders (headers, changes) {
   return headers
 }
 
+// The headers of the upgrade request that the WebSocket client of the proxy sets itself,
+// or that are hop-by-hop: forwarding them would break the handshake with the upstream.
+const wsHandshakeHeaders = new Set([
+  'connection',
+  'content-length',
+  'host',
+  'http2-settings',
+  'keep-alive',
+  'proxy-connection',
+  'te',
+  'transfer-encoding',
+  'upgrade'
+])
+
 let metrics
 
 async function proxyPlugin (app, opts) {
@@ -371,15 +385,6 @@ async function proxyPlugin (app, opts) {
       wsUpstream: ws?.upstream ?? (getUpstream ? undefined : wsOrigin),
       wsReconnect: ws?.reconnect,
       wsBackpressureTimeout: ws?.backpressureTimeout === 'Infinity' ? Infinity : ws?.backpressureTimeout,
-      // Without a custom wsRewriteRequestHeaders, the default of @fastify/http-proxy forwards only the cookie of
-      // the upgrade request.
-      wsClientOptions:
-        upgradeAgent || customWsRewriteRequestHeaders
-          ? {
-              ...(upgradeAgent ? { agent: upgradeAgent } : {}),
-              ...(customWsRewriteRequestHeaders ? { rewriteRequestHeaders: customWsRewriteRequestHeaders } : {})
-            }
-          : undefined,
       wsHooks: {
         onConnect: (...args) => {
           // The gauge counts links, not callbacks. A proxied link is torn down
@@ -406,6 +411,37 @@ async function proxyPlugin (app, opts) {
         onPong: ws?.hooks?.onPong,
         onIncomingMessage: ws?.hooks?.onIncomingMessage,
         onOutgoingMessage: ws?.hooks?.onOutgoingMessage
+      },
+
+      // @fastify/http-proxy forwards only the cookie of an upgrade request by default. Forward
+      // the headers as the hooks left them and as proxy.headers changes them, like an HTTP request.
+      // custom.wsRewriteRequestHeaders, when set, gets the result and has the last word.
+      wsClientOptions: {
+        ...(upgradeAgent ? { agent: upgradeAgent } : {}),
+        rewriteRequestHeaders: (headers, request) => {
+          const rewritten = { ...headers }
+          for (const [name, value] of Object.entries(request.headers)) {
+            if (!wsHandshakeHeaders.has(name) && !name.startsWith('sec-websocket-')) {
+              rewritten[name] = value
+            }
+          }
+
+          rewritten['x-forwarded-for'] = request.ip
+          rewritten['x-forwarded-host'] = request.host
+          rewritten['x-forwarded-proto'] = request.protocol
+
+          if (requestHeaders) {
+            applyHeaders(rewritten, requestHeaders)
+          }
+
+          // As for an HTTP request, the overrides of custom.getHeadersOverride go last.
+          const overrides = request[kHeadersOverride]?.request
+          if (overrides) {
+            applyHeaders(rewritten, Object.entries(overrides))
+          }
+
+          return customWsRewriteRequestHeaders ? customWsRewriteRequestHeaders(rewritten, request) : rewritten
+        }
       },
 
       undici: dispatcher,
@@ -514,11 +550,21 @@ async function proxyPlugin (app, opts) {
       }
     }
 
+    // proxy.hostname: a string, or `{ name, root }`. Of a string, or of `root` true, the application
+    // is proxied at the root of that host as well as at its prefix of every other host. Of `root`
+    // false, it is proxied at its prefix of that host alone, and a request of any other host goes on
+    // to the routes it matches, as the proxy of another application at /.
+    const hostname = application.proxy?.hostname
+    const host = typeof hostname === 'object' ? hostname?.name : hostname
+    const atRoot = typeof hostname === 'object' ? hostname?.root !== false : true
+
+    if (host && !atRoot) {
+      proxyOptions.constraints = { host }
+    }
+
     hostnameLessProxies.push(proxyOptions)
 
-    const host = application.proxy?.hostname
-
-    if (host) {
+    if (host && atRoot) {
       await app.register(httpProxy, {
         ...proxyOptions,
         prefix: '/',
@@ -527,9 +573,14 @@ async function proxyPlugin (app, opts) {
     }
   }
 
-  const hostnames = opts.applications.map(s => s.proxy?.hostname).filter(Boolean)
+  // The hosts an application is proxied at the root of, which the others' prefixes are not of.
+  const hostnames = opts.applications
+    .map(s => s.proxy?.hostname)
+    .filter(hostname => hostname && (typeof hostname !== 'object' || hostname.root !== false))
+    .map(hostname => (typeof hostname === 'object' ? hostname.name : hostname))
   for (const options of hostnameLessProxies) {
-    if (hostnames.length > 0) {
+    // One of a host of its own, `root` false, is of that host alone already.
+    if (hostnames.length > 0 && !options.constraints?.host) {
       options.constraints = { notHost: hostnames }
     }
 

@@ -7,7 +7,6 @@ allowBuilds:
   '@nestjs/core': true
   better-sqlite3: true
   esbuild: true
-  msgpackr-extract: true
   protobufjs: true
   sharp: true
   unrs-resolver: true
@@ -18,6 +17,7 @@ minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@platformatic/*'
   - undici-thread-interceptor@2.2.0
+  - undici-thread-interceptor@2.4.0
   # autocannon@9.0.0 was published on 2026-11-06; it moves to hyperid 4, dropping the uuid override
   - autocannon@9.0.0
   # fastify-user@2.0.0 was published on 2026-10-13; it fixes the fast-jwt 5 advisories via @fastify/jwt 10
@@ -101,7 +101,7 @@ overrides:
   'undici@7.29.0': ^8.5.0
   'undici-oidc-interceptor>undici': ^8.5.0
   # Vite 5 is EOL; keep transitive consumers on the supported Vite release.
-  'vite@<6.4.4': 8.4.2
+  'vite@<6.4.4': 8.4.4
   # katex: platformatic (dev) > markdownlint-cli2@0.24.2 > markdownlint@0.42.2
   # > micromark-extension-math@3.1.0 wants katex@^0.16, which is vulnerable, and has no newer release.
   'katex@<0.18.2': 0.19.1
