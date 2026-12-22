@@ -292,28 +292,17 @@ export function getMessaging (options) {
   return getField('messaging', options)
 }
 
-function getCacheApi (options) {
-  const caches = getField('caches', { throwOnMissing: false })
-  if (!caches && options?.throwOnMissing !== false) {
+export async function getCache (options) {
+  const getter = getField('getCache', { throwOnMissing: false })
+  if (!getter && options?.throwOnMissing !== false) {
     throw new CachesDisabledError()
   }
-  return caches
+
+  return getter?.()
 }
 
-export async function getCache (name = 'default', options) {
-  return getCacheApi(options)?.get(name, options)
-}
-
-export async function getCaches () {
-  return getCacheApi().list()
-}
-
-export async function createCache (name, options) {
-  return getCacheApi().create(name, options)
-}
-
-export async function deleteCache (name) {
-  return getCacheApi().delete(name)
+export function getCacheModule (options) {
+  return getField('cacheModule', options)
 }
 
 export function getCapability (options) {

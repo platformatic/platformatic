@@ -161,13 +161,6 @@ export const MessagingError = createError(
   'Cannot send a message to application "%s": %s'
 )
 
-export const CacheNotFoundError = createError(`${ERROR_PREFIX}_CACHE_NOT_FOUND`, 'Cache "%s" not found', 404)
-export const DuplicateCacheError = createError(`${ERROR_PREFIX}_DUPLICATE_CACHE`, 'Cache "%s" already exists', 409)
-export const ReservedCacheNameError = createError(
-  `${ERROR_PREFIX}_RESERVED_CACHE_NAME`,
-  'The cache name "default" is reserved for the runtime configuration',
-  400
-)
 export const MissingValkeyAdapterError = createError(
   `${ERROR_PREFIX}_MISSING_VALKEY_ADAPTER`,
   'The Valkey cache adapter requires @platformatic/memoria-valkey. Install it with: npm install @platformatic/memoria-valkey'

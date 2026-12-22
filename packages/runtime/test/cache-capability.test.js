@@ -1,17 +1,19 @@
 import { abstractLogger } from '@platformatic/foundation'
-import { getGlobal, removeGlobals, updateGlobals } from '@platformatic/globals'
-import { createWorkerCache } from '@platformatic/memoria'
+import { WorkerCache, createWorkerCache } from '@platformatic/memoria'
+import { createServiceConfig } from '@platformatic/service'
 import { deepStrictEqual, doesNotMatch, notStrictEqual, ok, rejects, strictEqual } from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { pathToFileURL } from 'node:url'
 import { create } from '../lib/cache-capability.js'
 import { exitCodes } from '../lib/errors.js'
-import { CacheClients } from '../lib/worker/caches.js'
+import { RuntimeCache, getCache } from '../lib/worker/cache.js'
 import { MessagingITC } from '../lib/worker/messaging.js'
-import { createRuntime } from './helpers.js'
+import { createRuntime, createTemporaryDirectory } from './helpers.js'
 
 async function setup (t, cache, restartOnError = 10) {
   const runtime = await createRuntime(join(import.meta.dirname, '../fixtures'), {
@@ -27,19 +29,19 @@ async function setup (t, cache, restartOnError = 10) {
   t.after(() => messaging.close())
   const threadId = () => messaging.getThreadId('watt:cache')
 
-  async function send (command, name, options) {
+  async function send (command, options) {
     const response = await runtime.inject('main', {
       method: 'POST',
       url: `/cache/${command}`,
       headers: { 'content-type': 'application/json' },
-      body: { name, options }
+      body: { options }
     })
     strictEqual(response.statusCode, 200, response.body)
     return JSON.parse(response.body)
   }
 
-  async function connect (name) {
-    const client = await createWorkerCache({ threadId, name, reconnectAttempts: 0 })
+  async function connect () {
+    const client = await createWorkerCache({ threadId, name: 'default', reconnectAttempts: 0 })
     t.after(() => client.close())
     return client
   }
@@ -47,163 +49,209 @@ async function setup (t, cache, restartOnError = 10) {
   return { runtime, send, connect, threadId }
 }
 
-test('public cache lookups distinguish disabled caches from missing names', async t => {
+test('public cache lookups distinguish disabled caches from optional access', async t => {
   const { runtime, send } = await setup(t, false)
   await runtime.start()
   deepStrictEqual(await send('getCache'), { code: 'PLT_GLOBALS_CACHES_DISABLED' })
-  deepStrictEqual(await send('getCache', undefined, { throwOnMissing: false }), {})
+  deepStrictEqual(await send('getCache', { throwOnMissing: false }), {})
 })
 
-test('only the runtime can create or remove the default cache', async t => {
+test('the native cache module is available with or without the Watt cache', async t => {
+  for (const enabled of [false, true]) {
+    const { runtime, send, connect } = await setup(t, enabled)
+    await runtime.start()
+    deepStrictEqual(await send('module', { shared: enabled }), {
+      memory: 'function',
+      worker: 'function',
+      server: 'function',
+      ...(enabled ? { shared: true } : {})
+    })
+
+    const manual = await send('manual')
+    ok(manual.id)
+    deepStrictEqual(manual, { id: manual.id, status: 'ready', value: 42 })
+    deepStrictEqual(await send('manual'), manual)
+    if (enabled) {
+      const shared = await connect()
+      strictEqual(await shared.get('key'), undefined)
+      deepStrictEqual((await shared.listCaches()).map(cache => cache.name), ['default'])
+    }
+
+    const timeout = t.mock.fn()
+    runtime.on('application:worker:stop:timeout', timeout)
+    await runtime.close()
+    strictEqual(timeout.mock.callCount(), 0)
+  }
+})
+
+test('getCacheModule uses Watt resolution even when the application installs another Memoria', async t => {
+  const directory = await createTemporaryDirectory(t, 'cache-module')
+
+  // Give application imports an incompatible module without changing Watt's dependencies.
+  const dependency = join(directory, 'node_modules/@platformatic/memoria')
+  await mkdir(dependency, { recursive: true })
+  await writeFile(join(dependency, 'package.json'), JSON.stringify({
+    name: '@platformatic/memoria',
+    type: 'module',
+    exports: './index.js'
+  }))
+  await writeFile(join(dependency, 'index.js'), 'export const createMemoryCache = () => null\n')
+  await writeFile(join(directory, 'package.json'), '{"type":"module"}')
+
+  const globalsUrl = pathToFileURL(join(import.meta.dirname, '../../globals/lib/index.js')).href
+  await writeFile(join(directory, 'index.js'), `
+    import { getCache, getCacheModule } from ${JSON.stringify(globalsUrl)}
+    import * as applicationModule from '@platformatic/memoria'
+
+    export default async function (app) {
+      app.get('/', async () => {
+        const module = getCacheModule()
+        const shared = await getCache()
+        await using local = module.createMemoryCache()
+        await local.set('key', 42)
+        return {
+          different: module !== applicationModule,
+          shared: shared instanceof module.WorkerCache,
+          value: (await local.get('key')).value
+        }
+      })
+    }
+  `)
+
+  const runtime = await createRuntime(directory, {
+    applications: [{ id: 'main', path: '.', config: createServiceConfig({ plugins: { paths: ['./index.js'] } }) }],
+    watch: false,
+    cache: true
+  })
+  t.after(() => runtime.close())
+  await runtime.start()
+  const response = await runtime.inject('main', { method: 'GET', url: '/' })
+  strictEqual(response.statusCode, 200, response.body)
+  deepStrictEqual(JSON.parse(response.body), { different: true, shared: true, value: 42 })
+})
+
+test('globals reuse the native client and release it after an explicit close', async t => {
   const { runtime, send, connect } = await setup(t, { maxEntries: 1 })
   await runtime.start()
-  const client = await connect('default')
-  await client.set('key', 42)
-
-  deepStrictEqual(await send('createCache', 'default'), { code: 'PLT_RUNTIME_RESERVED_CACHE_NAME' })
-  deepStrictEqual(await send('deleteCache', 'default'), { code: 'PLT_RUNTIME_RESERVED_CACHE_NAME' })
-  const result = await send('getCache', 'default', { create: true, maxEntries: 2 })
-  strictEqual(result.value, 42)
-  deepStrictEqual(await send('getCache'), result)
-  await rejects(client.set('second', 2), { code: 'MEMORIA_FULL' })
-})
-
-test('globals reuse native clients and release them after an explicit close', async t => {
-  const { runtime, send, connect } = await setup(t, true)
-  await runtime.start()
-  const fallback = await connect('default')
-  await fallback.set('key', 42)
-  const clients = await Promise.all([
-    send('getCache'),
-    send('getCache', 'default'),
-    send('getCache', 'default', { create: true })
-  ])
+  const shared = await connect()
+  await shared.set('key', 42)
+  const clients = await Promise.all(Array.from({ length: 5 }, () => send('getCache')))
   ok(clients[0].id)
   for (const client of clients) {
     deepStrictEqual(client, { id: clients[0].id, status: 'ready', value: 42 })
   }
+  await rejects(shared.set('second', 2), { code: 'MEMORIA_FULL' })
 
   deepStrictEqual(await send('close'), {})
   const reopened = await send('getCache')
   notStrictEqual(reopened.id, clients[0].id)
   strictEqual(reopened.value, 42)
 
-  const created = await send('createCache', 'users')
-  ok(created.id)
-  deepStrictEqual(await send('getCache', 'users', { create: true }), created)
-  deepStrictEqual(await send('getCaches'), { result: ['default', 'users'] })
-  deepStrictEqual(await send('createCache', 'users'), { code: 'PLT_RUNTIME_DUPLICATE_CACHE' })
-  deepStrictEqual(await send('deleteCache', 'users'), {})
-  deepStrictEqual(await send('deleteCache', 'users'), { code: 'PLT_RUNTIME_CACHE_NOT_FOUND' })
-  deepStrictEqual(await send('getCache', 'users'), { code: 'PLT_RUNTIME_CACHE_NOT_FOUND' })
-  deepStrictEqual(await send('getCache', 'users', { throwOnMissing: false }), {})
-
-  // Shutdown must drain both the connected default cache and the retrying users client.
   const timeout = t.mock.fn()
   runtime.on('application:worker:stop:timeout', timeout)
   await runtime.close()
   strictEqual(timeout.mock.callCount(), 0)
 })
 
-test('ready clients bypass messaging for both lookups and create-on-miss', async t => {
+test('client lookups share a handshake without registry messaging', async t => {
   const { runtime, threadId } = await setup(t, true)
   await runtime.start()
-  const messaging = { getThreadId: threadId, send: t.mock.fn(async () => true) }
-  const clients = new CacheClients(messaging, abstractLogger)
-  t.after(() => clients.close())
+  const messaging = { getThreadId: t.mock.fn(threadId), send: t.mock.fn() }
+  const context = { messaging, logger: abstractLogger, cache: null }
+  t.after(() => context.cache?.close())
 
-  const client = await clients.get('default')
-  strictEqual(await clients.get('default'), client)
-  strictEqual(await clients.get('default', { create: true }), client)
-  strictEqual(messaging.send.mock.callCount(), 1)
+  const clients = await Promise.all(Array.from({ length: 5 }, () => getCache(context)))
+  for (const client of clients) {
+    strictEqual(client, clients[0])
+  }
+  ok(clients[0] instanceof RuntimeCache)
+  ok(clients[0] instanceof WorkerCache)
+  strictEqual(RuntimeCache.prototype.get, WorkerCache.prototype.get)
+  strictEqual(RuntimeCache.prototype.connect, WorkerCache.prototype.connect)
+  strictEqual(RuntimeCache.prototype.close, WorkerCache.prototype.close)
+  strictEqual(await getCache(context), clients[0])
+  await clients[0].set('key', 42)
+  strictEqual((await clients[0].get('key')).value, 42)
+  strictEqual(messaging.getThreadId.mock.callCount(), 1)
+  strictEqual(messaging.send.mock.callCount(), 0)
+
+  await clients[0].close()
+  const reopened = await getCache(context)
+  notStrictEqual(reopened, clients[0])
+  strictEqual((await reopened.get('key')).value, 42)
+  strictEqual(clients[0].status, 'closed')
+  strictEqual(messaging.getThreadId.mock.callCount(), 2)
+
+  context.cacheClosing = true
+  context.cache.beginShutdown()
+  await context.cache.close()
+  await rejects(getCache(context), { code: 'PLT_RUNTIME_RUNTIME_ABORT' })
+})
+
+test('a failed shared handshake is cleaned up and the next lookup retries', async t => {
+  const { runtime, threadId } = await setup(t, true)
+  await runtime.start()
+  let available = false
+  const messaging = { getThreadId: t.mock.fn(() => available ? threadId() : undefined) }
+  const context = { messaging, logger: abstractLogger, cache: null }
+  t.after(() => context.cache?.close())
+
+  const results = await Promise.allSettled(Array.from({ length: 5 }, () => getCache(context)))
+  for (const result of results) {
+    strictEqual(result.status, 'rejected')
+    strictEqual(result.reason.code, 'MEMORIA_CONNECT_FAILED')
+  }
+  strictEqual(messaging.getThreadId.mock.callCount(), 1)
+  const failed = context.cache
+  strictEqual(failed.status, 'closed')
+
+  available = true
+  const client = await getCache(context)
+  notStrictEqual(client, failed)
+  strictEqual(client.status, 'ready')
+  strictEqual(messaging.getThreadId.mock.callCount(), 2)
+})
+
+test('shutdown aborts a pending handshake without implicitly reopening the client', async () => {
+  const target = Promise.withResolvers()
+  const context = { messaging: { getThreadId: () => target.promise }, logger: abstractLogger, cache: null }
+  const pending = rejects(getCache(context), { code: 'MEMORIA_CONNECT_FAILED' })
+  const client = context.cache
+
+  context.cacheStopping = true
+  client.beginShutdown()
+  context.cacheClosing = true
   await client.close()
-  notStrictEqual(await clients.get('default'), client)
-  strictEqual(messaging.send.mock.callCount(), 2)
+  target.resolve(0)
+  await pending
+  strictEqual(client.status, 'closed')
+  await rejects(getCache(context), { code: 'PLT_RUNTIME_RUNTIME_ABORT' })
 })
 
-test('deleted clients reconnect by name or close without restarting the application', { timeout: 30000 }, async t => {
-  const { runtime, send } = await setup(t, true, false)
+test('namespaces share one server and invalidate dependencies across clients', async t => {
+  const { runtime, connect } = await setup(t, true)
   await runtime.start()
-  deepStrictEqual(await send('create', 'users'), {})
-  const application = (await runtime.getWorkers())['main:0'].thread
-  const users = await send('observe', 'users')
-  ok(users.id)
-  deepStrictEqual(await send('deleteCache', 'users'), {})
-  deepStrictEqual(await send('getCache', 'users', { throwOnMissing: false }), {})
-  await t.waitFor(async () => {
-    deepStrictEqual(await send('status'), { id: users.id, status: 'reconnecting' })
-  })
-
-  // Recreate through the registry while the original client is still retrying.
-  deepStrictEqual(await send('create', 'users'), {})
-  await t.waitFor(async () => {
-    deepStrictEqual(await send('getCache', 'users'), users)
-  }, { timeout: 5000 })
-
-  deepStrictEqual(await send('delete', 'users'), {})
-  await t.waitFor(async () => {
-    deepStrictEqual(await send('status'), { id: users.id, status: 'closed' })
-  }, { timeout: 15000, interval: 200 })
-  strictEqual((await runtime.getWorkers())['main:0'].thread, application)
-  const replacement = await send('getCache', 'users', { create: true })
-  strictEqual(replacement.status, 'ready')
-  notStrictEqual(replacement.id, users.id)
-})
-
-test('named caches share one internal worker and keep their entries separate', async t => {
-  const { runtime, send, connect } = await setup(t, true)
-  await runtime.start()
-  deepStrictEqual(await send('create', 'users'), {})
   deepStrictEqual(runtime.getApplicationsIds(), ['main'])
-  deepStrictEqual(await send('list'), { result: ['default', 'users'] })
-  deepStrictEqual(await send('has', 'default'), { result: true })
-  deepStrictEqual(await send('has', 'users'), { result: true })
+  const shared = await connect()
+  const other = await connect()
+  const products = shared.namespace('products')
+  const pages = other.namespace('pages')
+  deepStrictEqual((await shared.listCaches()).map(cache => cache.name), ['default'])
 
-  const users = await connect('users')
-  const other = await connect('users')
-  const fallback = await connect('default')
-  await users.set('key', 'value')
-  strictEqual((await other.get('key')).value, 'value')
-  strictEqual(await fallback.get('key'), undefined)
-  const discovered = await fallback.listCaches()
-  deepStrictEqual(discovered.map(cache => cache.name).sort(), ['default', 'users'])
+  await products.set('grinder', { price: 4900 })
+  await pages.set('grinder', '$49.00', { parentIds: [products.ref('grinder')] })
+  strictEqual((await shared.namespace('pages').get('grinder')).value, '$49.00')
+  strictEqual(await shared.get('grinder'), undefined)
 
-  const products = fallback.namespace('products')
-  const storefront = await connect('default')
-  await products.set('key', 'grinder')
-  strictEqual((await storefront.namespace('products').get('key')).value, 'grinder')
-  strictEqual(await fallback.get('key'), undefined)
-  deepStrictEqual(await send('getCaches'), { result: ['default', 'users'] })
+  // Both replacement and deletion invalidate children in another namespace.
+  await products.set('grinder', { price: 3900 })
+  strictEqual(await pages.get('grinder'), undefined)
+  await pages.set('grinder', '$39.00', { parentIds: [products.ref('grinder')] })
+  await products.delete('grinder')
+  strictEqual(await pages.get('grinder'), undefined)
 
   await runtime.close()
-  await t.waitFor(() => strictEqual(users.status, 'closed'))
-})
-
-test('the registry serializes concurrent creates and recovers after rejected commands', async t => {
-  const { runtime, send, connect } = await setup(t, true)
-  await runtime.start()
-  deepStrictEqual(await send('list'), { result: ['default'] })
-  strictEqual((await send('create', '')).code, 'PLT_RUNTIME_INVALID_ARGUMENT')
-  strictEqual((await send('create', 'bad', { ttl: -1 })).code, 'PLT_RUNTIME_INVALID_ARGUMENT')
-
-  const results = await Promise.all(Array.from({ length: 5 }, () => send('getCache', 'users', {
-    create: true,
-    throwOnMissing: false,
-    maxEntries: 1
-  })))
-  ok(results[0].id)
-  for (const result of results) {
-    deepStrictEqual(result, results[0])
-  }
-  deepStrictEqual(await send('has', 'users'), { result: true })
-  strictEqual((await send('create', 'users')).code, 'PLT_RUNTIME_DUPLICATE_CACHE')
-  const users = await connect('users')
-  await users.set('first', 1)
-  await rejects(users.set('second', 2), { code: 'MEMORIA_FULL' })
-  deepStrictEqual(await send('delete', 'users'), {})
-  await t.waitFor(() => strictEqual(users.status, 'closed'))
-  strictEqual((await send('delete', 'users')).code, 'PLT_RUNTIME_CACHE_NOT_FOUND')
-  deepStrictEqual(await send('list'), { result: ['default'] })
+  await t.waitFor(() => strictEqual(shared.status, 'closed'))
 })
 
 function trackWorkers (t) {
@@ -228,29 +276,20 @@ test('the application worker exits when cache reconnection is exhausted', { time
   deepStrictEqual(await exited, [exitCodes.PROCESS_UNHANDLED_ERROR])
 })
 
-test('cache recovery restores the configured default and only live dynamic caches', async t => {
+test('cache recovery restores configuration and reconnects the existing client', async t => {
   const workers = trackWorkers(t)
   const { runtime, send, threadId, connect } = await setup(t, { maxEntries: 1 })
   await runtime.start()
-  deepStrictEqual(await send('create', 'dynamic', { maxEntries: 1 }), {})
   const original = threadId()
-  const client = await send('getCache', 'dynamic')
+  const client = await send('getCache')
   ok(client.id)
-  deepStrictEqual(await send('create', 'temporary'), {})
-  deepStrictEqual(await send('delete', 'temporary'), {})
-  deepStrictEqual(runtime.getSharedContext()['watt:cache'], { dynamic: { maxEntries: 1 } })
-  await runtime.updateSharedContext({ context: { maintenance: true }, overwrite: true })
+  strictEqual(runtime.getSharedContext()['watt:cache'], undefined)
 
-  const dynamic = await createWorkerCache({
-    name: 'dynamic',
-    threadId,
-    reconnectInterval: 100,
-    connectTimeout: 1000
-  })
-  t.after(() => dynamic.close())
-  await dynamic.set('old', 0)
+  const shared = await createWorkerCache({ name: 'default', threadId, reconnectInterval: 100, connectTimeout: 1000 })
+  t.after(() => shared.close())
+  await shared.set('old', 0)
   let reconnected = false
-  dynamic.onReconnect(() => {
+  shared.onReconnect(() => {
     reconnected = true
   })
   await workers.get(original).terminate()
@@ -258,43 +297,17 @@ test('cache recovery restores the configured default and only live dynamic cache
   await t.waitFor(() => ok(reconnected), { timeout: 10000 })
   notStrictEqual(threadId(), original)
   await t.waitFor(async () => {
-    deepStrictEqual(await send('getCache', 'dynamic'), client)
+    deepStrictEqual(await send('getCache'), client)
   }, { timeout: 10000 })
-  deepStrictEqual(await send('list'), { result: ['default', 'dynamic'] })
-  const fallback = await connect('default')
+  strictEqual(await shared.get('old'), undefined)
+  const fallback = await connect()
   await fallback.set('first', 1)
   await rejects(fallback.set('second', 2), { code: 'MEMORIA_FULL' })
-  strictEqual(await dynamic.get('old'), undefined)
-  await dynamic.set('first', 1)
-  await rejects(dynamic.set('second', 2), { code: 'MEMORIA_FULL' })
 })
 
-test('invalid default cache settings prevent startup', async t => {
-  const { runtime } = await setup(t, { adapter: 'valkey', url: 'redis://localhost/bad' }, false)
-  await rejects(runtime.start(), { code: 'PLT_RUNTIME_INVALID_ARGUMENT' })
-})
-
-test('saved definitions cannot replace the configured default cache during recovery', async t => {
-  const { runtime } = await setup(t, true, false)
-  await runtime.updateSharedContext({
-    internalApplicationId: 'watt:cache',
-    context: { 'watt:cache': { users: {}, default: { ttl: 100 } } }
-  })
-
-  await rejects(runtime.start(), { code: 'PLT_RUNTIME_RESERVED_CACHE_NAME' })
-})
-
-test('a project without the optional Valkey adapter gets installation instructions', async t => {
-  const previous = { ...getGlobal() }
-  t.after(() => {
-    removeGlobals(Object.keys(getGlobal()))
-    updateGlobals(previous)
-  })
-  updateGlobals({ sharedContext: { get: () => ({}) } })
-
+test('a project without the optional Valkey adapter gets installation instructions', async () => {
   // Resolve outside the workspace, where the adapter is installed for integration tests.
-  const config = { cache: { adapter: 'redis' } }
-  const capability = create(tmpdir(), config, { applicationId: 'watt:cache' })
+  const capability = create(tmpdir(), { cache: { adapter: 'redis' } }, { applicationId: 'watt:cache' })
   await rejects(capability._start(), {
     code: 'PLT_RUNTIME_MISSING_VALKEY_ADAPTER',
     message: /npm install @platformatic\/memoria-valkey/
@@ -302,8 +315,6 @@ test('a project without the optional Valkey adapter gets installation instructio
 })
 
 test('Valkey settings are checked before connecting without disclosing credentials', async t => {
-  const { runtime, send } = await setup(t, true)
-  await runtime.start()
   for (const options of [
     { url: 'redis://user:secret@localhost/bad' },
     { url: 'valkeys://user:secret%xx@localhost' },
@@ -311,29 +322,34 @@ test('Valkey settings are checked before connecting without disclosing credentia
     { url: 'valkey://localhost', connection: {} },
     { url: 'valkey://localhost', nodes: ['localhost'] }
   ]) {
-    const error = await send('create', 'bad', { adapter: 'valkey', ...options })
-    strictEqual(error.code, 'PLT_RUNTIME_INVALID_ARGUMENT')
-    doesNotMatch(error.message, /secret/)
+    const { runtime } = await setup(t, { adapter: 'valkey', ...options }, false)
+    await rejects(runtime.start(), error => {
+      strictEqual(error.code, 'PLT_RUNTIME_INVALID_ARGUMENT')
+      doesNotMatch(error.message, /secret/)
+      return true
+    })
+    await runtime.close()
   }
+
   for (const options of [{ prefix: 'bad::prefix' }, { cluster: {} }, { connection: { keyPrefix: 'x' } }]) {
-    const error = await send('create', 'bad', { adapter: 'redis', ...options })
-    strictEqual(error.code, 'MEMORIA_INVALID_OPTIONS')
+    const { runtime } = await setup(t, { adapter: 'redis', ...options }, false)
+    await rejects(runtime.start(), { code: 'MEMORIA_INVALID_OPTIONS' })
+    await runtime.close()
   }
-  deepStrictEqual(await send('list'), { result: ['default'] })
 })
 
 const url = process.env.PLT_TESTS_VALKEY_URL
-test('Valkey entries survive deleting and recreating a cache with the Redis alias', { skip: !url }, async t => {
+test('Valkey entries survive a runtime restart with the Redis alias', { skip: !url }, async t => {
   const prefix = randomUUID()
-  const { runtime, send, connect } = await setup(t, true)
-  await runtime.start()
-  deepStrictEqual(await send('create', 'users', { adapter: 'valkey', url, prefix }), {})
-  const users = await connect('users')
-  await users.set('key', { id: 1 }, { ttl: 60000 })
-  await send('delete', 'users')
-  const client = await send('createCache', 'users', { adapter: 'redis', url, prefix })
-  deepStrictEqual(client.value, { id: 1 })
-  const restored = await connect('users')
-  deepStrictEqual((await restored.get('key')).value, { id: 1 })
-  await restored.delete('key')
+  const first = await setup(t, { adapter: 'valkey', url, prefix })
+  await first.runtime.start()
+  const writer = await first.connect()
+  await writer.set('key', { id: 1 }, { ttl: 60000 })
+  await first.runtime.close()
+
+  const second = await setup(t, { adapter: 'redis', url, prefix })
+  await second.runtime.start()
+  const reader = await second.connect()
+  deepStrictEqual((await reader.get('key')).value, { id: 1 })
+  await reader.delete('key')
 })

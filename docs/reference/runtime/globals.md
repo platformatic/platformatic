@@ -427,41 +427,61 @@ setOpenapiSchema(openapiSchema)
 
 ## Application caches
 
-Enable [`cache`](./configuration.md#cache) to share a default cache across all applications in
-one Watt runtime. Only the runtime can create or remove `default`. Both `createCache('default')`
-and `deleteCache('default')` reject with `PLT_RUNTIME_RESERVED_CACHE_NAME`.
+Enable [`cache`](./configuration.md#cache) to share one cache across all applications in
+one Watt runtime. Watt owns its configuration, server and lifecycle. Use namespaces to
+group entries within that cache.
 
 Each application worker opens a Memoria client on first use and reuses it until it closes.
 Closing a client releases that worker's connection. It does not delete the cache.
+A later `getCache()` call opens a new client to the same cache. References to the old
+client remain closed.
 
-- `getCache(name = 'default', options?)` returns a Memoria `WorkerCache` or rejects with `PLT_RUNTIME_CACHE_NOT_FOUND`.
-  Pass `{ create: true }` to create the cache atomically if it is missing. Other cache options apply only when creating it.
-- `getCaches()` returns an array of cache names, including `default`.
-- `createCache(name, options?)` creates a cache and returns its client. Duplicate names reject with `PLT_RUNTIME_DUPLICATE_CACHE`.
-- `deleteCache(name)` removes a dynamically created cache. Missing names reject with `PLT_RUNTIME_CACHE_NOT_FOUND`. Deletion does not erase persistent Valkey data.
+- `await getCache(options?)` returns the shared cache's native Memoria `WorkerCache`.
+- `getCacheModule(options?)` synchronously returns the `@platformatic/memoria` module loaded
+  by Watt in that application worker, including its factories, classes and other exports.
+  It is available even when the shared cache is disabled. The application does not need
+  a separate Memoria dependency.
 
-All four functions return promises. When caches are disabled, they reject with `PLT_GLOBALS_CACHES_DISABLED`.
-Use `await getCache('users', { throwOnMissing: false })` to receive `undefined` if caches are disabled
-or the name is missing. Connection errors still reject.
+When the shared cache is disabled, `getCache()` rejects with `PLT_GLOBALS_CACHES_DISABLED`.
+Use `await getCache({ throwOnMissing: false })` to receive `undefined` instead.
+Connection errors still reject. Outside a Watt application worker, `getCacheModule()` throws
+`PLT_GLOBALS_MISSING_FIELD` unless `{ throwOnMissing: false }` is passed.
+
+### Manually created caches
+
+Use the native module for caches that the application manages itself:
+
+```js
+import { getCacheModule, registerCloseCallback } from '@platformatic/globals'
+
+const { createMemoryCache } = getCacheModule()
+const local = createMemoryCache({ ttl: 300000 })
+registerCloseCallback(local)
+```
+
+This uses Watt's resolved Memoria module, not an independently installed copy.
+Each worker has its own module instance and its own local memory caches.
+Manual caches are not registered with Watt or restored by its cache worker.
+The application owns their settings and cleanup. To share them explicitly, use
+Memoria's `createWorkerServer()` and `createWorkerCache()` APIs, or the optional Valkey
+adapter. `getCacheModule()` exposes the core module, not `@platformatic/memoria-valkey`.
 
 ### Cache entries
 
 `await cache.get(key)` returns an entry with a `value` property, or `undefined` on a miss.
-`await cache.set(key, value)` writes an entry. `await cache.delete(key)` removes one entry,
-whereas `await deleteCache(name)` removes the named cache from the registry.
+`await cache.set(key, value)` writes an entry. Replacing or deleting an entry invalidates
+its descendants. Use `cache.namespace(name)` for a view of the same cache and
+`namespace.ref(key)` to declare dependencies across namespaces.
 
 ### Cache worker recovery
 
-After a cache worker crash, Watt restores the default cache from configuration and recreates
-any dynamic caches still registered. In-memory entries are lost. A full runtime restart starts
-with only the configured default cache.
+After a cache worker crash, Watt recreates its single cache from configuration.
+In-memory entries are lost.
 The first client connection does not retry. During reconnection, operations reject with
 `MEMORIA_DISCONNECTED` and are not replayed.
-Existing clients retry by name up to ten times, waiting one second before each attempt.
-If you delete and recreate a cache during this window, existing clients can reconnect to it.
-If the cache worker confirms the name is still missing on the last attempt, the client closes
-and the application keeps running. Other permanent reconnection failures cause the application
-worker to exit and Watt applies its restart policy.
+Existing clients resolve the replacement worker and retry up to ten times, waiting one
+second before each attempt. Permanent reconnection failures cause the application worker
+to exit and Watt applies its restart policy.
 
 See [Share a product cache between Watt applications](../../guides/cache-application-data.md)
 for an example of reading and invalidating entries from different applications.

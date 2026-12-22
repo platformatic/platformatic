@@ -1,40 +1,48 @@
-import { createCache, deleteCache, getCache, getCaches, getMessaging, getSharedContext } from '@platformatic/globals'
+import { getCache, getCacheModule, getMessaging, getSharedContext, registerCloseCallback } from '@platformatic/globals'
 
 export default async function (app) {
   const messaging = getMessaging()
   messaging.handle('echo', data => data)
 
-  const operations = { createCache, deleteCache, getCache, getCaches }
-  let observed
+  let manual
   app.post('/cache/:command', async request => {
     const { command } = request.params
-    const { name, options } = request.body
+    const { options } = request.body
     try {
-      if (command === 'observe') {
-        observed = await getCache(name)
+      if (command === 'module') {
+        const module = getCacheModule()
+        return {
+          memory: typeof module.createMemoryCache,
+          worker: typeof module.createWorkerCache,
+          server: typeof module.createWorkerServer,
+          shared: options?.shared ? (await getCache()) instanceof module.WorkerCache : undefined
+        }
       }
-      if (command === 'observe' || command === 'status') {
-        return { id: observed.id, status: observed.status }
+
+      if (command === 'manual') {
+        if (!manual) {
+          manual = getCacheModule().createMemoryCache({ ttl: 5000 })
+          registerCloseCallback(manual)
+          await manual.set('key', 42)
+        }
+
+        return { id: manual.id, status: manual.status, value: (await manual.get('key'))?.value }
       }
 
       if (command === 'close') {
-        const client = await getCache(name)
+        const client = await getCache()
         await client.close()
         return {}
       }
 
-      const result = Object.hasOwn(operations, command)
-        ? await operations[command](name, options)
-        : await messaging.send('watt:cache', command, request.body)
+      const result = await getCache(options)
       if (result?.id) {
         return { id: result.id, status: result.status, value: (await result.get('key'))?.value }
       }
-      return { result }
+
+      return {}
     } catch (error) {
-      if (Object.hasOwn(operations, command)) {
-        return { code: error.code }
-      }
-      return { code: error.handlerErrorCode ?? error.code, message: error.message }
+      return { code: error.code }
     }
   })
 

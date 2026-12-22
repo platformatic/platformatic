@@ -189,10 +189,101 @@ first request. Both applications used the same namespace and SKU.
 
 Try restarting Watt and reading the grinder again. The first request goes back to
 the catalog, but the sale price survives because SQLite stores it in `web/catalog/shop.db`.
-If just the cache worker restarts, Watt restores the cache definitions and existing
+If just the cache worker restarts, Watt recreates the cache from configuration and existing
 clients reconnect. During that window, reads can fail with `MEMORIA_DISCONNECTED`.
 If the catalog can handle the extra traffic, you can fall back to it while the
 cache is unavailable. See [cache worker recovery](../reference/runtime/globals.md#cache-worker-recovery).
+
+## Invalidate pages when a product changes
+
+The storefront may also cache a page built from the product. Deleting only the product
+would leave that page showing the old price. Declare the product as a parent so Memoria
+can invalidate both entries together.
+
+Add this code inside the `storefront` plugin in `web/storefront/index.js`, after the
+existing product route. The endpoint returns the page's data as JSON:
+
+```js
+const pages = cache.namespace('pages')
+
+app.get('/pages/:sku', async (request, reply) => {
+  const { sku } = request.params
+  const entry = await pages.get(sku)
+  if (entry !== undefined) {
+    reply.header('X-Page-Source', 'cache')
+    return entry.value
+  }
+
+  const productEntry = await products.get(sku)
+  let product = productEntry?.value
+  if (product === undefined) {
+    const response = await fetch(`http://catalog.plt.local/products/${encodeURIComponent(sku)}`)
+    product = await response.json()
+    if (!response.ok) {
+      return reply.code(response.status).send(product)
+    }
+
+    await products.set(sku, product)
+  }
+
+  const page = {
+    title: `Buy ${product.name}`,
+    price: `$${(product.price / 100).toFixed(2)}`
+  }
+  await pages.set(sku, page, { parentIds: [products.ref(sku)] })
+  reply.header('X-Page-Source', 'rendered')
+  return page
+})
+```
+
+`products.ref(sku)` returns the product's absolute cache ID, such as `products/grinder`.
+Passing just `sku` would refer to a different entry at the root of the cache.
+The `products` and `pages` namespaces share the same default cache, so dependencies
+can cross their namespace boundaries. Separate caches do not share dependency graphs.
+
+Restart Watt to load the new route, then request the page twice within a minute:
+
+```sh
+curl -i http://127.0.0.1:3042/pages/grinder
+curl -i http://127.0.0.1:3042/pages/grinder
+```
+
+After the sale above, both responses contain
+`{"title":"Buy Coffee grinder","price":"$39.00"}`. The first says
+`x-page-source: rendered`; the second says `x-page-source: cache`.
+
+Change the price again and read the page before its TTL expires:
+
+```sh
+curl -X PATCH http://127.0.0.1:3043/products/grinder \
+  -H 'content-type: application/json' \
+  -d '{"price":2900}'
+curl -i http://127.0.0.1:3042/pages/grinder
+curl -i http://127.0.0.1:3042/pages/grinder
+```
+
+The catalog still calls only `products.delete(sku)`. Memoria removes the product and
+its dependent page. The next page request fetches the new product, rebuilds the page
+with `$29.00`, and says `rendered`. The following request says `cache`.
+The catalog does not need to know which pages depend on the product.
+
+Replacing a parent with `set()` also invalidates its descendants. To keep the updated
+product cached, replace `await products.delete(sku)` in the catalog's PATCH handler with:
+
+```js
+await products.set(sku, product)
+```
+
+Keep that write after the database update commits. Repeat the price change with another
+price: the page is rebuilt, but the product is already in the cache. Neither approach
+makes a database write and cache invalidation atomic; the concurrent-read caveat above
+still applies.
+
+Dependencies can have several parents and cascade through multiple levels. A page
+depending on a product can itself be the parent of another cached result.
+TTL is different: expiration does not recursively delete descendants, although an
+entry cannot outlive an existing parent's expiration. Tags group entries for lookup
+or explicit deletion; assigning the same tag does not create an invalidation dependency.
 
 ## What if the shop runs on two servers?
 
@@ -230,28 +321,36 @@ above, sending the update to one server and the storefront requests to the other
 
 ## When to create a cache in code
 
-Suppose a supplier sends a spreadsheet of new products every night. Several import
-workers need to look up the same supplier codes, but the codes can change with each
-file. Give each import its own cache:
+Suppose a supplier sends a spreadsheet of new products every night. One application
+worker needs a short-lived lookup cache for the current import, separate from the
+shared product cache. Use `getCacheModule()` to create it with Watt's own Memoria module:
 
 ```js
-import { deleteCache, getCache } from '@platformatic/globals'
+import { getCacheModule } from '@platformatic/globals'
 
-export async function openImportCache (importId) {
-  return getCache(`import-${importId}`, { create: true, ttl: 300000 })
-}
+export async function processImport (rows, processRows) {
+  const { createMemoryCache } = getCacheModule()
+  await using suppliers = createMemoryCache({ ttl: 300000 })
 
-export async function finishImport (importId) {
-  await deleteCache(`import-${importId}`)
+  for (const row of rows) {
+    await suppliers.set(row.code, row)
+  }
+
+  await processRows(suppliers)
 }
 ```
 
-Pass the same import ID to every worker in the runtime. If two workers open the cache
-at once, Watt creates it once. Have the coordinator call `finishImport` after the last
-worker finishes. The five-minute TTL expires individual entries, not the cache itself.
+`getCacheModule()` returns the core module resolved by Watt, so the application does
+not need to install a separate copy of `@platformatic/memoria`. It is available even
+when Watt's shared cache is disabled.
 
-The import cache lives in memory even if the shop's default cache uses Valkey.
-The name `default` is reserved: applications can delete individual products from
-that cache, but only Watt manages the cache itself.
+This import cache is local to the application worker, even if Watt's shared cache uses
+Valkey. It is not automatically shared with other workers or restored by Watt.
+`processRows` can query the supplier lookup while processing the import.
+`await using` closes it when the function finishes, including on failure. The five-minute
+TTL expires individual entries; it does not close the cache.
+For a cache that lives as long as the application, register it with
+`registerCloseCallback(cache)` instead. To share a manually created cache across threads,
+use the native module's `createWorkerServer()` and `createWorkerCache()` APIs explicitly.
 See the [cache API](../reference/runtime/globals.md#application-caches) and
 [configuration reference](../reference/runtime/configuration.md#cache) for the full options.

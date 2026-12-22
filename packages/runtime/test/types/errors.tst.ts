@@ -10,8 +10,6 @@ test('errors', () => {
   expect(errors.FailedToUpdateMetricsConfigError('application:0', 'error')).type.toBe<FastifyError>()
   expect(errors.UnknownRuntimeAPICommandError('command')).type.toBe<FastifyError>()
   expect(errors.ApplicationNotFoundError('id')).type.toBe<FastifyError>()
-  expect(errors.CacheNotFoundError('users')).type.toBe<FastifyError>()
-  expect(errors.DuplicateCacheError('users')).type.toBe<FastifyError>()
   expect(errors.MissingValkeyAdapterError()).type.toBe<FastifyError>()
   expect(errors.ApplicationNotStartedError('id')).type.toBe<FastifyError>()
   expect(errors.FailedToRetrieveOpenAPISchemaError('id', 'error')).type.toBe<FastifyError>()

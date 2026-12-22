@@ -53,9 +53,8 @@ Per-application configuration files accept the same functional form and receive 
 
 ## `cache`
 
-The top-level `cache` setting in `watt.config.js` or `watt.config.ts` configures one default
-cache shared by all applications in the runtime. `getCache()` and `getCache('default')` access
-the same cache.
+The top-level `cache` setting in `watt.config.js` or `watt.config.ts` configures one
+cache shared by all applications in the runtime. Access it with `getCache()`.
 
 | Setting | Behavior |
 | --- | --- |
@@ -64,9 +63,9 @@ the same cache.
 | `cache: { ttl: 60000 }` | Keep entries fresh for one minute in memory. |
 | `cache: { adapter: 'valkey', url: process.env.VALKEY_URL }` | Use Valkey for the default cache. |
 
-Create additional named caches with the [cache API](./globals.md#application-caches) at runtime.
-They run in the same dedicated worker and accept the options below. Each has its own settings;
-it does not inherit the default cache's adapter or TTL. The name `default` is reserved.
+Use namespaces to group entries in the shared cache. To create independent, application-owned
+caches, use [`getCacheModule()`](./globals.md#manually-created-caches). They do not inherit
+Watt's cache settings or run automatically in its dedicated cache worker.
 
 ### Cache options
 
@@ -83,11 +82,11 @@ All numeric options above accept non-negative integers.
 ### Valkey and Redis options
 
 Both adapter names require `@platformatic/memoria-valkey` in the Watt project. If it is missing,
-Watt reports `PLT_RUNTIME_MISSING_VALKEY_ADAPTER` at startup or when creating a cache dynamically.
+Watt reports `PLT_RUNTIME_MISSING_VALKEY_ADAPTER` at startup.
 
 | Option | Meaning |
 | --- | --- |
-| `prefix` | Storage namespace. Defaults to the cache name. |
+| `prefix` | Storage namespace. Defaults to `default`. |
 | `url` | Standalone connection URL. `valkey://` and `redis://` use plain TCP; `valkeys://` and `rediss://` enable TLS. Supports credentials and a numeric database path. Excludes `connection` and `nodes`. |
 | `connection` | Standalone connection options or options shared by cluster nodes, such as credentials and TLS settings. |
 | `nodes` | Non-empty array of cluster seed addresses, port numbers or objects with `host` and/or `port`. |
