@@ -550,11 +550,21 @@ async function proxyPlugin (app, opts) {
       }
     }
 
+    // proxy.hostname: a string, or `{ name, root }`. Of a string, or of `root` true, the application
+    // is proxied at the root of that host as well as at its prefix of every other host. Of `root`
+    // false, it is proxied at its prefix of that host alone, and a request of any other host goes on
+    // to the routes it matches, as the proxy of another application at /.
+    const hostname = application.proxy?.hostname
+    const host = typeof hostname === 'object' ? hostname?.name : hostname
+    const atRoot = typeof hostname === 'object' ? hostname?.root !== false : true
+
+    if (host && !atRoot) {
+      proxyOptions.constraints = { host }
+    }
+
     hostnameLessProxies.push(proxyOptions)
 
-    const host = application.proxy?.hostname
-
-    if (host) {
+    if (host && atRoot) {
       await app.register(httpProxy, {
         ...proxyOptions,
         prefix: '/',
@@ -563,9 +573,14 @@ async function proxyPlugin (app, opts) {
     }
   }
 
-  const hostnames = opts.applications.map(s => s.proxy?.hostname).filter(Boolean)
+  // The hosts an application is proxied at the root of, which the others' prefixes are not of.
+  const hostnames = opts.applications
+    .map(s => s.proxy?.hostname)
+    .filter(hostname => hostname && (typeof hostname !== 'object' || hostname.root !== false))
+    .map(hostname => (typeof hostname === 'object' ? hostname.name : hostname))
   for (const options of hostnameLessProxies) {
-    if (hostnames.length > 0) {
+    // One of a host of its own, `root` false, is of that host alone already.
+    if (hostnames.length > 0 && !options.constraints?.host) {
       options.constraints = { notHost: hostnames }
     }
 

@@ -1,5 +1,5 @@
 import { UnknownFieldError } from '../errors.js'
-import { tableName } from '../utils.js'
+import { isJsonField, tableName } from '../utils.js'
 
 /* istanbul ignore file */
 
@@ -92,7 +92,10 @@ export function insertPrep (inputs, inputToFieldMap, fields, sql) {
       const inputKey = fieldMetadata.camelcase
 
       let inputValue = input[inputKey] ?? input[field]
-      if (inputValue && typeof inputValue === 'object' && !fieldMetadata.isArray && !(inputValue instanceof Date)) {
+      if (isJsonField(fieldMetadata) && inputValue !== null && inputValue !== undefined) {
+        // A JSON string, number or boolean is a JSON value too: "light" is no valid JSON text
+        inputValue = JSON.stringify(inputValue)
+      } else if (inputValue && typeof inputValue === 'object' && !fieldMetadata.isArray && !(inputValue instanceof Date)) {
         // This is a JSON field
         inputValue = JSON.stringify(inputValue)
       }

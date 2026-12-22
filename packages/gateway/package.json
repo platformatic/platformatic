@@ -80,7 +80,7 @@
     "iovalkey": "^0.4.0",
     "json-schema-traverse": "^1.0.0",
     "minimist": "^1.2.8",
-    "msgpackr": "^2.0.0",
+    "msgpack5": "^7.0.1",
     "my-ua-parser": "^2.0.2",
     "nunjucks": "^3.2.4",
     "ora": "^6.3.1",

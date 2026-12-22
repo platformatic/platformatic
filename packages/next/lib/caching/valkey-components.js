@@ -4,7 +4,7 @@ import { ReadableStream } from 'node:stream/web'
 import {
   createPlatformaticLogger,
   deserialize,
-  ensureMsgpackr,
+  ensureMsgpack,
   ensureRedis,
   getCacheFunctionId,
   getConnection,
@@ -51,7 +51,7 @@ export class CacheHandler {
   constructor (options) {
     options ??= {}
     ensureRedis()
-    ensureMsgpackr()
+    ensureMsgpack()
 
     const platformaticConfig = getConfig()
     const baseConfig = platformaticConfig.cache

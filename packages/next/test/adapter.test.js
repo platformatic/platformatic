@@ -1,10 +1,10 @@
 import Redis from 'iovalkey'
-import { unpack } from 'msgpackr'
+import msgpack5 from 'msgpack5'
 import { deepStrictEqual, notDeepStrictEqual, ok } from 'node:assert'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { fixturesDir, getLogsFromFile, setFixturesDir, updateFile } from '../../basic/test/helper.js'
-import { keyFor } from '../lib/caching/valkey-common.js'
+import { keyFor, MAP_EXTENSION_TYPE } from '../lib/caching/valkey-common.js'
 import {
   base64ValueMatcher,
   cleanupCache,
@@ -13,6 +13,9 @@ import {
   valkeyPrefix,
   verifyValkeySequence
 } from './caching/helper.js'
+
+const { decode: unpack } = msgpack5({ mapExtension: MAP_EXTENSION_TYPE })
+
 setFixturesDir(resolve(import.meta.dirname, './fixtures'))
 const configuration = 'caching-adapter'
 

@@ -14,7 +14,7 @@ import {
   UnsupportedWhereClauseError
 } from './errors.js'
 import { wrapDB } from './telemetry.js'
-import { sanitizeLimit, tableName, toLowerFirst, toSingular, toUpperFirst } from './utils.js'
+import { isJsonField, sanitizeLimit, tableName, toLowerFirst, toSingular, toUpperFirst } from './utils.js'
 import { isVectorType, parseVector, serializeVector } from './vector.js'
 
 function createMapper (
@@ -91,6 +91,12 @@ function createMapper (
         value = serializeVector(value)
       }
 
+      // The queries serialize objects only, so a JSON string, number or boolean
+      // would reach the database as is: "light" is no valid JSON text.
+      if (isJsonField(fields[newKey]) && value !== null && value !== undefined) {
+        value = JSON.stringify(value)
+      }
+
       newInput[newKey] = value
     }
     return newInput
@@ -107,19 +113,12 @@ function createMapper (
       let value = output[key]
       const newKey = fieldMapToRetrieve[key]
 
-      const isNativeJson =
-        fields[key]?.sqlType === 'json' || fields[key]?.sqlType === 'jsonb'
-
-      // MariaDB has no native JSON type: JSON columns are stored (and
-      // introspected) as `longtext`. We mark them at introspection time
-      // via the `isJson` flag (see index.js / lib/queries/mysql-shared.js).
-      const isJsonText = fields[key]?.isJson === true
-
-      if (isNativeJson || isJsonText) {
-        // The driver may already have deserialized the value (some MariaDB
-        // driver versions do this for longtext columns), or it may still be
-        // the raw JSON string - normalize to a parsed object either way.
-        if (typeof value === 'string') {
+      if (isJsonField(fields[key])) {
+        // SQLite gives the JSON text. node-postgres and the MySQL driver give the
+        // value itself, also for MariaDB's longtext JSON columns, so a string
+        // there is a JSON string such as "light" or "10": parsing it again would
+        // fail, or change its type.
+        if (typeof value === 'string' && defaultDb.isSQLite) {
           value = JSON.parse(value)
         }
 
