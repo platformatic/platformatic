@@ -80,6 +80,7 @@ export namespace errors {
   ) => FastifyError
   export const ExtensionHealthRoutesUnavailableError: () => FastifyError
   export const LastProfileTimeoutError: (id: string) => FastifyError
+  export const MissingValkeyAdapterError: () => FastifyError
   export const SchedulerJobNotFoundError: (name: string) => FastifyError
   export const DuplicateSchedulerJobError: (name: string) => FastifyError
 }

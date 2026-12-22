@@ -1,4 +1,4 @@
-import { getMessaging, getPrometheus, getUndiciThreadInterceptor } from '@platformatic/globals'
+import { getMessaging, getPrometheus, getSharedContext, getUndiciThreadInterceptor } from '@platformatic/globals'
 import { InternalCapability } from '../lib/internal-capability.js'
 
 class FixtureCapability extends InternalCapability {
@@ -11,6 +11,14 @@ class FixtureCapability extends InternalCapability {
 
     const messaging = getMessaging()
     messaging.handle('id', () => this.applicationId)
+    messaging.handle('context', async ({ context, overwrite }) => {
+      const shared = getSharedContext()
+      if (context) {
+        await shared.update(context, { overwrite })
+      }
+
+      return shared.get()
+    })
     if (this.config.peer) {
       const peer = await messaging.send(this.config.peer, 'id')
       if (peer === this.config.peer) {

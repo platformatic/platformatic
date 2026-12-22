@@ -51,6 +51,51 @@ passing the function to the factory.
 
 Per-application configuration files accept the same functional form and receive the same context.
 
+## `cache`
+
+The top-level `cache` setting in `watt.config.js` or `watt.config.ts` configures one
+cache shared by all applications in the runtime. Access it with `getCache()`.
+
+| Setting | Behavior |
+| --- | --- |
+| Omitted or `false` | Caching is disabled. Watt starts no cache worker. |
+| `cache: true` or `cache: {}` | Enable the default in-memory cache. |
+| `cache: { ttl: 60000 }` | Keep entries fresh for one minute in memory. |
+| `cache: { adapter: 'valkey', url: process.env.VALKEY_URL }` | Use Valkey for the default cache. |
+
+Use namespaces to group entries in the shared cache. To create independent, application-owned
+caches, use [`getCacheModule()`](./globals.md#manually-created-caches). They do not inherit
+Watt's cache settings or run automatically in its dedicated cache worker.
+
+### Cache options
+
+| Option | Meaning |
+| --- | --- |
+| `adapter` | `memory` (default), `valkey` or `redis` (alias for `valkey`). |
+| `ttl` | Fresh lifetime in milliseconds. `0` disables expiration. |
+| `staleTtl` | Additional time in milliseconds to retain a stale entry after its fresh lifetime. |
+| `maxEntries` | Maximum number of entries in local memory. This does not limit the size of the Valkey database. |
+| `expirationResolution` | Interval in milliseconds between local expiration cleanup runs. |
+
+All numeric options above accept non-negative integers.
+
+### Valkey and Redis options
+
+Both adapter names require `@platformatic/memoria-valkey` in the Watt project. If it is missing,
+Watt reports `PLT_RUNTIME_MISSING_VALKEY_ADAPTER` at startup.
+
+| Option | Meaning |
+| --- | --- |
+| `prefix` | Storage namespace. Defaults to `default`. |
+| `url` | Standalone connection URL. `valkey://` and `redis://` use plain TCP; `valkeys://` and `rediss://` enable TLS. Supports credentials and a numeric database path. Excludes `connection` and `nodes`. |
+| `connection` | Standalone connection options or options shared by cluster nodes, such as credentials and TLS settings. |
+| `nodes` | Non-empty array of cluster seed addresses, port numbers or objects with `host` and/or `port`. |
+| `cluster` | Cluster client options. Requires `nodes`. |
+| `tracking` | Invalidation mode: `auto`, `native` or `pubsub`. |
+
+See [Share a product cache between Watt applications](../../guides/cache-application-data.md)
+for an example that starts in memory and moves to Valkey or Redis.
+
 ## Package version mismatches
 
 Watt checks the loaded `wattpm`, `@platformatic/runtime`, and `@platformatic/foundation`

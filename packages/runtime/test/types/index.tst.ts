@@ -71,6 +71,15 @@ test('transform', () => {
   expect(transform(config, {}, context)).type.toBe<Promise<RuntimeConfiguration>>()
 })
 
+test('default cache', () => {
+  const config: PlatformaticRuntimeConfig = {
+    cache: { adapter: 'valkey', nodes: [{ host: 'localhost', port: 6379 }], tracking: 'native' }
+  }
+  expect(loadConfiguration(config)).type.toBe<Promise<RuntimeConfiguration>>()
+  expect(loadConfiguration({ cache: true })).type.toBe<Promise<RuntimeConfiguration>>()
+  expect(loadConfiguration({ cache: { ttl: 5000, maxEntries: 100 } })).type.toBe<Promise<RuntimeConfiguration>>()
+})
+
 test('loadConfiguration', () => {
   expect(loadConfiguration('.')).type.toBe<Promise<RuntimeConfiguration>>()
   expect(loadConfiguration({ baseUrl: 'http://localhost:3000' })).type.toBe<Promise<RuntimeConfiguration>>()

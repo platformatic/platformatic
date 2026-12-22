@@ -1,4 +1,5 @@
 import {
+  CachesDisabledError,
   CloseCallbackRegistrationClosedError,
   InvalidCloseCallbackError,
   MissingGlobalError
@@ -289,6 +290,19 @@ export function getITC (options) {
 
 export function getMessaging (options) {
   return getField('messaging', options)
+}
+
+export async function getCache (options) {
+  const getter = getField('getCache', { throwOnMissing: false })
+  if (!getter && options?.throwOnMissing !== false) {
+    throw new CachesDisabledError()
+  }
+
+  return getter?.()
+}
+
+export function getCacheModule (options) {
+  return getField('cacheModule', options)
 }
 
 export function getCapability (options) {

@@ -1,4 +1,5 @@
 import { ensureLoggableError, executeWithTimeout, kTimeout } from '@platformatic/foundation'
+import { getITC } from '@platformatic/globals'
 import {
   errors,
   generateRequest,
@@ -10,7 +11,6 @@ import {
   startOutgoingMessagingSpanSync,
   traceIncomingMessagingHandler
 } from '@platformatic/itc'
-import { getITC } from '@platformatic/globals'
 import { InvalidArgumentError, MessagingError } from '../errors.js'
 import { pickByAffinity } from './affinity.js'
 import { RoundRobinMap } from './round-robin-map.js'
@@ -115,7 +115,10 @@ export class MessagingITC extends ITC {
 
   getWorkers (application) {
     if (application) {
-      return this.#workers.getAll(application).filter(worker => !worker.internal).map(serializeWorker)
+      return this.#workers
+        .getAll(application)
+        .filter(worker => !worker.internal)
+        .map(serializeWorker)
     }
 
     const workers = {}
@@ -127,6 +130,15 @@ export class MessagingITC extends ITC {
     }
 
     return workers
+  }
+
+  getThreadId (application) {
+    const worker = this.#workers.get(`${application}:0`)
+    if (!worker) {
+      throw new MessagingError(application, 'No workers available')
+    }
+
+    return worker.thread
   }
 
   getWorkerForAffinity (application, affinity) {
@@ -184,8 +196,13 @@ export class MessagingITC extends ITC {
           throw new MessagingError(application, 'Timeout while waiting for a communication channel.')
         }
 
-        worker.channel = channel
-        this._setupChannel(channel)
+        // Concurrent first sends can open multiple ports. Only the retained port is drained at shutdown.
+        if (worker.channel) {
+          channel.close()
+        } else {
+          worker.channel = channel
+          this._setupChannel(channel)
+        }
       }
 
       // The caller's signal, if any, is passed through to the ITC together with the response timeout.

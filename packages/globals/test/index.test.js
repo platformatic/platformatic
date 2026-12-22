@@ -1,4 +1,4 @@
-import { deepStrictEqual, strictEqual, throws } from 'node:assert'
+import { deepStrictEqual, rejects, strictEqual, throws } from 'node:assert'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import * as globals from '../lib/index.js'
@@ -11,6 +11,29 @@ test('getGlobal should be undefined before initialization', async () => {
   strictEqual(isolated.getGlobal(), undefined)
   deepStrictEqual(isolated.getGlobals(), {})
   throws(() => isolated.getGlobals('logger'), { code: 'PLT_GLOBALS_MISSING_FIELD' })
+})
+
+test('cache lookups report disabled caches unless the lookup is optional', async () => {
+  const disabled = { code: 'PLT_GLOBALS_CACHES_DISABLED' }
+  await rejects(globals.getCache(), disabled)
+  strictEqual(await globals.getCache({ throwOnMissing: false }), undefined)
+})
+
+test('cache getters use the runtime client and module across globals copies', async t => {
+  t.after(() => globals.removeGlobals(['getCache', 'cacheModule']))
+  throws(() => globals.getCacheModule(), { code: 'PLT_GLOBALS_MISSING_FIELD' })
+  strictEqual(globals.getCacheModule({ throwOnMissing: false }), undefined)
+
+  const cacheModule = await import('@platformatic/memoria')
+  const client = cacheModule.createMemoryCache()
+  t.after(() => client.close())
+  globals.updateGlobals({ getCache: async () => client, cacheModule })
+
+  const isolated = await import('../lib/index.js?cache-module')
+  strictEqual(globals.getCacheModule(), cacheModule)
+  strictEqual(isolated.getCacheModule(), cacheModule)
+  strictEqual(await globals.getCache(), client)
+  strictEqual(await isolated.getCache(), client)
 })
 
 test('getters should return global fields', () => {
