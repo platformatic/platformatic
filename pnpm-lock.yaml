@@ -633,7 +633,7 @@ importers:
         version: 13.0.3
       console-table-printer:
         specifier: ^2.12.0
-        version: 2.16.3
+        version: 2.16.4
       env-schema:
         specifier: ^8.0.0
         version: 8.0.2
@@ -979,7 +979,7 @@ importers:
         version: 8.20.0
       console-table-printer:
         specifier: ^2.12.0
-        version: 2.16.3
+        version: 2.16.4
       execa:
         specifier: ^10.0.0
         version: 10.2.1
@@ -1837,7 +1837,7 @@ importers:
         version: 5.0.2
       systeminformation:
         specifier: ^6.0.0
-        version: 6.1.0
+        version: 6.1.1
       undici:
         specifier: ^7.27.2
         version: 7.30.5
@@ -2024,7 +2024,7 @@ importers:
         version: 2.0.20
       console-table-printer:
         specifier: ^2.12.0
-        version: 2.16.3
+        version: 2.16.4
       env-schema:
         specifier: ^8.0.0
         version: 8.0.2
@@ -2368,7 +2368,7 @@ importers:
         version: 6.3.0
       fast-json-stringify:
         specifier: ^8.0.0
-        version: 8.0.0
+        version: 8.0.1
       fast-uri:
         specifier: ^4.0.0
         version: 4.2.4
@@ -7457,8 +7457,8 @@ packages:
     resolution: {integrity: sha512-5IKcdX0nnYavi6G7TtOhwkYzyjfJlatbjMjuLSfE2kYT5pMDOilZ4OvMhi637CcDICTmz3wARPoyhqyX1Y+XvA==}
     engines: {node: ^14.18.0 || >=16.10.0}
 
-  console-table-printer@2.16.3:
-    resolution: {integrity: sha512-3eBFQ5qi4oyAk9f20rSDhtuZS1u5OhN8Fq20VHrsUYILkgu2c8VWvyDdbgjUaWsHouLZq5TjQle1t7TbhqTcAQ==}
+  console-table-printer@2.16.4:
+    resolution: {integrity: sha512-CeYy+r4NpYf+3NujbD8RiQwHv5PR0/+T+nZ4arYum8xfep0S8Xce1W341yL+BWU0JjRNjNw6z0bXyCcYMVPxMA==}
 
   content-disposition@0.5.4:
     resolution: {integrity: sha512-FveZTNuGw04cxlAiWbzi6zTAL/lhehaWbTtgluJh4/E95DqMwTmha3KZN1aAWA8cFIhHzMZUvLevkw5Rqk+tSQ==}
@@ -8186,8 +8186,8 @@ packages:
   fast-json-stringify@7.4.1:
     resolution: {integrity: sha512-rtNvSAeeU8YUIEc5u1cuPDgwi2ZmosivxoHW92mCfyDHM9JfYsS7o1GjgPp4Or1EKHOgd3Ev7Hdqg7LrRJMcKQ==}
 
-  fast-json-stringify@8.0.0:
-    resolution: {integrity: sha512-sMUzGOZL5HYA2Kse2fxfvi999QH+MTlZEFq1FncCXWwGqYqcxbc+cewwfAalOYkoEKIg0cP+CLhZ2ac+KTQU/w==}
+  fast-json-stringify@8.0.1:
+    resolution: {integrity: sha512-rJ6eyjQEA67o8IQHoLNctqgwabbzJBGuDrubgeHkyM9RIOylall6/osRF2D4eEWI/GjBbqpKLpQLFSgSlUqBew==}
 
   fast-jwt@6.3.8:
     resolution: {integrity: sha512-TPV53d4eegLMHKXNwUJKS9UMDaQ2tdH0F7N+044Tdc8B39h3sXyxl4vghCkMAa3EqJLVceErgnP8zPpBz7VUhQ==}
@@ -11570,8 +11570,8 @@ packages:
   swap-case@3.0.3:
     resolution: {integrity: sha512-6p4op8wE9CQv7uDFzulI6YXUw4lD9n4oQierdbFThEKVWVQcbQcUjdP27W8XE7V4QnWmnq9jueSHceyyQnqQVA==}
 
-  systeminformation@6.1.0:
-    resolution: {integrity: sha512-W6XKLLHqKYW2Cp6vjikfOKMnxaLhV5xSGxOI66+d9pUdWo3JzJLbW8X5ZsFLQQZKqw6Y835R9KMfk4Q/fQageQ==}
+  systeminformation@6.1.1:
+    resolution: {integrity: sha512-SDMf7jEuaMjExOjdsD3ObJ8/m/z3B9u52yFf4Ne6OIL8t9yB96gtZkL/kUADErNS8/APpyZPbVl9lOmytx9v8A==}
     engines: {node: '>=20.0.0'}
     os: [darwin, linux, win32, freebsd, openbsd, netbsd, sunos, android]
     hasBin: true
@@ -17877,7 +17877,7 @@ snapshots:
 
   consola@3.4.2: {}
 
-  console-table-printer@2.16.3:
+  console-table-printer@2.16.4:
     dependencies:
       simple-wcswidth: 1.2.0
 
@@ -18632,7 +18632,7 @@ snapshots:
       json-schema-ref-resolver: 3.0.1
       rfdc: 1.4.1
 
-  fast-json-stringify@8.0.0:
+  fast-json-stringify@8.0.1:
     dependencies:
       '@fastify/merge-json-schemas': 1.0.0
       ajv: 8.20.0
@@ -23070,7 +23070,7 @@ snapshots:
 
   swap-case@3.0.3: {}
 
-  systeminformation@6.1.0: {}
+  systeminformation@6.1.1: {}
 
   table@6.10.4:
     dependencies:
