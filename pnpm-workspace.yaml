@@ -101,7 +101,7 @@ overrides:
   'undici@7.29.0': ^8.5.0
   'undici-oidc-interceptor>undici': ^8.5.0
   # Vite 5 is EOL; keep transitive consumers on the supported Vite release.
-  'vite@<6.4.4': 8.4.4
+  'vite@<6.4.4': 8.4.5
   # katex: platformatic (dev) > markdownlint-cli2@0.24.2 > markdownlint@0.42.2
   # > micromark-extension-math@3.1.0 wants katex@^0.16, which is vulnerable, and has no newer release.
   'katex@<0.18.2': 0.19.1
