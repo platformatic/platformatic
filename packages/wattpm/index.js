@@ -16,6 +16,7 @@ import { metricsCommand } from './lib/commands/metrics.js'
 import { pprofCommand } from './lib/commands/pprof.js'
 import { replCommand } from './lib/commands/repl.js'
 import { schedulerCommand, schedulerPauseCommand, schedulerResumeCommand, schedulerRunCommand } from './lib/commands/scheduler.js'
+import { seaCommand } from './lib/commands/sea.js'
 import { skillCommand } from './lib/commands/skill.js'
 import { heapSnapshotCommand } from './lib/commands/snapshot.js'
 import { version } from './lib/schema.js'
@@ -103,6 +104,9 @@ export async function main () {
   switch (requestedCommand) {
     case 'build':
       command = buildCommand
+      break
+    case 'sea':
+      command = seaCommand
       break
     case 'dev':
       command = devCommand

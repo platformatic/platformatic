@@ -1577,7 +1577,9 @@ export class Runtime extends EventEmitter {
     return {
       pid: process.pid,
       cwd: process.cwd(),
-      argv: process.argv,
+      // A SEA has a synthetic script argument; it must not be passed back to the
+      // executable when the control client reloads the runtime.
+      argv: isSea() ? [process.execPath, ...process.argv.slice(2)] : process.argv,
       uptimeSeconds: Math.floor(process.uptime()),
       execPath: process.execPath,
       nodeVersion: process.version,
@@ -2540,7 +2542,18 @@ export class Runtime extends EventEmitter {
   }
 
   async #setupSeaPreload () {
-    if (!isSea() || !getAssetKeys().some(key => key === 'node:sea:vfs.zip' || key === 'bin/cli.js')) {
+    if (!isSea()) {
+      return
+    }
+
+    let hasWattAssets = false
+    for (const key of getAssetKeys()) {
+      if (key === 'node:sea:vfs.zip' || key === 'bin/cli.js' || key === 'watt-sea.json') {
+        hasWattAssets = true
+        break
+      }
+    }
+    if (!hasWattAssets) {
       return
     }
 
@@ -2550,6 +2563,24 @@ export class Runtime extends EventEmitter {
     const file = join(directory, 'sea.mjs')
     const url = pathToFileURL(file)
     url.searchParams.set('worker', kWorkerFile)
+    const { getSeaNativeDirectory } = await import('./sea-native.js')
+    const nativeDirectory = getSeaNativeDirectory()
+    if (nativeDirectory) {
+      url.searchParams.set('native', nativeDirectory)
+    }
+    // Locate the application bundle's manifest from the bundled runtime, not cwd,
+    // which can refer to an unrelated project on the real filesystem.
+    for (let directory = dirname(kWorkerFile); ; directory = dirname(directory)) {
+      const manifest = join(directory, 'watt-sea.json')
+      if (existsSync(manifest)) {
+        url.searchParams.set('manifest', pathToFileURL(manifest).href)
+        break
+      }
+      if (dirname(directory) === directory) {
+        break
+      }
+    }
+
     // Workers with explicit execArgv do not inherit the SEA warning settings.
     const execArgv = process.execArgv.filter(arg => arg.startsWith('--disable-warning='))
     execArgv.push('--experimental-vfs', '--import', url.href)
@@ -2676,7 +2707,9 @@ export class Runtime extends EventEmitter {
         config: workerConfig,
         applicationConfig: {
           ...applicationConfig,
-          isProduction: this.#isProduction,
+          // Build workers need framework tooling even when the application list
+          // was selected using the production configuration.
+          isProduction: this.#isProduction && !this.#context.build,
           configPatch: this.#applicationsConfigsPatches.get(applicationId)
         },
         worker: {

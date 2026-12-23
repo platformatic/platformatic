@@ -11,6 +11,15 @@ export const exitCodes = {
 
 export const ERROR_PREFIX = 'PLT_RUNTIME'
 
+// Optional dependencies use Node's error codes to decide whether to fall back.
+export const SeaMissingRequireError = createError('MODULE_NOT_FOUND', "Cannot find module '%s'")
+export const SeaMissingImportError = createError('ERR_MODULE_NOT_FOUND', "Cannot find package '%s' imported from %s")
+
+export const SeaNativeExtractionError = createError(
+  `${ERROR_PREFIX}_SEA_NATIVE_EXTRACTION`,
+  'Cannot materialize native addon "%s": %s'
+)
+
 export const AddressInUseError = createError(
   `${ERROR_PREFIX}_EADDR_IN_USE`,
   'The current port is in use by another application'
