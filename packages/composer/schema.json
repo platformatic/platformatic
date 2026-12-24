@@ -940,7 +940,7 @@
                         "type": "number",
                         "minimum": 1
                       },
-                      "initialCount": {
+                      "initial": {
                         "type": "number",
                         "minimum": 1
                       },
@@ -3337,7 +3337,7 @@
                       "type": "number",
                       "minimum": 1
                     },
-                    "initialCount": {
+                    "initial": {
                       "type": "number",
                       "minimum": 1
                     },

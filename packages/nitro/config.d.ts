@@ -228,7 +228,7 @@ export interface PlatformaticNitroConfig {
         | string
         | {
             static?: number;
-            initialCount?: number;
+            initial?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;
@@ -1022,7 +1022,7 @@ export interface PlatformaticNitroConfig {
         | string
         | {
             static?: number;
-            initialCount?: number;
+            initial?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;

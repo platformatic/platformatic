@@ -212,7 +212,7 @@ test('should start applications with their initial workers', async t => {
   const app = await createRuntime(configFile, null, {
     async transform (config, ...args) {
       config.autoload.mappings = {
-        'service-2': { id: 'service-2', workers: { initialCount: 3, minimum: 2 } }
+        'service-2': { id: 'service-2', workers: { initial: 3, minimum: 2 } }
       }
 
       return transform(config, ...args)
