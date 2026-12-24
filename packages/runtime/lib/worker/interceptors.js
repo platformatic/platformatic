@@ -44,7 +44,10 @@ export function refreshGlobalDispatcher () {
 }
 
 export async function setDispatcher (runtimeConfig) {
-  const tracingHooks = runtimeConfig.tracing ? createTelemetryThreadInterceptorHooks() : {}
+  // Only the gateway traces its proxy calls itself. Service and DB still need the mesh hooks for fetch,
+  // even though they skip the Node telemetry preload and create their own incoming request spans.
+  const hasTracingHooks = runtimeConfig.tracing && workerData.applicationConfig?.type !== '@platformatic/gateway'
+  const tracingHooks = hasTracingHooks ? createTelemetryThreadInterceptorHooks() : {}
   const threadDispatcher = createThreadInterceptor(runtimeConfig, tracingHooks)
   const threadInterceptor = threadDispatcher
 
@@ -79,8 +82,7 @@ export async function setDispatcher (runtimeConfig) {
   return {
     threadDispatcher: {
       interceptor: threadDispatcher,
-      server: null,
-      serverHooks: tracingHooks.serverHooks
+      server: null
     }
   }
 }
