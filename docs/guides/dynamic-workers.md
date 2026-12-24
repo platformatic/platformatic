@@ -113,6 +113,7 @@ Individual applications can configure their worker limits using the `workers` pr
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | **dynamic** | Enable dynamic worker scaling for this application | Global setting |
+| **initial** | Workers this application starts with, kept between `minimum` and `maximum` | `minimum` |
 | **minimum** | Minimum workers for this application | 1 |
 | **maximum** | Maximum workers for this application | Global total |
 | **scaleUpELU** | ELU threshold to trigger scaling up for this application (0-1) | Global setting |

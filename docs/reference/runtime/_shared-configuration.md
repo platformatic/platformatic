@@ -286,8 +286,9 @@ runtime. Each application object supports the following settings:
 - **`workers`** - The number of workers to start for this application. If the application is the entrypoint or if the runtime is running in development mode this value is ignored and hardcoded to `1`. This can be specified as:
   - **`number`** - A fixed number of workers
   - **`object`** - Advanced worker configuration with the following properties:
-    - **`static`** (`number`) - A fixed number of workers
+    - **`static`** (`number`) - A fixed number of workers. It is not used when using dynamic scaling
     - **`dynamic`** (`boolean`) - Enable dynamic worker scaling. This is only meaningful when set to `false` to disable dynamic scaling for this application.
+    - **`initial`** (`number`) - Number of workers to start with when using dynamic scaling, kept between `minimum` and `maximum`. Default: `minimum`
     - **`minimum`** (`number`) - Minimum number of workers when using dynamic scaling
     - **`maximum`** (`number`) - Maximum number of workers when using dynamic scaling
 - **`health`** (object): Configures the health check and low-level resource defaults for each worker of the application. It supports all the properties also supported in the runtime [health](#health) property. The values specified here override the values specified in the runtime.
@@ -434,10 +435,10 @@ This can be specified as:
 
 - **`number`** - A fixed number of workers (minimum 1)
 - **`object`** - Advanced worker configuration with the following properties:
-  - **`static`** (`number`) - A fixed number of workers
+  - **`static`** (`number`) - A fixed number of workers. It is not used when `dynamic` is enabled, use the `initial` property of each application instead.
   - **`dynamic`** (`boolean`) - Enable dynamic worker scaling (default: `false`). The dynamic worker scaler automatically adjusts the number of workers for each application based on Event Loop Utilization (ELU) and available system memory. It can be overridden at the application level.
-  - **`minimum`** (`number`) - The minimum number of workers that can be used for each application. Default: `1`.
-  - **`maximum`** (`number`) - The maximum number of workers that can be used for each application. Default: global `total` value.
+  - **`minimum`** (`number`) - The minimum number of workers that can be used for each application. If it is higher than `maximum`, it is lowered to `maximum`. Default: `1`.
+  - **`maximum`** (`number`) - The maximum number of workers that can be used for each application. If it is higher than `total`, it is lowered to `total`. Default: global `total` value.
   - **`total`** (`number`) - The maximum number of workers that can be used for _all_ applications. Default: `os.availableParallelism()` (typically the number of CPU cores).
   - **`maxMemory`** (`number`) - The maximum total memory in bytes that can be used by all workers. Default: 90% of the system's total memory.
   - **`cooldown`** (`number`) - The amount of milliseconds the scaling algorithm will wait after making a change before scaling up or down again. This prevents rapid oscillations. Default: `20000`.

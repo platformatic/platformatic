@@ -229,6 +229,7 @@ export interface PlatformaticTanStackConfig {
         | string
         | {
             static?: number;
+            initial?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;
@@ -998,6 +999,7 @@ export interface PlatformaticTanStackConfig {
         | string
         | {
             static?: number;
+            initial?: number;
             minimum?: number;
             maximum?: number;
             scaleUpELU?: number;
