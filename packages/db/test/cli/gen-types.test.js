@@ -1,12 +1,15 @@
 import { createDirectory, safeRemove } from '@platformatic/foundation'
 import { execa } from 'execa'
 import assert from 'node:assert/strict'
-import { cp, readFile, symlink } from 'node:fs/promises'
+import fsPromises, { cp, readFile, symlink } from 'node:fs/promises'
+import { syncBuiltinESMExports } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
+import pino from 'pino'
 import split from 'split2'
 import tstyche from 'tstyche/tag'
+import { create } from '../../index.js'
 import { applyMigrations } from '../../lib/commands/migrations-apply.js'
 import { generateTypes } from '../../lib/commands/types.js'
 import { safeKill, startPath } from './helper.js'
@@ -148,6 +151,54 @@ test('run migrate command with type generation without plugin in config', async 
 
   await tstyche`--quiet --root ${cwd}`
 })
+
+test('production startup skips automatic type generation', async t => {
+  const cwd = await prepareTemporaryDirectory(t, resolve(import.meta.dirname, '../fixtures/auto-gen-types-no-plugin'))
+  const app = await create(resolve(cwd, 'platformatic.db.json'), undefined, { isProduction: true })
+  t.after(() => app.stop())
+
+  await app.start({ listen: false })
+  assert.equal((await app.getConfig()).types.autogenerate, false)
+  await assert.rejects(readFile(resolve(cwd, 'types/index.d.ts')), { code: 'ENOENT' })
+})
+
+for (const code of ['EROFS', 'EACCES']) {
+  test(`automatic type generation handles ${code} on startup`, async t => {
+    const cwd = await prepareTemporaryDirectory(t, resolve(import.meta.dirname, '../fixtures/auto-gen-types-no-plugin'))
+    const configFile = resolve(cwd, 'platformatic.db.json')
+    const warnings = []
+    const logger = pino({ level: 'warn' }, { write: line => warnings.push(JSON.parse(line)) })
+    const app = await create(configFile, undefined, { logger })
+    t.after(() => app.stop())
+
+    // Fail only the types directory creation so migrations and the database remain writable.
+    const mkdir = fsPromises.mkdir
+    const types = resolve(cwd, 'types')
+    t.mock.method(fsPromises, 'mkdir', async (path, ...args) => {
+      if (path === types) {
+        throw Object.assign(new Error(code), { code, path })
+      }
+      return mkdir(path, ...args)
+    })
+    syncBuiltinESMExports()
+    t.after(() => {
+      t.mock.restoreAll()
+      syncBuiltinESMExports()
+    })
+
+    if (code === 'EACCES') {
+      await assert.rejects(app.start({ listen: false }), { code })
+      return
+    }
+
+    await app.start({ listen: false })
+    assert.equal(warnings.length, 1)
+    assert.equal(warnings[0].level, 40)
+    assert.equal(warnings[0].err.code, 'EROFS')
+    assert.match(warnings[0].msg, /read-only/)
+    await assert.rejects(generateTypes(logger, configFile, []), { code })
+  })
+}
 
 test('generate types on start', async t => {
   const testDir = resolve(import.meta.dirname, '..', 'fixtures', 'auto-gen-types')
