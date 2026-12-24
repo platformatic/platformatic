@@ -11,11 +11,11 @@ export class DatabaseCapability extends ServiceCapability {
     this.applicationFactory = this.context.applicationFactory ?? platformaticDatabase
   }
 
-  updateContext (context) {
-    super.updateContext(context)
+  async updateContext (context) {
+    await super.updateContext(context)
 
-    if (this.context.isProduction && this.config.autogenerate) {
-      this.config.autogenerate = false
+    if (this.context.isProduction && this.config.types?.autogenerate) {
+      this.config.types.autogenerate = false
     }
   }
 
