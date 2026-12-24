@@ -264,9 +264,12 @@ original project, Node.js, a package manager, or installed dependencies.
    `types.autogenerate` to `false` in the packaged configuration. Creating a
    `types` directory in the read-only filesystem fails with `EROFS`. Database
    migrations can still run against a writable external database.
-4. Declare Fastify plugin dependencies explicitly. A plugin that reads `app.env`
-   during registration should declare `dependencies: ['env']` if the plugin that
-   provides it is named `env`. Directory enumeration order can change in the VFS.
+4. Avoid relying on directory listing order. `fs.readdir()` can return entries in
+   a different order in the embedded filesystem than on disk, even when Watt adds
+   files in sorted order. For example, suppose a Fastify plugin named `env`
+   provides `app.env`. If another plugin reads `app.env` during registration,
+   add `dependencies: ['env']` to that plugin's `fastify-plugin` metadata so
+   `@fastify/autoload` registers `env` first.
 5. Test from an empty directory with only the executable and its external environment
    file. Exercise routes that load native modules as well as startup. If the default
    temporary filesystem is mounted `noexec`, set `TMPDIR` (or `TEMP` on Windows)
