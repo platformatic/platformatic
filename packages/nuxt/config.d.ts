@@ -373,6 +373,7 @@ export interface ExtensionEntry1 {
 export interface ApplicationWorkersOptions {
   static?: number;
   dynamic?: boolean;
+  initial?: number;
   minimum?: number;
   maximum?: number;
   priority?: number;
@@ -982,6 +983,7 @@ export interface CompileCacheOptions1 {
 export interface ApplicationWorkersOptions1 {
   static?: number;
   dynamic?: boolean;
+  initial?: number;
   minimum?: number;
   maximum?: number;
   priority?: number;

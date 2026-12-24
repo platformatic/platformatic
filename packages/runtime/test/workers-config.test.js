@@ -58,6 +58,17 @@ test('dynamic applications start at minimum regardless of static', async () => {
   assert.equal(config.applications[0].workers.static, 2)
 })
 
+test('initial sets the startup count per application and is rejected at runtime level', async () => {
+  const config = await load({ dynamic: true, maximum: 8 }, { initial: 4 })
+  assert.equal(config.workers.static, 1)
+  assert.equal(config.applications[0].workers.static, 4)
+
+  await assert.rejects(load({ dynamic: true, initial: 4 }), isSchemaError)
+  for (const initial of [0, 1.5]) {
+    await assert.rejects(load({ dynamic: true }, { initial }), isSchemaError)
+  }
+})
+
 test('rejects inverted minimum and maximum', async () => {
   await assert.rejects(load({ dynamic: true, minimum: 4, maximum: 2, total: 4 }), {
     code: 'PLT_RUNTIME_INVALID_ARGUMENT',

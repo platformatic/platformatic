@@ -88,6 +88,7 @@ export class PredictiveApplicationScaler {
 
   /**
    * @param {object} config
+   * @param {number} [config.initial] - worker count at startup, defaults to the minimum
    * @param {number} config.minimum - minimum worker count
    * @param {number} config.maximum - maximum worker count
    * @param {object} config.cooldowns - cooldown timers
@@ -97,7 +98,7 @@ export class PredictiveApplicationScaler {
     this.#minimum = config.minimum
     this.#maximum = config.maximum
     this.#cooldowns = config.cooldowns
-    this.#targetCount = config.minimum
+    this.#targetCount = config.initial ?? config.minimum
     this.#desiredTargetCount = null
 
     this.#lastScaleUpTime = 0

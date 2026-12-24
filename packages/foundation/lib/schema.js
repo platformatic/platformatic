@@ -1070,6 +1070,7 @@ export const application = {
           properties: {
             static: { type: 'integer', minimum: 1 },
             dynamic: { type: 'boolean' },
+            initial: { type: 'integer', minimum: 1 },
             minimum: { type: 'integer', minimum: 1 },
             maximum: { type: 'integer', minimum: 0 },
             priority: { type: 'number' },

@@ -168,6 +168,10 @@
                       "dynamic": {
                         "type": "boolean"
                       },
+                      "initial": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
                       "minimum": {
                         "type": "integer",
                         "minimum": 1
@@ -658,6 +662,10 @@
                   },
                   "dynamic": {
                     "type": "boolean"
+                  },
+                  "initial": {
+                    "type": "integer",
+                    "minimum": 1
                   },
                   "minimum": {
                     "type": "integer",
@@ -1153,6 +1161,10 @@
                   "dynamic": {
                     "type": "boolean"
                   },
+                  "initial": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
                   "minimum": {
                     "type": "integer",
                     "minimum": 1
@@ -1646,6 +1658,10 @@
                   },
                   "dynamic": {
                     "type": "boolean"
+                  },
+                  "initial": {
+                    "type": "integer",
+                    "minimum": 1
                   },
                   "minimum": {
                     "type": "integer",

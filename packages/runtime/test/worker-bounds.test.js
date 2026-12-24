@@ -94,6 +94,42 @@ for (const { name, runtime, application, expected } of [
     runtime: { dynamic: false, total: 2 },
     application: { dynamic: true, minimum: 4 },
     expected: { dynamic: true, minimum: 4, static: 4 }
+  },
+  {
+    name: 'initial determines dynamic startup count',
+    runtime: { dynamic: true, minimum: 1, maximum: 8 },
+    application: { initial: 4 },
+    expected: { dynamic: true, minimum: 1, maximum: 8, initial: 4, static: 4 }
+  },
+  {
+    name: 'initial takes precedence over static in dynamic mode',
+    runtime: { dynamic: true, minimum: 1, maximum: 8 },
+    application: { initial: 4, static: 6 },
+    expected: { dynamic: true, initial: 4, static: 4 }
+  },
+  {
+    name: 'initial below minimum is raised',
+    runtime: { dynamic: true, minimum: 3, maximum: 8 },
+    application: { initial: 1 },
+    expected: { dynamic: true, initial: 3, static: 3 }
+  },
+  {
+    name: 'initial above maximum is lowered',
+    runtime: { dynamic: true, minimum: 1, maximum: 4 },
+    application: { initial: 6 },
+    expected: { dynamic: true, initial: 4, static: 4 }
+  },
+  {
+    name: 'initial above the implicit maximum is lowered',
+    runtime: { dynamic: true, total: 5 },
+    application: { initial: 6 },
+    expected: { dynamic: true, maximum: 5, initial: 5, static: 5 }
+  },
+  {
+    name: 'initial is ignored by a fixed count',
+    runtime: { dynamic: true },
+    application: { dynamic: false, static: 2, initial: 4 },
+    expected: { dynamic: false, static: 2 }
   }
 ]) {
   test(`normalizes application worker settings: ${name}`, async () => {

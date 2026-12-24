@@ -129,6 +129,8 @@ export class PredictiveWorkersScaler {
     }
 
     return {
+      // The runtime starts the application with "static" workers.
+      initial: workersConfig.static,
       minimum: workersConfig.minimum,
       maximum: workersConfig.maximum,
       cooldowns: config.cooldowns,

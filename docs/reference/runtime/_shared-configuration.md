@@ -362,8 +362,9 @@ object supports the following settings:
 - **`workers`** - The number of workers to start for this application. In development mode this value is ignored and hardcoded to `1`. This can be specified as:
   - **`integer`** - A fixed number of workers
   - **`object`** - Advanced worker configuration with the following properties:
-    - **`static`** (`integer`) - Fixed worker count when dynamic scaling is disabled (minimum 1). Set `dynamic: false` to disable inherited scaling. When dynamic scaling is enabled, `static` is ignored and the initial count comes from `minimum` (default `1`).
+    - **`static`** (`integer`) - Fixed worker count when dynamic scaling is disabled (minimum 1). Set `dynamic: false` to disable inherited scaling. When dynamic scaling is enabled, `static` is ignored and the initial count comes from `initial`.
     - **`dynamic`** (`boolean`) - Enable dynamic worker scaling. This is only meaningful when set to `false` to disable dynamic scaling for this application.
+    - **`initial`** (`integer`) - Number of workers to start with when using dynamic scaling, kept between `minimum` and `maximum`. Default: `minimum`
     - **`minimum`** (`integer`) - Minimum number of workers when using dynamic scaling
     - **`maximum`** (`integer`) - Maximum number of workers when using dynamic scaling
     - **`priority`** (`number`) - Priority of the application when using dynamic scaling, higher is more important. Applications with a higher priority get workers first and, if there is no room for a new worker, take them from the applications with a lower priority. See [Application priorities](../../guides/dynamic-workers.md#application-priorities). Default: `0`
@@ -523,13 +524,13 @@ Runtime does not choose ports, write port environment variables, or rewrite list
 
 ### `workers`
 
-Configures the default number of workers to start per each application. Applications can override `static`, `dynamic`, `minimum`, `maximum`, `eluThreshold`, and `heapThresholdMb`; all other worker settings are configured at the runtime level.
+Configures the default number of workers to start per each application. Applications can override `static`, `dynamic`, `minimum`, `maximum`, `eluThreshold`, and `heapThresholdMb`, and set their own `initial` and `priority`; all other worker settings are configured at the runtime level.
 
 This can be specified as:
 
 - **`integer`** - A fixed number of workers (minimum 1)
 - **`object`** - Advanced worker configuration with the following properties:
-  - **`static`** (`integer`) - Fixed worker count when dynamic scaling is disabled (minimum 1). Set `dynamic: false` to disable inherited scaling. When dynamic scaling is enabled, `static` is ignored and the initial count comes from `minimum` (default `1`).
+  - **`static`** (`integer`) - Fixed worker count when dynamic scaling is disabled (minimum 1). Set `dynamic: false` to disable inherited scaling. When dynamic scaling is enabled, `static` is ignored and the initial count comes from the `initial` property of each application, or from `minimum` (default `1`).
   - **`dynamic`** (`boolean`) - Enable dynamic worker scaling (default: `false`). The dynamic worker scaler automatically adjusts the number of workers for each application based on health metrics. It can be overridden at the application level.
   - **`minimum`** (`integer`) - The minimum number of workers that can be used for each application. Default: `1`.
   - **`maximum`** (`integer`) - The maximum number of workers that can be used for each application. Default: `total`.
