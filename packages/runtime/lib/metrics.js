@@ -11,12 +11,29 @@ async function readNumberFromCgroupFile (path) {
   }
 }
 
+async function readCgroupMemoryStat (path, name) {
+  try {
+    const stats = await readFile(path, 'utf8')
+    for (const line of stats.split('\n')) {
+      const [statName, value] = line.split(' ')
+      if (statName === name) return Number(value)
+    }
+  } catch {}
+  return 0
+}
+
 async function getCgroupV2MemoryInfo () {
-  let [total, used] = await Promise.all([
+  let [total, used, inactiveFilesSize] = await Promise.all([
     readNumberFromCgroupFile('/sys/fs/cgroup/memory.max'),
-    readNumberFromCgroupFile('/sys/fs/cgroup/memory.current')
+    readNumberFromCgroupFile('/sys/fs/cgroup/memory.current'),
+    readCgroupMemoryStat('/sys/fs/cgroup/memory.stat', 'inactive_file')
   ])
   if (total == null && used == null) return null
+
+  // Linux drops inactive cached files when the container needs memory
+  if (used !== null) {
+    used = Math.max(0, used - inactiveFilesSize)
+  }
 
   if (total === null) {
     const mem = await si.mem()
@@ -27,11 +44,16 @@ async function getCgroupV2MemoryInfo () {
 }
 
 async function getCgroupV1MemoryInfo () {
-  let [total, used] = await Promise.all([
+  let [total, used, inactiveFilesSize] = await Promise.all([
     readNumberFromCgroupFile('/sys/fs/cgroup/memory/memory.limit_in_bytes'),
-    readNumberFromCgroupFile('/sys/fs/cgroup/memory/memory.usage_in_bytes')
+    readNumberFromCgroupFile('/sys/fs/cgroup/memory/memory.usage_in_bytes'),
+    readCgroupMemoryStat('/sys/fs/cgroup/memory/memory.stat', 'total_inactive_file')
   ])
   if (total == null && used == null) return null
+
+  if (used !== null) {
+    used = Math.max(0, used - inactiveFilesSize)
+  }
 
   // Some v1 setups report 9.22e18 (≈unlimited)
   if (total === null || total > 1e18) {

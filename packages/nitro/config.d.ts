@@ -347,6 +347,7 @@ export interface ApplicationWorkersOptions {
   dynamic?: boolean;
   minimum?: number;
   maximum?: number;
+  priority?: number;
   eluThreshold?: number;
   heapThresholdMb?: number;
 }
@@ -955,6 +956,7 @@ export interface ApplicationWorkersOptions1 {
   dynamic?: boolean;
   minimum?: number;
   maximum?: number;
+  priority?: number;
   eluThreshold?: number;
   heapThresholdMb?: number;
 }

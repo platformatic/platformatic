@@ -103,6 +103,7 @@ test('a zero heap measurement produces a positive estimate below one byte', () =
 
 async function setup (t, applications, availableMemory, config = {}) {
   t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 10000 })
+  t.mock.method(process.memoryUsage, 'rss', () => 0)
   const applicationScalers = []
   const originalProcess = PredictiveApplicationScaler.prototype.process
   t.mock.method(PredictiveApplicationScaler.prototype, 'process', function (now) {
