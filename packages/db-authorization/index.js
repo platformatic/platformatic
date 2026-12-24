@@ -686,6 +686,10 @@ function compareValues (a, b) {
 }
 
 function satisfiesClause (value, operator, expected) {
+  // In SQL a comparison with NULL never matches, also with `neq` and `nin`
+  if (value === null) {
+    return false
+  }
   switch (operator) {
     case 'eq':
       return valueEquals(value, expected)
@@ -696,13 +700,13 @@ function satisfiesClause (value, operator, expected) {
     case 'nin':
       return Array.isArray(expected) ? !expected.some(e => valueEquals(value, e)) : !valueEquals(value, expected)
     case 'gt':
-      return value !== null && compareValues(value, expected) > 0
+      return compareValues(value, expected) > 0
     case 'gte':
-      return value !== null && compareValues(value, expected) >= 0
+      return compareValues(value, expected) >= 0
     case 'lt':
-      return value !== null && compareValues(value, expected) < 0
+      return compareValues(value, expected) < 0
     case 'lte':
-      return value !== null && compareValues(value, expected) <= 0
+      return compareValues(value, expected) <= 0
     default:
       // Operators such as `like` cannot be verified on the input
       return false

@@ -288,3 +288,23 @@ test('the input of write operations must be an object without __proto__', async 
   deepEqual(results, attempts.map(([op, value]) => `${op} ${value}: 403`))
   deepEqual(await app.platformatic.entities.page.find({}), [{ id: 1, title: 'mine', userId: 42 }])
 })
+
+test('save checks with negative operators reject null', async t => {
+  const app = await buildApp(t, {
+    rules: [
+      { role: 'neq', entity: 'page', find: true, save: { checks: { userId: { neq: 'X-PLATFORMATIC-BLOCKED' } } } },
+      { role: 'nin', entity: 'page', find: true, save: { checks: { userId: { nin: 'X-PLATFORMATIC-BLOCKED' } } } }
+    ]
+  })
+  await seed(app, [{ title: 'existing', userId: 42 }])
+
+  for (const [role, blocked] of [['neq', 43], ['nin', [43]]]) {
+    const token = await app.jwt.sign({ 'X-PLATFORMATIC-ROLE': role, 'X-PLATFORMATIC-BLOCKED': blocked })
+    for (const [method, url] of [['POST', '/pages'], ['PUT', '/pages/1']]) {
+      for (const [userId, statusCode] of [[null, 403], [43, 403], [44, 200]]) {
+        const res = await app.inject({ method, url, headers: bearer(token), body: { title: 'a', userId } })
+        equal(res.statusCode, statusCode, `${role} ${method} ${userId}: ${res.body}`)
+      }
+    }
+  }
+})
