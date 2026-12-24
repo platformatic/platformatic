@@ -1070,7 +1070,7 @@ export const application = {
           properties: {
             static: { type: 'integer', minimum: 1 },
             dynamic: { type: 'boolean' },
-            initialCount: { type: 'integer', minimum: 1 },
+            initial: { type: 'integer', minimum: 1 },
             minimum: { type: 'integer', minimum: 1 },
             maximum: { type: 'integer', minimum: 0 },
             eluThreshold: { type: 'number', exclusiveMinimum: 0, maximum: 1 },

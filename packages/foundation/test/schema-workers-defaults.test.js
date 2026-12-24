@@ -57,8 +57,8 @@ test('algorithm tuning is accepted globally and rejected on applications', () =>
 })
 
 test('initial workers are accepted on applications and rejected globally', () => {
-  assert.ok(validator(application.properties.workers)({ dynamic: true, initialCount: 2 }))
-  assert.equal(validator(workers)({ dynamic: true, initialCount: 2 }), false)
+  assert.ok(validator(application.properties.workers)({ dynamic: true, initial: 2 }))
+  assert.equal(validator(workers)({ dynamic: true, initial: 2 }), false)
 })
 
 test('validates predictive tuning ranges and cooldown keys', () => {
@@ -85,7 +85,7 @@ test('runtime and application worker counts must be integers', () => {
   for (const schema of [workers, application.properties.workers]) {
     const validate = validator(schema)
     const properties = schema.anyOf.find(branch => branch.type === 'object').properties
-    for (const key of ['initialCount', 'minimum', 'maximum', 'total', 'static']) {
+    for (const key of ['initial', 'minimum', 'maximum', 'total', 'static']) {
       if (!properties[key]) continue
       assert.equal(validate({ [key]: 1.5 }), false, `${key} must reject fractions`)
       assert.ok(validate({ [key]: 2 }), `${key} must accept integers`)

@@ -58,14 +58,14 @@ test('dynamic applications start at minimum regardless of static', async () => {
   assert.equal(config.applications[0].workers.static, 2)
 })
 
-test('initialCount sets the startup count per application and is rejected at runtime level', async () => {
-  const config = await load({ dynamic: true, maximum: 8 }, { initialCount: 4 })
+test('initial sets the startup count per application and is rejected at runtime level', async () => {
+  const config = await load({ dynamic: true, maximum: 8 }, { initial: 4 })
   assert.equal(config.workers.static, 1)
   assert.equal(config.applications[0].workers.static, 4)
 
-  await assert.rejects(load({ dynamic: true, initialCount: 4 }), isSchemaError)
-  for (const initialCount of [0, 1.5]) {
-    await assert.rejects(load({ dynamic: true }, { initialCount }), isSchemaError)
+  await assert.rejects(load({ dynamic: true, initial: 4 }), isSchemaError)
+  for (const initial of [0, 1.5]) {
+    await assert.rejects(load({ dynamic: true }, { initial }), isSchemaError)
   }
 })
 

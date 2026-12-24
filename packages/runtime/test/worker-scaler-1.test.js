@@ -54,7 +54,7 @@ test('fixed application counts override inherited scaling', async t => {
 
 test('applications start with their initial workers', async t => {
   const workers = { dynamic: true, minimum: 1, maximum: 4, total: 8 }
-  const app = await start(t, workers, [{ id: 'service-2', workers: { initialCount: 3 } }])
+  const app = await start(t, workers, [{ id: 'service-2', workers: { initial: 3 } }])
   const all = Object.values(await app.getWorkers())
   assert.equal(all.filter(worker => worker.application === 'service-1').length, 1)
   assert.equal(all.filter(worker => worker.application === 'service-2').length, 3)

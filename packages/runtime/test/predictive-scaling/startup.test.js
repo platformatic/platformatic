@@ -71,7 +71,7 @@ test('applications added after scaler startup register their normalized workers 
 })
 
 for (const { name, workers, restartCount } of [
-  { name: 'initial workers', workers: { minimum: 1, initialCount: 4 } },
+  { name: 'initial workers', workers: { minimum: 1, initial: 4 } },
   { name: 'the count kept from a previous run', workers: { minimum: 1 }, restartCount: 4 }
 ]) {
   test(`scaling starts from ${name} and respects the startup cooldown`, async t => {

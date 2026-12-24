@@ -102,7 +102,7 @@ Keep `workers` at the top level of `watt.config.ts`, including for single-applic
 | --- | --- | --- |
 | `static` | `1` | Fixed worker count when dynamic scaling is disabled |
 | `dynamic` | `false` | Enable automatic worker scaling |
-| `minimum` | `1` | Minimum worker count for each dynamically scaled application. Applications also start with it unless they set [`initialCount`](#per-application-configuration) |
+| `minimum` | `1` | Minimum worker count for each dynamically scaled application. Applications also start with it unless they set [`initial`](#per-application-configuration) |
 | `maximum` | `total` | Default maximum workers per application |
 | `total` | `os.availableParallelism()` | Runtime-wide worker limit for load-driven scale-ups, including fixed applications |
 | `maxMemory` | 90% of detected total memory | Memory usage limit, in bytes, used when considering scale-ups |
@@ -155,9 +155,9 @@ Predictive scaling cooldowns apply independently to each application. They are e
 
 #### Per-application configuration
 
-In a multi-application runtime, set overrides in `applications[].workers`. Applications support `static`, `dynamic`, `initialCount`, `minimum`, `maximum`, `eluThreshold`, and `heapThresholdMb`. All other worker settings are configured at the runtime level. Omitted values use the runtime-level settings, except `initialCount`, which can only be set per application.
+In a multi-application runtime, set overrides in `applications[].workers`. Applications support `static`, `dynamic`, `initial`, `minimum`, `maximum`, `eluThreshold`, and `heapThresholdMb`. All other worker settings are configured at the runtime level. Omitted values use the runtime-level settings, except `initial`, which can only be set per application.
 
-An application inherits the runtime’s `dynamic` setting unless it explicitly overrides it. To keep an application at four workers, use `"workers": 4` or `"workers": { "static": 4, "dynamic": false }`. When dynamic scaling is enabled, the application starts with `initialCount` workers (default `minimum`), regardless of `static`. `initialCount` only sets the starting point: it is kept between `minimum` and `maximum`, and the scaler adjusts the count from there. Runtime-level `dynamic: true` enables the scaler; an application-level override alone does not enable it.
+An application inherits the runtime’s `dynamic` setting unless it explicitly overrides it. To keep an application at four workers, use `"workers": 4` or `"workers": { "static": 4, "dynamic": false }`. When dynamic scaling is enabled, the application starts with `initial` workers (default `minimum`), regardless of `static`. `initial` only sets the starting point: it is kept between `minimum` and `maximum`, and the scaler adjusts the count from there. Runtime-level `dynamic: true` enables the scaler; an application-level override alone does not enable it.
 
 ```ts config
 import { createNodeConfig } from '@platformatic/node'
@@ -176,7 +176,7 @@ export default createWattConfig({
       "path": "./services/api",
       config: createNodeConfig({}),
       "workers": {
-        "initialCount": 4,
+        "initial": 4,
         "minimum": 2,
         "maximum": 6,
         "eluThreshold": 0.7

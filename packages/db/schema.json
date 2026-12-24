@@ -1741,7 +1741,7 @@
                       "dynamic": {
                         "type": "boolean"
                       },
-                      "initialCount": {
+                      "initial": {
                         "type": "integer",
                         "minimum": 1
                       },
@@ -3906,7 +3906,7 @@
                     "dynamic": {
                       "type": "boolean"
                     },
-                    "initialCount": {
+                    "initial": {
                       "type": "integer",
                       "minimum": 1
                     },
