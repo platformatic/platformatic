@@ -468,12 +468,15 @@ test('takes a worker from a lower priority application', async t => {
 
   await scaler.start()
   t.after(() => scaler.stop())
-  await healthCheck()
+
+  // Reading the memory can set other timeouts, which replace the captured callback
+  const checkHealth = healthCheck
+  await checkHealth()
   assert.deepStrictEqual(updates, [[{ application: 'reports', workers: 1 }]])
 
   // The new worker starts in the next cycle
   delete workers['reports:1']
-  await healthCheck()
+  await checkHealth()
   assert.deepStrictEqual(updates[1], [{ application: 'api', workers: 2 }])
 
   assert.deepStrictEqual(logs, [
