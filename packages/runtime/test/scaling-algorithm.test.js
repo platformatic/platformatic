@@ -373,6 +373,29 @@ test('ScalingAlgorithm - should reclaim memory when scaling an app down based on
   ])
 })
 
+test('ScalingAlgorithm - should skip an application that is not added yet, counting its workers', () => {
+  const scaleUpELU = 0.8
+  const scalingAlgorithm = new ScalingAlgorithm({ maxTotalWorkers: 4 })
+  scalingAlgorithm.addApplication('app-1', { scaleUpELU })
+
+  // app-2 has running workers, but is not added to the scaling algorithm yet.
+  const { appsWorkersInfo, healthInfo } = generateMetadata([
+    { applicationId: 'app-1', minELU: scaleUpELU, workersCount: 1 },
+    { applicationId: 'app-2', minELU: scaleUpELU, workersCount: 2 }
+  ])
+
+  for (const health of healthInfo) {
+    if (health.applicationId === 'app-1') scalingAlgorithm.addWorkerHealthInfo(health)
+  }
+
+  const recommendations = scalingAlgorithm.getRecommendations(appsWorkersInfo)
+  assert.deepStrictEqual(recommendations, [{ applicationId: 'app-1', workersCount: 2, direction: 'up' }])
+
+  // Its workers count towards the total: with app-1 scaled, there is no worker left to add.
+  const full = scalingAlgorithm.getRecommendations({ ...appsWorkersInfo, 'app-1': 2 })
+  assert.deepStrictEqual(full, [])
+})
+
 test('ScalingAlgorithm - should scale up the app with the highest ELU', () => {
   const recommendations = getRecommendations({
     applications: [

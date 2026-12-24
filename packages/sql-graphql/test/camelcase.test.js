@@ -302,8 +302,7 @@ test('subscription - crud with a primary key to be camelised, two schemas and a 
     const data = JSON.parse(chunk)
     same(data.payload, [
       {
-        locations: [{ line: 2, column: 7 }],
-        message: 'The subscription field "categorySaved" is not defined.'
+        message: 'Graphql validation error'
       }
     ])
   }

@@ -1,3 +1,4 @@
+import { validationOptions } from '@platformatic/basic'
 import { kMetadata, loadConfiguration, loadModule } from '@platformatic/foundation'
 import { access } from 'fs/promises'
 import { createRequire } from 'node:module'
@@ -9,7 +10,7 @@ import { schema } from '../schema.js'
 import { setupDB } from '../utils.js'
 
 export async function seed (logger, configFile, args, { colorette: { bold }, logFatalError }) {
-  const config = await loadConfiguration(configFile, schema, { transform })
+  const config = await loadConfiguration(configFile, schema, { transform, validationOptions })
 
   if (config.migrations !== undefined) {
     const migrator = new Migrator(config.migrations, config.db, logger)

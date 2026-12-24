@@ -1,5 +1,5 @@
 {
-  "$id": "https://schemas.platformatic.dev/@platformatic/nitro/3.82.2.json",
+  "$id": "https://schemas.platformatic.dev/@platformatic/nitro/3.83.0.json",
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Platformatic Nitro Config",
   "type": "object",
@@ -243,6 +243,7 @@
                 ]
               },
               {
+                "type": "string",
                 "pattern": "^\\{.+\\}$"
               }
             ]
@@ -745,6 +746,7 @@
                         ]
                       },
                       {
+                        "type": "string",
                         "pattern": "^\\{.+\\}$"
                       }
                     ]
@@ -798,6 +800,7 @@
                         ]
                       },
                       {
+                        "type": "string",
                         "pattern": "^\\{.+\\}$"
                       }
                     ]
@@ -1344,6 +1347,7 @@
                     ]
                   },
                   {
+                    "type": "string",
                     "pattern": "^\\{.+\\}$"
                   }
                 ]
@@ -1641,6 +1645,7 @@
                   ]
                 },
                 {
+                  "type": "string",
                   "pattern": "^\\{.+\\}$"
                 }
               ],
@@ -1696,6 +1701,7 @@
                   ]
                 },
                 {
+                  "type": "string",
                   "pattern": "^\\{.+\\}$"
                 }
               ],
@@ -3141,6 +3147,7 @@
                       ]
                     },
                     {
+                      "type": "string",
                       "pattern": "^\\{.+\\}$"
                     }
                   ]
@@ -3194,6 +3201,7 @@
                       ]
                     },
                     {
+                      "type": "string",
                       "pattern": "^\\{.+\\}$"
                     }
                   ]

@@ -1,3 +1,4 @@
+import { validationOptions } from '@platformatic/basic'
 import { kMetadata, loadConfiguration } from '@platformatic/foundation'
 import { mkdir, open, readdir, rm, writeFile } from 'node:fs/promises'
 import { extname, join, relative } from 'node:path'
@@ -74,7 +75,7 @@ export async function createTimestampMigrationFiles (migrationsDir, now = new Da
 }
 
 export async function createMigrations (logger, configFile, _, { colorette: { bold } }) {
-  const config = await loadConfiguration(configFile, schema, { transform })
+  const config = await loadConfiguration(configFile, schema, { transform, validationOptions })
   const root = config[kMetadata].root
 
   let migrator = null

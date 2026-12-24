@@ -1,5 +1,5 @@
 {
-  "$id": "https://schemas.platformatic.dev/@platformatic/composer/3.82.2.json",
+  "$id": "https://schemas.platformatic.dev/@platformatic/composer/3.83.0.json",
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Platformatic Composer Config",
   "type": "object",
@@ -325,6 +325,7 @@
                         ]
                       },
                       {
+                        "type": "string",
                         "pattern": "^\\{.+\\}$"
                       }
                     ]
@@ -1039,6 +1040,7 @@
                         ]
                       },
                       {
+                        "type": "string",
                         "pattern": "^\\{.+\\}$"
                       }
                     ]
@@ -1092,6 +1094,7 @@
                         ]
                       },
                       {
+                        "type": "string",
                         "pattern": "^\\{.+\\}$"
                       }
                     ]
@@ -1638,6 +1641,7 @@
                     ]
                   },
                   {
+                    "type": "string",
                     "pattern": "^\\{.+\\}$"
                   }
                 ]
@@ -1935,6 +1939,7 @@
                   ]
                 },
                 {
+                  "type": "string",
                   "pattern": "^\\{.+\\}$"
                 }
               ],
@@ -1990,6 +1995,7 @@
                   ]
                 },
                 {
+                  "type": "string",
                   "pattern": "^\\{.+\\}$"
                 }
               ],
@@ -3435,6 +3441,7 @@
                       ]
                     },
                     {
+                      "type": "string",
                       "pattern": "^\\{.+\\}$"
                     }
                   ]
@@ -3488,6 +3495,7 @@
                       ]
                     },
                     {
+                      "type": "string",
                       "pattern": "^\\{.+\\}$"
                     }
                   ]
@@ -4297,7 +4305,27 @@
                         "type": "boolean"
                       },
                       "hostname": {
-                        "type": "string"
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "root": {
+                                "type": "boolean",
+                                "default": true
+                              }
+                            },
+                            "required": [
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
                       },
                       "proxyPayloads": {
                         "type": "boolean"

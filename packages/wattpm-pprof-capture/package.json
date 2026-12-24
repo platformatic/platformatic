@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/wattpm-pprof-capture",
-  "version": "3.82.2",
+  "version": "3.83.0",
   "description": "pprof profiling capture for wattpm",
   "main": "index.js",
   "type": "module",
@@ -33,7 +33,7 @@
     "atomic-sleep": "^1.0.0",
     "eslint": "10",
     "neostandard": "^0.14.0",
-    "pprof-format": "^2.1.0",
+    "pprof-format": "^3.0.0",
     "typescript": "~6.0.3"
   },
   "engines": {

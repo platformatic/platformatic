@@ -46,3 +46,10 @@ export function tableName (sql, table, schema) {
 export function areSchemasSupported (sql) {
   return !sql.isSQLite
 }
+
+// MariaDB has no native JSON type: JSON columns are stored (and
+// introspected) as `longtext`. We mark them at introspection time
+// via the `isJson` flag (see index.js / lib/queries/mysql-shared.js).
+export function isJsonField (field) {
+  return field?.sqlType === 'json' || field?.sqlType === 'jsonb' || field?.isJson === true
+}

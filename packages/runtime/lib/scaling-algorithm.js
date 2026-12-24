@@ -60,6 +60,8 @@ export class ScalingAlgorithm {
       const workersCount = appsWorkersInfo[applicationId]
       totalWorkersCount += workersCount
 
+      // An application can have running workers before it is added to the scaler, or while it is
+      // being removed from it: its workers count towards the total, but it gets no recommendation.
       const config = this.#appsConfigs[applicationId]
       if (!config) continue
 

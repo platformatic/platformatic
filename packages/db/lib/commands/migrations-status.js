@@ -1,3 +1,4 @@
+import { validationOptions } from '@platformatic/basic'
 import { loadConfiguration } from '@platformatic/foundation'
 import { transform } from '../config.js'
 import { getStatus } from '../migrator.js'
@@ -26,7 +27,7 @@ function formatStatus ({ databaseVersion, migrations }) {
 
 export async function migrationsStatus (logger, configFile, args, context) {
   const { parseArgs, logFatalError } = context
-  const config = await loadConfiguration(configFile, schema, { transform })
+  const config = await loadConfiguration(configFile, schema, { transform, validationOptions })
 
   const {
     values: { json }
