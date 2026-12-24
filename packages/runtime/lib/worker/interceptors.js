@@ -44,9 +44,9 @@ export function refreshGlobalDispatcher () {
 }
 
 export async function setDispatcher (runtimeConfig) {
-  // Capabilities that skip the tracing hooks (like @platformatic/service) trace their outgoing calls
-  // on their own, so adding the hooks there as well would duplicate the client spans.
-  const hasTracingHooks = runtimeConfig.tracing && !workerData.applicationConfig?.skipTracingHooks
+  // Only the gateway traces its proxy calls itself. Service and DB still need the mesh hooks for fetch,
+  // even though they skip the Node telemetry preload and create their own incoming request spans.
+  const hasTracingHooks = runtimeConfig.tracing && workerData.applicationConfig?.type !== '@platformatic/gateway'
   const tracingHooks = hasTracingHooks ? createTelemetryThreadInterceptorHooks() : {}
   const threadDispatcher = createThreadInterceptor(runtimeConfig, tracingHooks)
   const threadInterceptor = threadDispatcher

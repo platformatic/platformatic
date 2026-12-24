@@ -231,6 +231,52 @@ test('creates a single client span for a call between applications', async t => 
   equal(spanNodeServer.parentSpanContext.spanId, clientSpans[0].id)
 })
 
+for (const applicationId of ['service', 'db']) {
+  test(`propagates mesh spans from ${applicationId} fetch without duplicating gateway spans`, async t => {
+    const { url, root } = await createRuntime(t, 'service-mesh', false, true)
+    const traceId = '12345678901234567890123456789012'
+    const { statusCode, body } = await request(`${url}/${applicationId}/call`, {
+      headers: { traceparent: `00-${traceId}-1234567890123456-01` }
+    })
+    equal(statusCode, 200)
+    const response = await body.json()
+    await sleep(500)
+    const spans = await getSpans(join(root, 'spans.log'))
+
+    // Both hops need exactly one client span, with the downstream server as its child.
+    const requestSpans = spans.filter(span => span.traceId === traceId)
+    const gatewayClients = requestSpans.filter(span => {
+      return span.kind === SpanKind.CLIENT &&
+        containsAttributeWithValue(span.resource, 'service.name', 'service-mesh-gateway')
+    })
+    const applicationClients = requestSpans.filter(span => {
+      return span.kind === SpanKind.CLIENT &&
+        containsAttributeWithValue(span.resource, 'service.name', `service-mesh-${applicationId}`)
+    })
+    equal(gatewayClients.length, 1)
+    equal(applicationClients.length, 1)
+    equal(requestSpans.length, 5)
+
+    const gatewayServer = requestSpans.find(span => {
+      return span.kind === SpanKind.SERVER &&
+        containsAttributeWithValue(span.resource, 'service.name', 'service-mesh-gateway')
+    })
+    const applicationServer = requestSpans.find(span => {
+      return span.kind === SpanKind.SERVER &&
+        containsAttributeWithValue(span.resource, 'service.name', `service-mesh-${applicationId}`)
+    })
+    const targetServer = requestSpans.find(span => {
+      return span.kind === SpanKind.SERVER &&
+        containsAttributeWithValue(span.resource, 'service.name', 'service-mesh-target')
+    })
+    equal(gatewayClients[0].parentSpanContext.spanId, gatewayServer.id)
+    equal(applicationServer.parentSpanContext.spanId, gatewayClients[0].id)
+    equal(applicationClients[0].parentSpanContext.spanId, applicationServer.id)
+    equal(targetServer.parentSpanContext.spanId, applicationClients[0].id)
+    equal(response.traceparent, `00-${traceId}-${applicationClients[0].id}-01`)
+  })
+}
+
 test('configure telemetry correctly with a gateway + next', async t => {
   // gateway -> next -> fastify
   //                  -> node (via http)

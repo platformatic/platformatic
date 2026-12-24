@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 
 const packageJson = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf-8'))
 
-const supportedVersions = ['>=5.0.0 <7']
+const supportedVersions = ['>=5.0.0 <8']
 const kOriginal = Symbol('platformatic.instrumentation.light-my-request.original')
 
 function getRequestAttributes (request) {
