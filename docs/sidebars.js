@@ -68,6 +68,7 @@ const sidebars = {
             'guides/frameworks',
             'guides/build-modular-monolith',
             'guides/cache-with-platformatic-watt',
+            'guides/cache-application-data',
             'guides/generate-frontend-code-to-consume-platformatic-rest-api',
             'guides/watt-architecture-patterns',
             'guides/using-watt-with-node-config',
@@ -277,12 +278,6 @@ const sidebars = {
               label: 'React Router',
               collapsed: true,
               items: ['reference/react-router/overview', 'reference/react-router/configuration']
-            },
-            {
-              type: 'category',
-              label: 'Remix',
-              collapsed: true,
-              items: ['reference/remix/overview', 'reference/remix/configuration', 'reference/remix/caching']
             },
             {
               type: 'category',

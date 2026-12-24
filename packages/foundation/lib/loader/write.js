@@ -27,7 +27,6 @@ export const capabilityFactories = {
   '@platformatic/node': 'createNodeConfig',
   '@platformatic/nuxt': 'createNuxtConfig',
   '@platformatic/react-router': 'createReactRouterConfig',
-  '@platformatic/remix': 'createRemixConfig',
   '@platformatic/service': 'createServiceConfig',
   '@platformatic/tanstack': 'createTanstackConfig',
   '@platformatic/vite': 'createViteConfig'

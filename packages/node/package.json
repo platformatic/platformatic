@@ -36,12 +36,12 @@
     "@platformatic/globals": "workspace:*",
     "@watchable/unpromise": "^1.0.2",
     "json5": "^2.2.3",
-    "light-my-request": "^6.0.0"
+    "light-my-request": "^7.0.0"
   },
   "devDependencies": {
     "@platformatic/gateway": "workspace:*",
     "@platformatic/service": "workspace:*",
-    "cleaner-spec-reporter": "^2.0.0",
+    "cleaner-spec-reporter": "^3.0.0",
     "eslint": "10",
     "express": "^4.19.2",
     "fastify": "^5.0.0",

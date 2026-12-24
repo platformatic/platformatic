@@ -33,6 +33,24 @@ to get up and running with Watt.
 Watt 4 replaces project generators and the import command with agent skills. See
 [Use Watt with AI Coding Agents](https://docs.platformatic.dev/docs/guides/use-watt-with-ai-agents).
 
+## Build a standalone executable
+
+From the repository root, use Node.js 26.15.0 and the workspace version of pnpm.
+On macOS, the build also uses `codesign` for an ad hoc signature.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter wattpm run build:sea
+```
+
+By default, Node.js mounts Watt and its production dependencies as uncompressed SEA assets
+in the virtual file system. To embed a ZIP instead, run `pnpm --filter wattpm run build:sea --zip`.
+Both modes produce `packages/wattpm/dist/watt`.
+
+Copy the executable to a machine with the same OS and architecture.
+Run `watt start` in your project directory with the application's own dependencies installed.
+
+
 The discovery skill delegates to the local CLI; references ship with the npm release.
 Use the same installation for every read and resolve relative Markdown links against
 the current bundled document. The discovery workflow requires Watt 3.74.0+ and `skill`

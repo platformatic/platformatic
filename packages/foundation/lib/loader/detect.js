@@ -19,7 +19,6 @@ export const coreCapabilityPackages = [
   '@platformatic/next',
   '@platformatic/astro',
   '@platformatic/vite',
-  '@platformatic/remix',
   '@platformatic/nest',
   '@platformatic/nitro',
   '@platformatic/nuxt',
@@ -41,7 +40,6 @@ export const capabilityPackages = [
 export const frameworkDependencies = [
   { capability: '@platformatic/nest', dependencies: ['@nestjs/core'] },
   { capability: '@platformatic/next', dependencies: ['next'] },
-  { capability: '@platformatic/remix', dependencies: ['@remix-run/dev'] },
   { capability: '@platformatic/astro', dependencies: ['astro'] },
   { capability: '@platformatic/react-router', dependencies: ['@react-router/dev'] },
   { capability: '@platformatic/nuxt', dependencies: ['nuxt'] },

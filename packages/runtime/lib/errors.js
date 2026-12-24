@@ -161,6 +161,11 @@ export const MessagingError = createError(
   'Cannot send a message to application "%s": %s'
 )
 
+export const MissingValkeyAdapterError = createError(
+  `${ERROR_PREFIX}_MISSING_VALKEY_ADAPTER`,
+  'The Valkey cache adapter requires @platformatic/memoria-valkey. Install it with: npm install @platformatic/memoria-valkey'
+)
+
 export const SchedulerJobNotFoundError = createError(
   `${ERROR_PREFIX}_SCHEDULER_JOB_NOT_FOUND`,
   'Scheduler "%s" not found',

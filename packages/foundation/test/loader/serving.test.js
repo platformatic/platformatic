@@ -12,7 +12,7 @@ import { createTree } from './helper.js'
 // written out in full because a partial one is what produced the error this table replaces.
 const matrix = [
   { capabilities: ['service', 'db', 'gateway'], declaration: { development: true, production: true }, dev: 'serves', start: 'serves' },
-  { capabilities: ['astro', 'remix', 'nest', 'react-router'], declaration: { development: false, production: true }, dev: 'fails', start: 'serves' },
+  { capabilities: ['astro', 'nest', 'react-router'], declaration: { development: false, production: true }, dev: 'fails', start: 'serves' },
   { capabilities: ['next', 'nitro', 'nuxt', 'tanstack'], declaration: { development: false, production: false }, dev: 'fails', start: 'fails' },
   { capabilities: ['node'], declaration: 'worker', dev: 'serves', start: 'serves' }
 ]
@@ -67,7 +67,6 @@ test('every shipped capability declares the row the matrix gives it', async () =
     db: { development: true, production: true },
     gateway: { development: true, production: true },
     astro: { development: false, production: true },
-    remix: { development: false, production: true },
     nest: { development: false, production: true },
     'react-router': { development: false, production: true },
     next: { development: false, production: false },
@@ -160,7 +159,7 @@ test('worker-classified rows are exempt in both modes, which is what the classif
 test('a production framework application never reaches the error', () => {
   // That boot has an in-thread application to dispatch to; the mode is part of the predicate's
   // input, not a detail of it.
-  for (const capability of ['astro', 'remix', 'nest', 'react-router']) {
+  for (const capability of ['astro', 'nest', 'react-router']) {
     strictEqual(
       assertApplicationServes({
         id: capability,

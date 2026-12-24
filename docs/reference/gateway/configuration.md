@@ -43,7 +43,7 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
     - **`prefix`** (`string`) - Service proxy prefix. All application routes will be prefixed with this value.
     - **`rewritePrefix`** (`string`) - Rewrite the prefix to the specified string before sending to the upstream. The default is determined by the target capability.
     - **`rewriteLocationHeader`** (`boolean`) - Controls rewriting of relative `Location` response headers from the upstream. When enabled, the gateway rewrites redirects from `rewritePrefix` to `prefix`. Set to `false` to forward relative `Location` headers unchanged. The default is `true` unless overridden by the target capability.
-    - **`headers`** (`object`) - Headers to set on each request proxied to the application, by name, after the gateway's own (`x-forwarded-*`). A `null` value removes the header instead, such as `cookie`, so a session of the gateway's own is not sent on. A header that `custom.getHeadersOverride` returns for a request is left as the hook set it. Values can name environment variables, as `{PLT_UPSTREAM_TOKEN}`.
+    - **`headers`** (`object`) - Headers to set on each request proxied to the application, by name, after the gateway's own (`x-forwarded-*`). A `null` value removes the header instead, such as `cookie`, so a session of the gateway's own is not sent on. A header that `custom.getHeadersOverride` returns for a request is left as the hook set it. Values can name environment variables, as `{PLT_UPSTREAM_TOKEN}`. A WebSocket upgrade is sent the headers of the request as the hooks left them, with these changes and the gateway's `x-forwarded-*`, less the headers of the handshake itself (`connection`, `upgrade`, `host`, `sec-websocket-*`).
     - **`responseHeaders`** (`object`) - Headers to set on each response proxied from the application, by name, after the `Location` rewrite and before the hooks of `custom`. A `null` value removes the header instead.
     - **`methods`** (`array of string`, default: `['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS']`) - HTTP methods handled by this proxy application. Useful when multiple applications share the same `prefix` and need method-based routing.
 
@@ -52,11 +52,16 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
       :::
 
     - **`routes`** (`array of string`, default: `['/', '/*']`) - Route patterns handled by this proxy application. Useful when multiple applications share the same `prefix` and need path-based routing. Route patterns follow Fastify route syntax for parameters and wildcards (for example, `/users/:id` and `/public/*`). See the [Fastify route URL syntax documentation](https://fastify.dev/docs/latest/Reference/Routes/#url-building) for details.
-    - **`hostname`** (`string`) - An additional domain name this application is reachable at. It will be matched against requests' `Host` header. When a hostname is specified, the service is accessible without the prefix when the Host header matches.
+    - **`hostname`** (`string` or `object`) - A domain name this application is reachable at. It will be matched against requests' `Host` header. It is either a string, or an object with the following properties:
+      - **`name`** (`string`) - The domain name.
+      - **`root`** (`boolean`, default: `true`) - Whether the application is proxied at the root of that host.
+
+      With a string, or with `root` set to `true`, the application is accessible without the prefix when the Host header matches, and at its prefix on every other host. With `root` set to `false`, the application is proxied at its prefix of that host alone: it is not proxied at the root of that host, nor at its prefix on any other host, and a request of another host goes on to the other routes it matches, such as another application proxied at `/`. A host with `root` set to `false` does not exclude the prefixes of the other applications from it; only a host proxied at the root of an application does.
     - **`compression`** (`boolean`) - Set to `false` to leave the responses of this application alone when [`compression`](#compression) is enabled: the gateway does not compress them and forwards the `Accept-Encoding` header of the client unchanged. Use it for an application which serves its own pre-compressed files, such as a Vite application with `vite.preCompressed`.
     - **`upstream`** (`string`) - The origin URL to proxy requests to. Required for external services. Not needed for Platformatic Runtime applications where the application `id` is used; will be ignored when using `custom.getUpstream`.
     - **`ws`** (`object`) - WebSocket proxy configuration. Supports the following options:
-      - **`upstream`** (`string`, **required**) - The WebSocket upstream URL (e.g., `ws://localhost:3000`).
+      - **`upstream`** (`string`) - The WebSocket upstream URL (e.g., `ws://localhost:3000`). Required for external services. Not needed for Platformatic Runtime applications exposing a TCP server (started with the `useHttp` or `websocket` flags): the gateway resolves their WebSocket upstream automatically, re-resolving it on every new connection so that new connections keep working across application restarts. Note that a connection arriving in the short window between a worker going away and the gateway observing its replacement can still be dialed against the previous port; the next connection succeeds.
+      - **`backpressureTimeout`** (`number` or `"Infinity"`) - Milliseconds a WebSocket link may flush nothing, while the gateway holds back one side for the other, before the gateway drops it. A client that stops reading is dropped after this. Use `"Infinity"` to never drop a stalled link. When unset, the default of `@fastify/http-proxy` applies (30 seconds). Values can name environment variables, as `{PLT_WS_BACKPRESSURE_TIMEOUT}`.
       - **`reconnect`** (`object`) - WebSocket reconnection settings:
         - **`pingInterval`** (`number`) - Interval in milliseconds between ping messages to keep the connection alive.
         - **`maxReconnectionRetries`** (`number`) - Maximum number of reconnection attempts.
@@ -89,6 +94,7 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
       - **`rewriteHeaders`** (`function`) - A function `(headers, request) => headers` invoked with the response headers received from the upstream (after the gateway performed its internal `Location` header rewriting) and the original request. It must return the headers object to send back to the client. Use it, for example, to add a `Set-Cookie` header which pins a client to the upstream selected by `getUpstream`. Since both hooks receive the same request object, `getUpstream` can attach data to it (e.g. `request.selectedUpstream = ...`) and `rewriteHeaders` can read it back.
       - **`onError`** (`function`) - A function `(reply, { error }) => void` invoked when proxying a request fails. The gateway first logs the error, then invokes this hook instead of its default handler (which forwards the error to the client). Use `reply` to send a custom response. See [@fastify/fastify-reply-from](https://github.com/fastify/fastify-reply-from?tab=readme-ov-file#onerrorreply-error) for further information.
       - **`getHeadersOverride`** (`function`) - A synchronous or asynchronous function `(request) => ({ request, response })`, called once after `preValidation` and before the proxy handler. Both returned maps are optional and contain string or string-array header values, or `null` to remove the header. Request overrides are applied before `wrappingHandler`, upstream selection and deduplication, so a removed `cookie` no longer makes deduplication skip the request. They are applied to the proxied request last, after the gateway's own headers (`x-forwarded-*`) and those of `headers` above, so they can replace or remove those too. Response overrides take precedence immediately after `rewriteHeaders`. They are also available on `reply` before a wrapping handler sends early output, and are applied separately for each deduplicated client without storing them in the shared response. Header names are case-insensitive. An override replaces the whole header, including the full `Set-Cookie` array; headers not returned are preserved. Invalid results fail with `PLT_GATEWAY_INVALID_HEADERS_OVERRIDE` before acquiring upstream.
+      - **`wsRewriteRequestHeaders`** (`function`) - A function `(headers, request) => headers` invoked once for each WebSocket connection, with the headers that the gateway would send to the upstream (those of the upgrade request as the hooks left them, `proxy.headers` and `custom.getHeadersOverride`, less the headers of the handshake itself) and the upgrade request. It must return the headers to send. Use it, for example, to remove or replace headers of the client on the upstream link. Headers that belong to the handshake of each hop (`host`, `connection`, `upgrade`, `sec-websocket-*`) must not be forwarded.
 
         For example, the module referenced by `custom.path` can export:
 
@@ -321,6 +327,63 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
     }
     ```
 
+    **Example: Route requests to separate worker pools**
+
+    To reserve workers for different types of traffic, register the same application directory
+    twice in the root `watt.json`. Each ID gets its own [worker pool](../runtime/configuration.md):
+    five workers for `foo` and three for `bar`.
+    Start the runtime with `wattpm start`. Development mode runs only one worker per application.
+
+    This example was tested with `wattpm`, `@platformatic/runtime` and `@platformatic/gateway`
+    3.82.1, which require Node.js 22.19.0 or later. It assumes an existing Watt application in `./app`.
+
+    ```json
+    {
+      "module": "@platformatic/runtime",
+      "entrypoint": "gateway",
+      "applications": [
+        { "id": "gateway", "path": "./gateway" },
+        { "id": "foo", "path": "./app", "workers": 5 },
+        { "id": "bar", "path": "./app", "workers": 3 }
+      ]
+    }
+    ```
+
+    In `gateway/watt.json`, expose one route for both pools. The gateway can reach `bar`
+    through the runtime mesh without registering a second proxy for `/`.
+
+    ```json
+    {
+      "module": "@platformatic/gateway",
+      "gateway": {
+        "applications": [
+          {
+            "id": "foo",
+            "proxy": {
+              "prefix": "/",
+              "custom": { "path": "./route-traffic.js" }
+            }
+          }
+        ]
+      }
+    }
+    ```
+
+    In `gateway/route-traffic.js`, route requests with `x-pool: bar` to `bar`. All other
+    requests go to `foo`. If clients should not choose their pool, configure your edge
+    proxy to overwrite or remove any client-supplied `x-pool` header.
+
+    ```javascript
+    export default {
+      getUpstream (request) {
+        return request.headers['x-pool'] === 'bar' ? 'http://bar.plt.local' : 'http://foo.plt.local'
+      }
+    }
+    ```
+
+    This routes requests without a load-shedding policy. The pools still share the CPU and
+    memory of the Watt process.
+
     **Example: Hostname-based Routing**
 
     ```ts config
@@ -339,6 +402,28 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
         ]
       }
     })
+    ```
+
+    **Example: An application at its prefix of one host alone**
+
+    The `api` application is proxied at `/api` of `api.example.com` only, while the `site` application is proxied at `/` of every host, `api.example.com` included for the paths `api` does not handle.
+
+    ```json
+    {
+      "applications": [
+        {
+          "id": "api",
+          "proxy": {
+            "prefix": "/api",
+            "hostname": { "name": "api.example.com", "root": false }
+          }
+        },
+        {
+          "id": "site",
+          "proxy": { "prefix": "/" }
+        }
+      ]
+    }
     ```
 
 - **`openapi`** (`object`) - See the Platformatic Service [openapi](../service/configuration.md#service) option for more details.
@@ -501,6 +586,9 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
   metadata describes the upstream bytes, not an already-started client response. The gateway completes its original
   tracing callback but does not send the body again or replace an already-started reply's status or headers.
 
+  `headers` holds the upstream headers without those that describe the connection to the upstream: `Connection`,
+  `Keep-Alive`, `Proxy-Connection`, `TE`, `Transfer-Encoding`, `Upgrade` and the headers that `Connection` names.
+
   The response handler owns consuming or destroying its per-client stream, including after cancellation. Its callback is not
   awaited. A wrapper must preserve and invoke original `options.onResponse`/`options.onError` callbacks when overriding
   them. With a response handler installed, the standard gateway error handler logs but does not send again: the wrapper must
@@ -534,7 +622,7 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
   }
   ```
 
-- **`passthroughContentTypes`** (`array`) - An array of content types that should be passed through without parsing to enable proxying. This is useful for handling multipart forms, binary data, or other content types that need to be forwarded to backend services without modification. Default is `['multipart/form-data', 'application/octet-stream']`.
+- **`passthroughContentTypes`** (`array`) - An array of content types that should be passed through without parsing to enable proxying. This is useful for handling multipart forms, binary data, or other content types that need to be forwarded to backend services without modification. Default is `['multipart/form-data', 'application/octet-stream']`. The body of a request of one of these content types is not validated against the request body schema of its operation, since the gateway does not parse it: the backend service validates it. The parameters of the request are still validated, and the composed OpenAPI document keeps the request body as the service describes it.
 
   ```ts config
   import { createGatewayConfig } from '@platformatic/gateway'

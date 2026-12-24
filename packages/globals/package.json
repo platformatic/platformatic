@@ -38,8 +38,8 @@
     "messaging"
   ],
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "cleaner-spec-reporter": "^2.0.0",
+    "@types/node": "^26.0.0",
+    "cleaner-spec-reporter": "^3.0.0",
     "eslint": "10",
     "neostandard": "^0.14.0",
     "tstyche": "^7.0.0",
@@ -48,6 +48,7 @@
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
     "@fastify/error": "^4.0.0",
+    "@platformatic/memoria": "^0.5.0",
     "@platformatic/prom-client": "^2.0.0",
     "pino": "^10.1.0"
   },

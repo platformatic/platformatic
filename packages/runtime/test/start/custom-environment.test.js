@@ -217,3 +217,97 @@ test('refuses a root envfile, which is not implemented', async t => {
   */
   await rejects(() => createRuntime(root), /must NOT have the additional property 'envfile'/)
 })
+
+/*
+  The application of this fixture answers with the value its configuration saw for PLT_ENV_FILE_VALUE and with
+  the value of that variable in its environment. Each copy gets a .env file in the application folder and one at
+  the root, above the application: without an env file of the runtime, the application layers both, its own
+  first. An env file of the runtime (--env) replaces the whole env-files rung: neither .env must contribute,
+  neither to the configuration nor to the worker.
+*/
+async function prepareEnvFileApplications (t) {
+  const root = await createTemporaryDirectory(t, 'env-file-applications')
+  await cp(join(fixturesDir, 'env-file-applications'), root, { recursive: true })
+  await createDirectory(join(root, 'node_modules/@platformatic'))
+  await symlink(join(import.meta.dirname, '../../../service'), join(root, 'node_modules/@platformatic/service'), 'dir')
+
+  await writeFile(join(root, '.env'), 'PLT_ENV_FILE_VALUE=from-root-env', 'utf8')
+  await writeFile(join(root, 'services/echo/.env'), 'PLT_ENV_FILE_VALUE=from-application-env', 'utf8')
+  await writeFile(join(root, 'given.env'), 'PLT_ENV_FILE_VALUE=from-given-env', 'utf8')
+  await writeFile(join(root, 'empty.env'), '# Defines nothing\n', 'utf8')
+
+  // The real environment is authoritative over every env file: the variable must not come from the test process
+  const original = process.env.PLT_ENV_FILE_VALUE
+  delete process.env.PLT_ENV_FILE_VALUE
+
+  t.after(() => {
+    if (typeof original === 'string') {
+      process.env.PLT_ENV_FILE_VALUE = original
+    }
+  })
+
+  return root
+}
+
+async function injectEnvFileValue (app, id = 'echo') {
+  const { statusCode, payload } = await app.inject(id, { method: 'GET', url: '/' })
+  strictEqual(statusCode, 200)
+  return JSON.parse(payload)
+}
+
+async function startAndInjectEnvFileValue (t, app, id) {
+  t.after(() => app.close())
+  await app.start()
+
+  return injectEnvFileValue(app, id)
+}
+
+test('should load an application with its own .env file when the runtime has no env file', async t => {
+  const root = await prepareEnvFileApplications(t)
+  const app = await createRuntime(root)
+
+  deepStrictEqual(await startAndInjectEnvFileValue(t, app), {
+    configuration: 'from-application-env',
+    environment: 'from-application-env'
+  })
+})
+
+test('should load an application with the env file of the runtime over its own .env file', async t => {
+  const root = await prepareEnvFileApplications(t)
+  const app = await createRuntime(root, null, { envFile: join(root, 'given.env') })
+
+  deepStrictEqual(await startAndInjectEnvFileValue(t, app), {
+    configuration: 'from-given-env',
+    environment: 'from-given-env'
+  })
+})
+
+test('should not load any discovered .env file when the env file of the runtime does not define a variable', async t => {
+  const root = await prepareEnvFileApplications(t)
+  const app = await createRuntime(root, null, { envFile: join(root, 'empty.env') })
+
+  deepStrictEqual(await startAndInjectEnvFileValue(t, app), { configuration: null, environment: null })
+})
+
+test('should load a single application with the env file of the runtime', async t => {
+  const root = await prepareEnvFileApplications(t)
+  const app = await createRuntime(join(root, 'services/echo'), null, { envFile: join(root, 'empty.env') })
+
+  deepStrictEqual(await startAndInjectEnvFileValue(t, app), { configuration: null, environment: null })
+})
+
+test('should restart an application with the values of the env file of the runtime after the file is removed', async t => {
+  const root = await prepareEnvFileApplications(t)
+  const app = await createRuntime(root, null, { envFile: join(root, 'given.env') })
+
+  deepStrictEqual(await startAndInjectEnvFileValue(t, app), {
+    configuration: 'from-given-env',
+    environment: 'from-given-env'
+  })
+
+  // The new worker must neither need the file again nor fall back to the .env files of the folders
+  await rm(join(root, 'given.env'))
+  await app.restartApplication('echo')
+
+  deepStrictEqual(await injectEnvFileValue(app), { configuration: 'from-given-env', environment: 'from-given-env' })
+})

@@ -47,6 +47,20 @@ test("PlatformaticGlobal", () => {
   expect(platformatic.valkeyClients).type.toBe<Map<string, any>>()
 });
 
+test('shared cache and native cache module', () => {
+  expect(globals.getCache()).type.toBe<Promise<globals.WorkerCache>>()
+  expect(globals.getCache<string>()).type.toBe<Promise<globals.WorkerCache<string>>>()
+  expect(globals.getCache<string>({ throwOnMissing: false })).type.toBe<Promise<globals.WorkerCache<string> | undefined>>()
+  expect(globals.getCache).type.not.toBeCallableWith('users')
+  expect(globals.getCache).type.not.toBeCallableWith({ create: true })
+  expect(globals.getCacheModule()).type.toBe<typeof import('@platformatic/memoria')>()
+  expect(globals.getCacheModule({ throwOnMissing: false })).type.toBe<globals.CacheModule | undefined>()
+  expect(globals.getCacheModule({} as globals.GlobalGetterOptions)).type.toBe<globals.CacheModule | undefined>()
+  expect(globals.getCacheModule().createMemoryCache<string>()).type.toBe<import('@platformatic/memoria').Cache<string>>()
+  expect(globals.getCacheModule().createWorkerCache).type.toBe<typeof import('@platformatic/memoria').createWorkerCache>()
+  expect(globals.getCacheModule().createWorkerServer).type.toBe<typeof import('@platformatic/memoria').createWorkerServer>()
+})
+
 test("updateGlobals", () => {
   expect(globals.updateGlobals({ config: {} })).type.toBe<PlatformaticGlobal>()
   expect(globals.updateGlobals).type.toBeCallableWith({ logger: {} as Pino.Logger })
@@ -130,6 +144,14 @@ test("getters", () => {
   expect(globals.getITC().process('message', { ok: true })).type.toBe<Promise<any>>()
   expect(globals.getMessaging()).type.toBe<PlatformaticGlobal['messaging']>()
   expect(globals.getMessaging().send('app', 'message', {}, { affinity: 'key' })).type.toBe<Promise<any>>()
+  expect(globals.getMessaging().send('app', 'message', {}, { sanitize: false })).type.toBe<Promise<any>>()
+  expect(globals.getMessaging().send).type.not.toBeCallableWith('app', 'message', {}, { sanitize: 'no' })
+  expect(globals.getMessaging().notify('app', 'message', {}, { sanitize: false })).type.toBe<void>()
+  expect(globals.getMessaging().notify).type.not.toBeCallableWith('app', 'message', {}, { sanitize: 'no' })
+  expect(globals.getMessaging().handle('message', () => null, { sanitize: false })).type.toBe<void>()
+  expect(globals.getMessaging().handle({ message: () => null }, { sanitize: false })).type.toBe<void>()
+  expect(globals.getMessaging().handle).type.not.toBeCallableWith('message', () => null, { sanitize: 'no' })
+  expect(globals.getITC().handle('message', () => null, { sanitize: false })).type.toBe<void>()
   expect(globals.getMessaging().getWorkers()).type.toBe<Record<string, MessagingWorker[]>>()
   expect(globals.getMessaging().getWorkers('app')).type.toBe<MessagingWorker[]>()
   expect(globals.getMessaging().getWorkerForAffinity('app', 'key')).type.toBe<MessagingWorker | null>()
@@ -139,6 +161,7 @@ test("getters", () => {
   expect(globals.getSharedContext()).type.toBe<PlatformaticGlobal['sharedContext']>()
   expect(globals.getManagement()).type.toBe<Management>()
   expect(globals.getSendHealthSignal()).type.toBe<PlatformaticGlobal['sendHealthSignal']>()
+  expect(globals.getApplicationsHealth()).type.toBe<PlatformaticGlobal['applicationsHealth']>()
   expect(globals.getTracingReady()).type.toBe<PlatformaticGlobal['tracingReady']>()
   expect(globals.getTracerProvider()).type.toBe<PlatformaticGlobal['tracerProvider']>()
   expect(globals.getNotifyConfig()).type.toBe<PlatformaticGlobal['notifyConfig']>()

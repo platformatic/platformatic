@@ -55,7 +55,7 @@ async function mapperToGraphql (app, opts) {
       if (ignore[entity.singularName] === true) {
         continue
       }
-      relations.push(...entity.relations)
+      relations.push(...entity.relations.filter(relation => !relation.ignored))
       const meta = constructGraph(app, entity, graphOpts, ignore[entity.singularName] || {})
       metaMap.set(entity, meta)
     }

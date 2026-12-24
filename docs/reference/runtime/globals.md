@@ -176,8 +176,8 @@ The messaging API contains the following functions:
 
 | Function | Description |
 | --- | --- |
-| `handle(message, handler)` | Registers a handler for the specified message. |
-| `handle(handlers)` | Registers multiple handlers from an object where each key is the message name. |
+| `handle(message, handler, options?)` | Registers a handler for the specified message. |
+| `handle(handlers, options?)` | Registers multiple handlers from an object where each key is the message name. |
 | `send(application, message, data?, options?)` | Sends a message to one worker of an application and waits for the handler response. Workers are selected using a round-robin algorithm, unless `options.affinity` is set. |
 | `notify(application, message, data?, options?)` | Notifies all workers of an application and does not wait for a response. |
 | `getWorkers(application?)` | Returns the started workers of an application, or an object with the workers of every application when called without arguments. |
@@ -197,6 +197,29 @@ const { port1 } = new MessageChannel()
 
 await messaging.send('service', 'connect', { port: port1 }, { transferList: [port1] })
 ```
+
+#### Skipping sanitization
+
+Before posting a message, Watt walks the data to remove the values that can't be cloned. For large payloads, such as rows returned by a database, this walk is a measurable part of the cost of a message.
+
+When the data contains only cloneable values, set the `sanitize` option to `false` to post it as it is:
+
+- in the `send()` and `notify()` options, for the data being sent;
+- in the `handle()` options, for the values the handlers return. Errors thrown by the handlers are always sanitized.
+
+```js
+import { getMessaging } from '@platformatic/globals'
+
+const messaging = getMessaging()
+
+messaging.handle('query', async ({ sql }) => runQuery(sql), { sanitize: false })
+
+const rows = await messaging.send('database', 'query', { sql: 'SELECT 1' }, { sanitize: false })
+```
+
+If the data turns out to contain a value that can't be cloned, Watt sanitizes it and posts it again, so the message is still delivered.
+
+There is one difference for errors inside the data. When an `Error` has a function or symbol property, sanitizing turns it into a plain object that keeps its other properties, such as `code`. Posted as it is, the same error is cloned as an `Error`, which drops them. Leave sanitizing on for data that carries such errors.
 
 #### Worker affinity
 
@@ -284,7 +307,9 @@ sharedContext.update({ featureFlags: { checkout: true } })
 const currentContext = sharedContext.get()
 ```
 
-`sharedContext.update(contextUpdate, options?)` merges by default. Pass `{ overwrite: true }` to replace the current context.
+`sharedContext.update(contextUpdate, options?)` merges by default. Pass `{ overwrite: true }` to replace
+the application data. Top-level keys starting with `watt:` are reserved for internal applications
+and survive replacement. Writing a reserved key from a user application rejects the entire update.
 
 ## Health checks and lifecycle
 
@@ -293,6 +318,7 @@ const currentContext = sharedContext.get()
 | `getEvents(options?)` | Returns the application `PlatformaticEvents` event emitter. |
 | `registerCloseCallback(callback)` | Registers an asynchronous resource cleanup callback. |
 | `getSendHealthSignal(options?)` | Returns the function used to send a health signal from the application to the runtime. |
+| `getApplicationsHealth(options?)` | Returns the API used to read how busy another application of the runtime is. |
 | `setCustomHealthCheck(healthCheck)` | Sets a custom health check. |
 | `setCustomReadinessCheck(readinessCheck)` | Sets a custom readiness check. |
 
@@ -353,6 +379,33 @@ Health signals are objects with the following properties:
 | `description` | Optional signal description. |
 | `timestamp` | Optional signal timestamp. |
 
+### Applications health API
+
+`getApplicationsHealth()` gives an application the load of any application of the runtime, as measured by the runtime once per second. The runtime publishes it in memory shared with all the workers, so reading it is synchronous and exchanges no messages: it is cheap enough to be done for each request, and it keeps working when the event loop of the application being observed is blocked.
+
+```js
+import { getApplicationsHealth } from '@platformatic/globals'
+
+// Resolve the reader once, for instance when the application starts
+const readFrontendHealth = await getApplicationsHealth().getReader('frontend')
+
+export function isFrontendBusy () {
+  const health = readFrontendHealth()
+  return health !== null && health.workers > 0 && health.elu > 0.9
+}
+```
+
+`getReader(applicationId)` returns a promise of a function `(maxAge?) => health`. The function returns `null` when the runtime has not published anything in the last `maxAge` milliseconds (`5000` by default), which is also the case during the first couple of seconds after the reader is created, and always for an application the runtime does not know. Treat `null` as "unknown", not as "idle". Otherwise it returns an object with the following properties:
+
+| Property | Description |
+| --- | --- |
+| `elu` | Mean event loop utilization of the workers of the application over the last collection interval, between `0` and `1`. |
+| `maxELU` | Highest event loop utilization among the workers of the application, between `0` and `1`. |
+| `workers` | Number of workers the utilization was measured on. It is `0` when the application has no running workers, or none which has been running for more than one collection interval. |
+| `updatedAt` | When the runtime published the data, in milliseconds since the epoch. |
+
+This API is not available in applications started as a separate process with a custom command.
+
 ## Schema and connection metadata setters
 
 | Setter | Description |
@@ -371,6 +424,67 @@ import { setConnectionString, setOpenapiSchema } from '@platformatic/globals'
 setConnectionString('postgres://dbuser:dbpass@mydbhost/apidb')
 setOpenapiSchema(openapiSchema)
 ```
+
+## Application caches
+
+Enable [`cache`](./configuration.md#cache) to share one cache across all applications in
+one Watt runtime. Watt owns its configuration, server and lifecycle. Use namespaces to
+group entries within that cache.
+
+Each application worker opens a Memoria client on first use and reuses it until it closes.
+Closing a client releases that worker's connection. It does not delete the cache.
+A later `getCache()` call opens a new client to the same cache. References to the old
+client remain closed.
+
+- `await getCache(options?)` returns the shared cache's native Memoria `WorkerCache`.
+- `getCacheModule(options?)` synchronously returns the `@platformatic/memoria` module loaded
+  by Watt in that application worker, including its factories, classes and other exports.
+  It is available even when the shared cache is disabled. The application does not need
+  a separate Memoria dependency.
+
+When the shared cache is disabled, `getCache()` rejects with `PLT_GLOBALS_CACHES_DISABLED`.
+Use `await getCache({ throwOnMissing: false })` to receive `undefined` instead.
+Connection errors still reject. Outside a Watt application worker, `getCacheModule()` throws
+`PLT_GLOBALS_MISSING_FIELD` unless `{ throwOnMissing: false }` is passed.
+
+### Manually created caches
+
+Use the native module for caches that the application manages itself:
+
+```js
+import { getCacheModule, registerCloseCallback } from '@platformatic/globals'
+
+const { createMemoryCache } = getCacheModule()
+const local = createMemoryCache({ ttl: 300000 })
+registerCloseCallback(local)
+```
+
+This uses Watt's resolved Memoria module, not an independently installed copy.
+Each worker has its own module instance and its own local memory caches.
+Manual caches are not registered with Watt or restored by its cache worker.
+The application owns their settings and cleanup. To share them explicitly, use
+Memoria's `createWorkerServer()` and `createWorkerCache()` APIs, or the optional Valkey
+adapter. `getCacheModule()` exposes the core module, not `@platformatic/memoria-valkey`.
+
+### Cache entries
+
+`await cache.get(key)` returns an entry with a `value` property, or `undefined` on a miss.
+`await cache.set(key, value)` writes an entry. Replacing or deleting an entry invalidates
+its descendants. Use `cache.namespace(name)` for a view of the same cache and
+`namespace.ref(key)` to declare dependencies across namespaces.
+
+### Cache worker recovery
+
+After a cache worker crash, Watt recreates its single cache from configuration.
+In-memory entries are lost.
+The first client connection does not retry. During reconnection, operations reject with
+`MEMORIA_DISCONNECTED` and are not replayed.
+Existing clients resolve the replacement worker and retry up to ten times, waiting one
+second before each attempt. Permanent reconnection failures cause the application worker
+to exit and Watt applies its restart policy.
+
+See [Share a product cache between Watt applications](../../guides/cache-application-data.md)
+for an example of reading and invalidating entries from different applications.
 
 ## HTTP cache and client metrics
 

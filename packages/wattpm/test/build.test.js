@@ -81,3 +81,59 @@ test('build - should build with custom env file', async t => {
 
   ok(existsSync(resolve(applicationDir, 'dist/index.js')))
 })
+
+// The output folder of the build comes from a variable that a .env file above the application sets. The command
+// inherits the variables of the test process, which would win over every env file: the variable is removed for the
+// duration of the test and restored afterwards.
+async function prepareBuildWithDiscoveredEnvFile (t) {
+  const { root: buildDir } = await prepareRuntime(t, 'build', false, null)
+  const applicationDir = resolve(buildDir, 'web/main')
+
+  await writeFile(
+    resolve(applicationDir, 'watt.config.mjs'),
+    `export default {
+  module: '@platformatic/node',
+  application: {
+    commands: {
+      build: \`npm run build -- --outDir dist\${process.env.PLT_BUILD_OUTPUT_SUFFIX ?? ''}\`
+    }
+  }
+}
+`,
+    'utf8'
+  )
+  await writeFile(resolve(buildDir, '.env'), 'PLT_BUILD_OUTPUT_SUFFIX=-from-discovered-env', 'utf8')
+  await writeFile(resolve(buildDir, 'custom-build.env'), 'BUILD_CUSTOM_VAR=from_custom_build', 'utf8')
+
+  const originalSuffix = process.env.PLT_BUILD_OUTPUT_SUFFIX
+  delete process.env.PLT_BUILD_OUTPUT_SUFFIX
+
+  t.after(async () => {
+    if (typeof originalSuffix === 'string') {
+      process.env.PLT_BUILD_OUTPUT_SUFFIX = originalSuffix
+    }
+
+    await safeRemove(resolve(applicationDir, 'dist'))
+    await safeRemove(resolve(applicationDir, 'dist-from-discovered-env'))
+  })
+
+  return { buildDir, applicationDir }
+}
+
+test('build - should resolve the configuration of an application with a discovered .env file', async t => {
+  const { buildDir, applicationDir } = await prepareBuildWithDiscoveredEnvFile(t)
+
+  await wattpm('build', buildDir, { timeout: 60_000 })
+
+  ok(existsSync(resolve(applicationDir, 'dist-from-discovered-env/index.js')))
+  ok(!existsSync(resolve(applicationDir, 'dist')))
+})
+
+test('build - should not resolve the configuration of an application from a discovered .env file with a custom env file', async t => {
+  const { buildDir, applicationDir } = await prepareBuildWithDiscoveredEnvFile(t)
+
+  await wattpm('build', buildDir, '--env', resolve(buildDir, 'custom-build.env'), { timeout: 60_000 })
+
+  ok(existsSync(resolve(applicationDir, 'dist/index.js')))
+  ok(!existsSync(resolve(applicationDir, 'dist-from-discovered-env')))
+})

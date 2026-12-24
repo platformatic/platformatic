@@ -155,7 +155,7 @@ test('update - should update version in package.json files', async t => {
 
   deepStrictEqual(mainPackageJson.dependencies, {
     '@platformatic/node': '^3.67.0',
-    '@platformatic/remix': '~2.5.5',
+    '@platformatic/remix': '~2.5.0',
     '@platformatic/db': '~1.15.1',
     '@platformatic/vite': '3.67.0'
   })
@@ -218,7 +218,7 @@ test('update - scopes to the application when executed inside its folder', async
 
   deepStrictEqual(mainPackageJson.dependencies, {
     '@platformatic/node': '^3.67.0',
-    '@platformatic/remix': '~2.5.5',
+    '@platformatic/remix': '~2.5.0',
     '@platformatic/db': '~1.15.1',
     '@platformatic/vite': '3.67.0'
   })
@@ -262,7 +262,7 @@ test('update - should work when loaded from an application file', async t => {
 
   deepStrictEqual(mainPackageJson.dependencies, {
     '@platformatic/node': '^3.67.0',
-    '@platformatic/remix': '~2.5.5',
+    '@platformatic/remix': '~2.5.0',
     '@platformatic/db': '~1.15.1',
     '@platformatic/vite': '3.67.0'
   })

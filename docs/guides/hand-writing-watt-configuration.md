@@ -113,7 +113,7 @@ where `<version>` is the version of the installed package. The runtime root is p
 | HTTP service | `@platformatic/service` | `…/@platformatic/service/<version>.json` |
 | Database app | `@platformatic/db` | `…/@platformatic/db/<version>.json` |
 | API gateway | `@platformatic/gateway` | `…/@platformatic/gateway/<version>.json` |
-| Vite / Astro / Next.js / Nuxt / Remix / React Router / TanStack / NestJS / Nitro | `@platformatic/<framework>` | `…/@platformatic/<framework>/<version>.json` |
+| Vite / Astro / Next.js / Nuxt / React Router / TanStack / NestJS / Nitro | `@platformatic/<framework>` | `…/@platformatic/<framework>/<version>.json` |
 
 To read a schema programmatically — to build your own validator or generate documentation — import it from the package's light `/schema` subpath, which carries the schema without pulling in the capability's implementation:
 

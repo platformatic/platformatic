@@ -44,7 +44,7 @@ Watt provides a comprehensive set of capabilities:
 - **Database APIs** - Auto-generated REST and GraphQL endpoints from SQL databases (Platformatic DB)
 - **HTTP Applications** - Custom application logic and APIs built on Fastify
 - **API Gateways** - Aggregate multiple applications into unified endpoints
-- **Framework Integration** - [Astro, Next.js, Nitro, Nuxt, React Router, Remix, TanStack Start, Vite and NestJS](/docs/guides/frameworks)
+- **Framework Integration** - [Astro, Next.js, Nitro, Nuxt, React Router, TanStack Start, Vite and NestJS](/docs/guides/frameworks)
 - **Microservice Orchestration** - Multi-application deployments as single units
 - **Built-in Authorization** - Role-based access control and JWT authentication
 - **Real-time Features** - WebSocket and GraphQL subscriptions

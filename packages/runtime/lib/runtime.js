@@ -22,11 +22,12 @@ import fastify from 'fastify'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter, once } from 'node:events'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { STATUS_CODES } from 'node:http'
 import { createRequire } from 'node:module'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
+import { getAssetKeys, isSea } from 'node:sea'
 import { Readable } from 'node:stream'
 import { finished } from 'node:stream/promises'
 import { setImmediate as immediate, setTimeout as sleep } from 'node:timers/promises'
@@ -66,9 +67,11 @@ import { startManagementApi } from './management-api.js'
 import { createManagementHandlers } from './management-handlers.js'
 import { OpenTelemetryMetricsForwarder } from './opentelemetry-metrics.js'
 import { createChannelCreationHook, createTargetPermissionHook } from './policies.js'
+import { createTargetSelector } from './routing.js'
 import { PredictiveWorkersScaler } from './predictive-worker-scaler.js'
 import { startHealthProbesServer, startPrometheusServer } from './prom-server.js'
 import { startScheduler } from './scheduler.js'
+import { SharedHealthWriter } from './shared-health.js'
 import { createSharedStore } from './shared-http-cache.js'
 import { topologicalLevels, topologicalSort } from './utils.js'
 import { version } from './version.js'
@@ -224,6 +227,9 @@ function frozenSnapshot (value, seen = new Map()) {
   return Object.freeze(copy)
 }
 
+// Only runtime-owned code supplies these descriptors, never the application configuration.
+export const kInternalApplications = Symbol('plt.runtime.internalApplications')
+
 export class Runtime extends EventEmitter {
   logger
   error
@@ -234,6 +240,7 @@ export class Runtime extends EventEmitter {
 
   #status // starting, started, stopping, stopped, closed
   #root
+  #seaPreload
   #config
   #env
   #pinoLevelKey
@@ -242,6 +249,7 @@ export class Runtime extends EventEmitter {
   #pinoCustomizedKeys
   #context
   #sharedContext
+  #sharedHealth
   #isProduction
   #concurrency
 
@@ -268,6 +276,7 @@ export class Runtime extends EventEmitter {
 
   #applicationsConfigsPatches
   #applications
+  #internalApplications
   #applicationRestartCounts
   #workers
   #workersBroadcastChannel
@@ -308,6 +317,21 @@ export class Runtime extends EventEmitter {
     this.#isProduction = this.#context.isProduction ?? this.#context.production ?? false
     this.#concurrency = Math.max(1, config.startupConcurrency ?? this.#context.concurrency ?? DEFAULT_CONCURRENCY)
     this.#applications = new Map()
+    this.#internalApplications = new Map()
+    if (!this.#context.build) {
+      if (config.cache) {
+        this.#addInternalApplication({
+          id: 'cache',
+          module: join(import.meta.dirname, 'cache-capability.js'),
+          config: { cache: config.cache }
+        })
+      }
+
+      for (const application of this.#context[kInternalApplications] ?? []) {
+        this.#addInternalApplication(application)
+      }
+    }
+
     this.#applicationRestartCounts = new Map()
     this.#workers = new RoundRobinMap()
     this.#channelCreationHook = createChannelCreationHook(this.#config)
@@ -339,6 +363,7 @@ export class Runtime extends EventEmitter {
       invalidateHttpCache: this.invalidateHttpCache.bind(this),
       updateSharedContext: this.updateSharedContext.bind(this),
       getSharedContext: this.getSharedContext.bind(this),
+      getApplicationHealthSlot: this.#getApplicationHealthSlot.bind(this),
       sendHealthSignals: this.#processHealthSignals.bind(this)
     }
     this.#reservedITCHandlerNames = new Set(Object.keys(this.#workerITCHandlers))
@@ -357,6 +382,7 @@ export class Runtime extends EventEmitter {
     this.#lastOverloadProfiles = new Map()
     this.#servingStates = new Map()
     this.#sharedContext = {}
+    this.#sharedHealth = new SharedHealthWriter()
 
     /*
       `PLT_DEV` and `PLT_ENVIRONMENT` are no longer injected here: an application branches on
@@ -392,9 +418,11 @@ export class Runtime extends EventEmitter {
       collectProcessMetrics(this.#processMetricsRegistry)
     }
 
+    await this.#setupSeaPreload()
+
     // Create the logger before the management API, the extensions and the health/metrics servers
     // so that all of them can use it.
-    const [logger, destination, context] = await createLogger(config)
+    const [logger, destination, context] = await createLogger(config, this.#seaPreload?.execArgv)
     this.logger = logger
     this.#loggerDestination = destination
     this.#loggerContext = context
@@ -432,7 +460,8 @@ export class Runtime extends EventEmitter {
       domain: '.plt.local',
       connectTimeout: this.#config.applicationTimeout,
       bootstrapTimeout: this.#config.applicationTimeout,
-      allowTarget: createTargetPermissionHook(this.#config)
+      allowTarget: createTargetPermissionHook(this.#config),
+      selectTarget: createTargetSelector(this.#config.loadBalancing)
     })
     await this.#meshInterceptor.ready
 
@@ -459,6 +488,7 @@ export class Runtime extends EventEmitter {
       // Dynamic applications started by an extension are excluded from the normal startup pass.
       const configuredApplications = this.getApplicationsIds()
 
+      await this.#startInternalApplications()
       await startExtensions(this.#extensions)
 
       const applicationsToStart = configuredApplications.filter(id => !this.#isApplicationStarted(id))
@@ -550,6 +580,7 @@ export class Runtime extends EventEmitter {
     await stopExtensions(this.#extensions, this.logger)
 
     await this.stopApplications(this.getApplicationsIds(), silent)
+    await this.#stopInternalApplications()
 
     await this.#meshInterceptor?.close()
     this.#meshCoordinator?.destroy()
@@ -637,6 +668,7 @@ export class Runtime extends EventEmitter {
       }
     }
 
+    await this.#closeSeaPreload()
     this.#updateStatus('closed')
   }
 
@@ -697,6 +729,10 @@ export class Runtime extends EventEmitter {
   }
 
   emitAndNotify (event, ...payload) {
+    if (event.startsWith('application:worker:') && this.#internalApplications.has(payload[0]?.application)) {
+      return false
+    }
+
     for (const worker of this.#workers.values()) {
       worker[kITC].notify('runtime:event', { event, payload })
     }
@@ -721,6 +757,12 @@ export class Runtime extends EventEmitter {
   }
 
   async addApplications (applications, start = false) {
+    for (const { id } of applications) {
+      if (this.#internalApplications.has(id)) {
+        throw new InvalidArgumentError(`Application ID "${id}" is reserved`)
+      }
+    }
+
     const setupInvocations = []
     const toStart = []
     for (const application of applications) {
@@ -1506,7 +1548,7 @@ export class Runtime extends EventEmitter {
       }
 
       const promises = []
-      for (const worker of this.#workers.values()) {
+      for (const worker of this.#applicationWorkers()) {
         if (worker[kWorkerStatus] === 'started') {
           promises.push(
             sendViaITC(worker, 'updateMetricsConfig', metricsConfig).catch(err => {
@@ -1638,15 +1680,27 @@ export class Runtime extends EventEmitter {
   }
 
   async updateSharedContext (options = {}) {
-    const { context, overwrite = false } = options
+    const { context, overwrite = false, internalApplicationId } = options
 
-    const sharedContext = overwrite ? {} : this.#sharedContext
+    for (const key of Object.keys(context ?? {})) {
+      if (key.startsWith('watt:') && key !== internalApplicationId) {
+        throw new InvalidArgumentError(`Shared context key "${key}" is reserved`)
+      }
+    }
+
+    // Internal applications need their recovery state even when public context is replaced.
+    const sharedContext = overwrite
+      ? Object.fromEntries(Object.entries(this.#sharedContext).filter(([key]) => key.startsWith('watt:')))
+      : this.#sharedContext
     Object.assign(sharedContext, context)
-
     this.#sharedContext = sharedContext
 
     const promises = []
     for (const worker of this.#workers.values()) {
+      if (internalApplicationId && worker[kApplicationId] !== internalApplicationId) {
+        continue
+      }
+
       promises.push(sendViaITC(worker, 'setSharedContext', sharedContext))
     }
 
@@ -2053,7 +2107,7 @@ export class Runtime extends EventEmitter {
   async #collectWorkersMetrics () {
     const workers = []
 
-    for (const worker of this.#workers.values()) {
+    for (const worker of this.#applicationWorkers()) {
       const entry = { key: worker, applicationId: worker[kApplicationId], metrics: null }
       workers.push(entry)
 
@@ -2182,6 +2236,10 @@ export class Runtime extends EventEmitter {
   }
 
   #incrementApplicationRestartCount (applicationId) {
+    if (this.#internalApplications.has(applicationId)) {
+      return
+    }
+
     this.#applicationRestartCounts.set(applicationId, (this.#applicationRestartCounts.get(applicationId) ?? 0) + 1)
   }
 
@@ -2282,6 +2340,10 @@ export class Runtime extends EventEmitter {
   }
 
   async getApplicationResourcesInfo (id) {
+    if (!this.#applications.has(id)) {
+      throw new ApplicationNotFoundError(id, this.getApplicationsIds().join(', '))
+    }
+
     const workers = this.#replicas.get(id)?.length ?? 0
     // Use round-robin to get any available worker instead of assuming index 0 exists
     const worker = await this.#getWorkerByIdOrNext(id, null, false, false)
@@ -2505,7 +2567,8 @@ export class Runtime extends EventEmitter {
   async getWorkers (includeRaw = false) {
     const status = {}
 
-    for (const [key, worker] of this.#workers.entries()) {
+    for (const worker of this.#applicationWorkers()) {
+      const key = worker[kFullId]
       const [application, index] = key.split(':')
 
       status[key] = {
@@ -2664,6 +2727,68 @@ export class Runtime extends EventEmitter {
     await this.closeAndThrow(new RuntimeAbortedError())
   }
 
+  #getInternalApplicationId (name) {
+    // User IDs are DNS labels, so the colon keeps internal IDs outside their namespace.
+    if (typeof name !== 'string' || !name || name.includes(':') || name.includes('/')) {
+      throw new InvalidArgumentError(`Invalid internal application "${name}"`)
+    }
+
+    return `watt:${name}`
+  }
+
+  #addInternalApplication ({ id: name, module, config = {} }) {
+    const id = this.#getInternalApplicationId(name)
+    if (this.#internalApplications.has(id)) {
+      throw new InvalidArgumentError(`Duplicate internal application "${id}"`)
+    }
+
+    if (typeof module !== 'string' || !isAbsolute(module)) {
+      throw new InvalidArgumentError(`Expected an absolute module path for internal application "${id}"`)
+    }
+
+    this.#internalApplications.set(id, {
+      id,
+      module,
+      path: dirname(module),
+      resolvedConfig: config,
+      workers: { static: 1, dynamic: false },
+      reuseTcpPorts: false,
+      skipTracingHooks: true,
+      tracing: { enabled: false }
+    })
+  }
+
+  async #startInternalApplications () {
+    for (const [id, application] of this.#internalApplications) {
+      if (this.#replicas.get(id)?.length) {
+        continue
+      }
+
+      await this.#setupApplication(application)
+      await this.#startWorker(this.#config, application, 1, id, 0, true)
+    }
+  }
+
+  async #stopInternalApplications () {
+    for (const id of this.#internalApplications.keys()) {
+      // Cancel any pending refill or replacement before stopping the single replica.
+      const replica = this.#replicas.get(id)?.[0]
+      if (replica) {
+        await this.#detachReplica(id, replica)
+      }
+
+      for (const worker of this.#workers.getAll(id)) {
+        if (worker[kWorkerStatus] !== 'exited') {
+          await this.#stopWorker(1, id, worker[kWorkerId], true, worker, [])
+        }
+      }
+    }
+  }
+
+  #applicationWorkers () {
+    return this.#workers.values().filter(worker => !this.#internalApplications.has(worker[kApplicationId]))
+  }
+
   async #setupApplication (applicationConfig) {
     if (this.#status === 'stopping' || this.#status === 'closed') {
       return
@@ -2734,8 +2859,41 @@ export class Runtime extends EventEmitter {
     // Initialize the next worker index counter (next index starts after initial workers)
     this.#nextWorkerIndex.set(id, workers)
 
-    await this.#dynamicWorkersScaler?.add(applicationConfig)
-    this.emitAndNotify('application:init', id)
+    if (!this.#internalApplications.has(id)) {
+      await this.#dynamicWorkersScaler?.add(applicationConfig)
+      this.emitAndNotify('application:init', id)
+    }
+  }
+
+  async #setupSeaPreload () {
+    if (!isSea() || !getAssetKeys().some(key => key === 'node:sea:vfs.zip' || key === 'bin/cli.js')) {
+      return
+    }
+
+    // Transport and application workers need the same file before they can mount the SEA VFS.
+    const source = await readFile(new URL('./sea.js', import.meta.url))
+    const directory = await mkdtemp(join(tmpdir(), 'watt-sea-'))
+    const file = join(directory, 'sea.mjs')
+    const url = pathToFileURL(file)
+    url.searchParams.set('worker', kWorkerFile)
+    // Workers with explicit execArgv do not inherit the SEA warning settings.
+    const execArgv = process.execArgv.filter(arg => arg.startsWith('--disable-warning='))
+    execArgv.push('--experimental-vfs', '--import', url.href)
+    this.#seaPreload = { directory, url, execArgv }
+    await writeFile(file, source)
+  }
+
+  async #closeSeaPreload () {
+    if (this.#seaPreload) {
+      await rm(this.#seaPreload.directory, { recursive: true, force: true })
+      this.#seaPreload = null
+    }
+  }
+
+  #addSeaTelemetryHook (execArgv, hookUrl) {
+    const preload = new URL(this.#seaPreload.url)
+    preload.searchParams.set('hook', hookUrl.href)
+    execArgv.push('--import', preload.href)
   }
 
   // Adds a replica to the application (see the #replicas field) and sets up its worker.
@@ -2809,7 +2967,7 @@ export class Runtime extends EventEmitter {
     const health = deepmerge(config.health ?? {}, applicationConfig.health ?? {})
 
     // A copy, since the options below are appended each time a worker of the application is set up
-    const execArgv = [...(applicationConfig.execArgv ?? [])]
+    const execArgv = [...(this.#seaPreload?.execArgv ?? []), ...(applicationConfig.execArgv ?? [])]
 
     if (!applicationConfig.skipTracingHooks && config.tracing && config.tracing.enabled !== false) {
       const require = createRequire(import.meta.url)
@@ -2819,7 +2977,11 @@ export class Runtime extends EventEmitter {
 
       // We need the following because otherwise some open telemetry instrumentations won't work with ESM (like express)
       // see: https://github.com/open-telemetry/opentelemetry-js/blob/main/doc/esm-support.md#instrumentation-hook-required-for-esm
-      execArgv.push('--import', `data:text/javascript, import { register } from 'node:module'; register('${hookUrl}')`)
+      if (this.#seaPreload) {
+        this.#addSeaTelemetryHook(execArgv, hookUrl)
+      } else {
+        execArgv.push('--import', `data:text/javascript, import { register } from 'node:module'; register('${hookUrl}')`)
+      }
       execArgv.push('--import', pathToFileURL(openTelemetrySetupPath))
     }
 
@@ -2864,10 +3026,14 @@ export class Runtime extends EventEmitter {
     const maxYoungGenerationSizeMb = maxYoungGeneration ? Math.floor(maxYoungGeneration / (1024 * 1024)) : undefined
     const codeRangeSizeMb = codeRangeSize ? Math.floor(codeRangeSize / (1024 * 1024)) : undefined
 
-    const workerConfig = { ...config, preload }
+    const internal = this.#internalApplications.has(applicationId)
+    const workerConfig = internal
+      ? { ...config, preload: [], watch: false, metrics: false, tracing: false, compileCache: false, basePath: null }
+      : { ...config, preload }
 
     const worker = new Worker(kWorkerFile, {
       workerData: {
+        internal,
         config: workerConfig,
         meshId: this.#meshId,
         applicationConfig: {
@@ -2887,7 +3053,9 @@ export class Runtime extends EventEmitter {
           codeRangeSizeMb
         },
         inspectorOptions,
-        dirname: this.#root
+        dirname: this.#root,
+        // Where the main thread publishes the load of the applications, see shared-health.js
+        sharedHealth: this.#sharedHealth.buffer
       },
       argv: applicationConfig.arguments,
       execArgv,
@@ -2946,7 +3114,8 @@ export class Runtime extends EventEmitter {
 
         // Refill the replica of the worker if it was started. Workers which were not serving a replica anymore
         // (i.e. being retired after a restart) are not replaced, and a replica being replaced gets the replacement.
-        if (started && this.#status === 'started' && replica && replica.pending !== 'replace') {
+        const running = this.#status === 'started' || (internal && this.#status === 'starting')
+        if (started && running && replica && replica.pending !== 'replace') {
           if (restartOnError > 0) {
             if (restartOnError < IMMEDIATE_RESTART_MAX_THRESHOLD) {
               this.logger.warn(`The ${errorLabel} is being restarted ...`)
@@ -3014,6 +3183,10 @@ export class Runtime extends EventEmitter {
     // Forward events from the worker
     // Do not use emitAndNotify here since we don't want to forward unknown events
     worker[kITC].on('event', ({ event, payload }) => {
+      if (internal) {
+        return
+      }
+
       if (event === 'serverOptions') {
         worker[kWorkerServerOptions] = payload[0]
       }
@@ -3197,7 +3370,7 @@ export class Runtime extends EventEmitter {
 
     // Only activate watch for the first instance. Replacement workers get unique
     // indices, so preserve the listener when replacing a single-worker app.
-    if (index === 0 || workersCount === 1) {
+    if (!internal && (index === 0 || workersCount === 1)) {
       // Handle applications changes
       // This is not purposely activated on when this.#config.watch === true
       // so that applications can eventually manually trigger a restart. This mechanism is current
@@ -3238,6 +3411,13 @@ export class Runtime extends EventEmitter {
         throw error
       }
 
+      // The runtime was stopped or closed while the worker was being initialized (and exited because of that):
+      // do not spawn a new worker, as nobody would ever stop it and it would keep the process alive.
+      if (this.#isStoppingOrStopped()) {
+        this.#workers.delete(workerId)
+        throw e
+      }
+
       if (e.code !== 'PLT_RUNTIME_APPLICATION_WORKER_EXIT') {
         this.logger.error(
           { err: ensureLoggableError(e) },
@@ -3265,15 +3445,26 @@ export class Runtime extends EventEmitter {
     return worker
   }
 
+  #isStoppingOrStopped () {
+    return (
+      this.#status === 'stopping' ||
+      this.#status === 'stopped' ||
+      this.#status === 'closing' ||
+      this.#status === 'closed'
+    )
+  }
+
   #startHealthMetricsCollectionIfNeeded () {
     if (this.#healthMetricsCollectionActive || this.#status !== 'started') {
       return
     }
 
     // Need health metrics if dynamic workers scaler exists (for vertical scaling),
-    // if an extension subscribed to them, if any worker has health checks enabled
-    // or if any worker runs ELU-gated continuous profiling
-    let needsHealthMetrics = !!this.#dynamicWorkersScaler || this.#extensionsWantHealthMetrics
+    // if an extension subscribed to them, if a worker asked for the shared health of
+    // an application, if any worker has health checks enabled or if any worker runs
+    // ELU-gated continuous profiling
+    let needsHealthMetrics =
+      !!this.#dynamicWorkersScaler || this.#extensionsWantHealthMetrics || this.#sharedHealth.size > 0
 
     if (!needsHealthMetrics) {
       for (const worker of this.#workers.values()) {
@@ -3304,6 +3495,12 @@ export class Runtime extends EventEmitter {
         return
       }
 
+      // The event loop utilization of the workers of each application, to be
+      // published in the shared health once all of them have been collected.
+      // Nothing is gathered when no application has a slot: one requested while
+      // this collection is in flight is published by the next one.
+      const applicationsELU = this.#sharedHealth.size > 0 ? new Map() : null
+
       // Collect health from all workers in parallel so that a slow ITC
       // round-trip (e.g. subprocess timeout) does not block every other worker.
       const pending = []
@@ -3332,7 +3529,9 @@ export class Runtime extends EventEmitter {
           // We use emit instead of emitAndNotify to avoid sending a postMessages
           // to each workers even if they are not interested in health metrics.
           // No one of the known capabilities use this event yet.
-          this.emit('application:worker:health:metrics', {
+          // Keep the samples used by supervision local to the worker for internal applications.
+          const emitter = this.#internalApplications.has(id) ? worker : this
+          emitter.emit('application:worker:health:metrics', {
             id: worker[kId],
             application: id,
             worker: index,
@@ -3340,16 +3539,29 @@ export class Runtime extends EventEmitter {
             healthSignals
           })
 
-          // Drive the ELU gating of the continuous profiler. The first sample
-          // is skipped as it reports the utilization since the thread started
-          // rather than over the last collection interval.
+          // The first sample is skipped below as it reports the utilization since
+          // the thread started rather than over the last collection interval.
           if (health && previousELU != null) {
+            // Drive the ELU gating of the continuous profiler.
             this.#applyProfilingELUGates(worker, health.elu)
+
+            if (applicationsELU) {
+              const applicationELU = applicationsELU.get(id)
+              if (applicationELU) {
+                applicationELU.push(health.elu)
+              } else {
+                applicationsELU.set(id, [health.elu])
+              }
+            }
           }
         })())
       }
 
       await Promise.allSettled(pending)
+
+      if (applicationsELU) {
+        this.#publishSharedHealth(applicationsELU)
+      }
 
       // Reschedule the next check. We are not using .refresh() because it's more
       // expensive (weird).
@@ -3358,6 +3570,43 @@ export class Runtime extends EventEmitter {
 
     // Start the collection
     this.#healthMetricsTimer = setTimeout(collectHealthMetrics, 1000).unref()
+  }
+
+  // Publishes the load of the applications somebody asked for, see shared-health.js.
+  // An application without any measured worker is published with no workers, which
+  // tells the readers apart "nothing is running" from "the data is stale".
+  #publishSharedHealth (applicationsELU) {
+    for (const applicationId of this.#sharedHealth.applications()) {
+      const values = applicationsELU.get(applicationId)
+
+      if (!values) {
+        this.#sharedHealth.write(applicationId, { elu: 0, maxELU: 0, workers: 0 })
+        continue
+      }
+
+      let sum = 0
+      let max = 0
+      for (const value of values) {
+        sum += value
+        if (value > max) {
+          max = value
+        }
+      }
+
+      this.#sharedHealth.write(applicationId, { elu: sum / values.length, maxELU: max, workers: values.length })
+    }
+  }
+
+  // Assigns the slot where the load of an application is published and makes sure that
+  // the health metrics are being collected, as nothing else might need them.
+  #getApplicationHealthSlot (applicationId) {
+    if (!this.#applications.has(applicationId)) {
+      return -1
+    }
+
+    const slot = this.#sharedHealth.getSlot(applicationId)
+    this.#startHealthMetricsCollectionIfNeeded()
+    return slot
   }
 
   // Drive the ELU gating of the continuous profiler from the main thread.
@@ -3411,13 +3660,14 @@ export class Runtime extends EventEmitter {
   }
 
   #setupHealthCheck (config, applicationConfig, workersCount, id, index, worker, errorLabel) {
+    const emitter = this.#internalApplications.has(id) ? worker : this
     let healthMetricsListener = null
 
     // Clear the timeout and listener when exiting
     worker.on('exit', () => {
       clearTimeout(worker[kHealthCheckTimer])
       if (healthMetricsListener) {
-        this.removeListener('application:worker:health:metrics', healthMetricsListener)
+        emitter.removeListener('application:worker:health:metrics', healthMetricsListener)
       }
     })
 
@@ -3476,7 +3726,7 @@ export class Runtime extends EventEmitter {
       }
     }
 
-    this.on('application:worker:health:metrics', healthMetricsListener)
+    emitter.on('application:worker:health:metrics', healthMetricsListener)
 
     let unhealthyChecks = 0
 
@@ -3502,7 +3752,7 @@ export class Runtime extends EventEmitter {
             `Unhealthy check ${unhealthyChecks}/${maxUnhealthyChecks}.`
         )
 
-        this.emit('application:worker:health', {
+        emitter.emit('application:worker:health', {
           id: worker[kId],
           application: id,
           worker: index,
@@ -3544,7 +3794,7 @@ export class Runtime extends EventEmitter {
       const unhealthy =
         health.elu > maxELU || memoryUsage > maxHeapUsed || eventLoopDelayExceeded || eventLoopDelayP99Exceeded
 
-      this.emit('application:worker:health', {
+      emitter.emit('application:worker:health', {
         id: worker[kId],
         application: id,
         worker: index,
@@ -3655,9 +3905,12 @@ export class Runtime extends EventEmitter {
     this.emitAndNotify('application:worker:starting', eventPayload)
 
     try {
+      // A new worker missed earlier broadcasts. Deliver the current routes before its start hook runs.
+      const routes = this.#internalApplications.size > 0 ? this.#getMessagingWorkers() : undefined
+      const start = sendViaITC(worker, 'start', routes)
       let workerStartResult
       if (config.startTimeout > 0) {
-        workerStartResult = await executeWithTimeout(sendViaITC(worker, 'start'), config.startTimeout)
+        workerStartResult = await executeWithTimeout(start, config.startTimeout)
 
         if (workerStartResult === kTimeout) {
           this.emitAndNotify('application:worker:startTimeout', eventPayload)
@@ -3666,7 +3919,7 @@ export class Runtime extends EventEmitter {
           throw new ApplicationStartTimeoutError(id, config.startTimeout)
         }
       } else {
-        workerStartResult = await sendViaITC(worker, 'start')
+        workerStartResult = await start
       }
 
       await this.#avoidOutOfOrderThreadLogs()
@@ -4204,8 +4457,8 @@ export class Runtime extends EventEmitter {
 
       newWorker?.terminate?.()
 
-      // The replica was removed in the meanwhile, the new worker was meant to be discarded anyway
-      if (signal.aborted) {
+      // The replica was removed or the runtime was stopped in the meanwhile, the new worker was meant to be discarded anyway
+      if (signal.aborted || this.#isStoppingOrStopped()) {
         return
       }
 
@@ -4353,7 +4606,7 @@ export class Runtime extends EventEmitter {
     const applicationsIds = this.getApplicationsIds()
 
     if (!worker) {
-      if (!mustExist && applicationsIds.includes(applicationId)) {
+      if (!mustExist && (applicationsIds.includes(applicationId) || this.#internalApplications.has(applicationId))) {
         return null
       }
 
@@ -4395,7 +4648,7 @@ export class Runtime extends EventEmitter {
     this.#workersBroadcastChannel = new BroadcastChannel(kWorkersBroadcast)
   }
 
-  async #broadcastWorkers () {
+  #getMessagingWorkers () {
     const workers = new Map()
 
     // Create the list of workers
@@ -4415,13 +4668,18 @@ export class Runtime extends EventEmitter {
       applicationWorkers.push({
         id: worker[kId],
         application: worker[kApplicationId],
+        ...(this.#internalApplications.has(application) && { internal: true }),
         worker: worker[kWorkerId],
         thread: worker.threadId
       })
     }
 
+    return workers
+  }
+
+  async #broadcastWorkers () {
     try {
-      this.#workersBroadcastChannel.postMessage(workers)
+      this.#workersBroadcastChannel.postMessage(this.#getMessagingWorkers())
     } catch (err) {
       this.logger?.error({ err }, 'Error when broadcasting workers')
     }
@@ -5338,7 +5596,7 @@ export class Runtime extends EventEmitter {
         const matched = target.match(/^(.+):(\d+)$/)
 
         if (matched) {
-          const worker = await this.#getWorkerByIdOrNext(matched[1], matched[2])
+          const worker = await this.#getApplicationById(target)
           worker[kITC].notify(name, payload)
           return
         }

@@ -277,6 +277,22 @@ export default createDbConfig({
   })
   ```
 
+  With [`ignoreRelationColumns`](#db), set `countIgnoredRelations` to `false` to give the plain name to the reverse route of a table that holds more than one relation to the parent and keeps exactly one once the ignored relations are left out. By default an ignored relation still counts when a reverse route is named, so the other routes keep the paths they have without the option: with `org_id` ignored in the example of `ignoreRelationColumns`, `posts` keeps one navigated relation to `authors` and its reverse route stays `/authors/{id}/postAuthorId`. With `countIgnoredRelations: false` it is `/authors/{id}/posts`, the name the reverse route of a table with one mapped relation to `authors` gets. The option applies where the parent (`authors` here) has a single column primary key, the parents that have reverse routes; the child can have any key.
+
+  ```json title="Example Object"
+  {
+    "db": {
+      ...
+      "ignoreRelationColumns": [{ "column": "org_id" }],
+      "openapi": {
+        "countIgnoredRelations": false
+      }
+    }
+  }
+  ```
+
+  Every other route keeps its path, number included. An `ignoreRoutes` entry written for the default path of a renamed route still hides it, and so does an entry with the new path. An `openapi.paths` entry is matched by the registered path, so the key of an entry written for a renamed route has to be changed by hand to the new path (`/authors/:id/posts`). A renamed route takes no number: when another route of the parent already has its path, such as the route of a foreign key column `posts_id` of `authors`, the router refuses the second GET route on that path under its own rules (`caseSensitive` included) and the start stops, as it does for any two generated routes on one path.
+
   You can disable all reverse relationship and FK-navigation routes (e.g. `GET /owners/{id}/posts`, `GET /posts/{id}/owner`) with a single option:
 
   ```ts config title="Example Object"
@@ -351,6 +367,31 @@ export default createDbConfig({
     }
   })
   ```
+
+- **`ignoreRelationColumns`** (`array`, default: `[]`) — Foreign key columns that the generated REST and GraphQL APIs do not navigate. Each entry names a `column` of the table that holds the foreign key, and optionally its `table` and `schema`; without `table` the entry applies to that column in every table. The column stays a field of the entity and the foreign key stays in [`entity.relations`](../sql-mapper/entities/relations.md#ignored-relation-columns), marked with `ignored: true`.
+
+  The mapper represents each foreign key it navigates with one relation per column. With a composite foreign key that repeats a column shared by every table, such as `FOREIGN KEY (author_id, org_id) REFERENCES authors (id, org_id)`, the `org_id` pair names no single row: it adds a `/posts/{id}/org` route that returns some author of that organization and a `/authors/{id}/postOrgId` route. Listing the column removes the routes, the links and the GraphQL field built from it:
+
+  ```json title="Example Object"
+  {
+    "db": {
+      ...
+      "ignoreRelationColumns": [
+        { "column": "org_id" } // "org_id" in every table
+      ]
+    }
+  }
+  ```
+
+  An entry can also name one table: `{ "table": "posts", "column": "org_id" }`. A `schema` narrows an entry with or without a `table`.
+
+  In GraphQL the relation field goes away and the column is exposed as a scalar: `Post.org: Author` becomes `Post.orgId: ID`, when `graphql.ignore` leaves the field enabled and no remaining relation takes that name. A custom GraphQL schema that already adds a field of that name has to drop it or ignore the generated one.
+
+  The other routes keep their paths: the reverse route of `author_id` is still `/authors/{id}/postAuthorId`, the name it has because `posts` holds two foreign key columns to `authors`. Set [`openapi.countIgnoredRelations`](#db) to `false` to name it `/authors/{id}/posts` instead.
+
+  Entries are checked when the application starts, against the schema read from the database or against the schema lock when one is loaded: an entry that matches no foreign key column there stops the start with an error, and so does an entry with a `table` and no `schema` when the relations it matches are in more than one schema. An entry for a foreign key of a table that `ignore` or `include` leave out is accepted and does nothing.
+
+  The relation of the other column is still resolved by that column alone. From `posts` to `authors`, REST and GraphQL look the author up by the referenced column. From `authors` to `posts`, REST compares `posts.author_id` with the primary key in the path and GraphQL with the `id` of the author. Keep the relation when the referenced column is the single column primary key `id` of its table and the columns of the key are `NOT NULL`; otherwise list every column of the key.
 
 - **`include`** (`object`) — Key/value object that defines which entities should be exposed.
 
@@ -434,6 +475,9 @@ An optional object with the following settings:
 - **`outOfOrder`** (`string`, default: `error`): What to do with a migration below the current database version that is not recorded as applied, for example one that arrives from a parallel branch after a higher numbered one already ran. One of `error` (fail a forward or same version apply and list the files) or `ignore` (skip it). See [Out of order migrations](./migrations.md#out-of-order-migrations).
 - **`newline`** (`string`): Force line ending on file when generating checksum. Value should be either CRLF (windows) or LF (unix/mac).
 - **`currentSchema`** (`string`): For Postgres and MS SQL Server(will ignore for another DBs). Specifies schema to look to when validating `versions` table columns. For Postgres, run `SET search_path = currentSchema` prior to running queries against db.
+- **`lock`** (`boolean`, default: `false`): Takes a lock on the database while applying or rolling back migrations, so that concurrent runs on that database that all set it happen one after the other. Supported on PostgreSQL, MySQL and MariaDB. See [Concurrent runs](./migrations.md#concurrent-runs).
+- **`lockTimeout`** (`integer` from `0` to `2147483647`, default: `60000`): How long, in milliseconds, a run keeps trying to take the lock while another session holds it, before it fails with `PLT_DB_MIGRATIONS_LOCK_TIMEOUT_ERROR`. With `0` it tries once.
+- **`naming`** (`string`, default: `sequence`): How the `<application-id>:migrations:create` command names a new migration. One of `sequence` (the next number: `001`, `002`) or `timestamp` (the current UTC date and time: `20260115103000`). See [Timestamp versions](./migrations.md#timestamp-versions).
 
 ### `authorization`
 

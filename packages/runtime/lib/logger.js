@@ -155,8 +155,20 @@ function createPrettifier (context, config) {
   })
 }
 
+function createTransport (options, seaExecArgv) {
+  if (!seaExecArgv) {
+    return pino.transport(options)
+  }
+
+  const worker = options.worker ?? {}
+  return pino.transport({
+    ...options,
+    worker: { ...worker, execArgv: [...seaExecArgv, ...(worker.execArgv ?? [])] }
+  })
+}
+
 // Create the runtime logger
-export async function createLogger (config) {
+export async function createLogger (config, seaExecArgv) {
   const env = config[kMetadata].env
   const context = createLoggerContext(config)
 
@@ -174,7 +186,7 @@ export async function createLogger (config) {
       }
     }
 
-    cliStream = pino.transport(config.logger.transport)
+    cliStream = createTransport(config.logger.transport, seaExecArgv)
   } else if ((env.FORCE_TTY || isatty(1)) && env.PLT_PRETTY_PRINT !== 'false') {
     cliStream = createPrettifier(context, config.logger)
   } else {
@@ -197,7 +209,7 @@ export async function createLogger (config) {
   const multiStream = pino.multistream([{ stream: cliStream, level: loggerConfig.level }])
 
   if (config.tracing && config.logger.openTelemetryExporter) {
-    const openTelemetryTransport = pino.transport({
+    const openTelemetryTransport = createTransport({
       target: 'pino-opentelemetry-transport',
       options: {
         resourceAttributes: {
@@ -216,7 +228,7 @@ export async function createLogger (config) {
           }
         ]
       }
-    })
+    }, seaExecArgv)
 
     context.closeables.push(openTelemetryTransport)
     multiStream.add(openTelemetryTransport)

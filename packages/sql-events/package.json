@@ -27,7 +27,7 @@
   "homepage": "https://github.com/platformatic/platformatic#readme",
   "devDependencies": {
     "@platformatic/sql-mapper": "workspace:*",
-    "cleaner-spec-reporter": "^2.0.0",
+    "cleaner-spec-reporter": "^3.0.0",
     "eslint": "10",
     "fastify": "^5.0.0",
     "ioredis": "^6.0.0",
@@ -36,7 +36,7 @@
     "typescript": "~6.0.3"
   },
   "dependencies": {
-    "@fastify/error": "^4.0.0",
+    "@fastify/error": "^5.0.0",
     "camelcase": "^6.3.0",
     "fastify-plugin": "^6.0.0",
     "mqemitter": "^7.0.0",

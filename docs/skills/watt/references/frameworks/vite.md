@@ -1,7 +1,7 @@
 # Plain Vite with Watt 4
 
 Use `@platformatic/vite` only after checking React Router, TanStack, Nuxt, Nitro,
-Remix, and Astro configuration **and dependencies**. It supports plain SPA/custom SSR
+and Astro configuration **and dependencies**. It supports plain SPA/custom SSR
 projects; install compatible Watt 4 packages only with authorization.
 
 ESM `watt.config.js`:

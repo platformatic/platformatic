@@ -39,19 +39,19 @@
   },
   "homepage": "https://github.com/platformatic/platformatic#readme",
   "dependencies": {
-    "@fastify/error": "^4.0.0",
+    "@fastify/error": "^5.0.0",
     "@platformatic/basic": "workspace:*",
     "@platformatic/foundation": "workspace:*",
     "@platformatic/globals": "workspace:*",
     "@platformatic/vite": "workspace:*",
-    "light-my-request": "^6.6.0",
+    "light-my-request": "^7.0.0",
     "semver": "^7.6.3"
   },
   "devDependencies": {
     "@nuxt/cli": "^3.35.2",
     "@platformatic/gateway": "workspace:*",
     "@platformatic/service": "workspace:*",
-    "cleaner-spec-reporter": "^2.0.0",
+    "cleaner-spec-reporter": "^3.0.0",
     "eslint": "10",
     "json-schema-to-typescript": "^16.0.0",
     "neostandard": "^0.14.0",

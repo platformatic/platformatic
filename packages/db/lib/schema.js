@@ -209,6 +209,12 @@ export const db = {
             ignoreAllReverseRoutes: {
               type: 'boolean',
               default: false
+            },
+            countIgnoredRelations: {
+              type: 'boolean',
+              default: true,
+              description:
+                'Whether a relation ignored through "ignoreRelationColumns" still counts when a reverse route is named. With false, the reverse route of a table that holds more than one relation to the parent and keeps exactly one navigated is named after the table, as the reverse route of a table with one mapped relation is. Every other route keeps its name.'
             }
           },
           additionalProperties: false
@@ -226,6 +232,21 @@ export const db = {
       // TODO add support for column-level ignore
       additionalProperties: {
         type: 'boolean'
+      }
+    },
+    ignoreRelationColumns: {
+      type: 'array',
+      description:
+        'Foreign key columns that the generated REST and GraphQL APIs do not navigate. Without "table" an entry applies to that column in every table.',
+      items: {
+        type: 'object',
+        properties: {
+          column: { type: 'string' },
+          table: { type: 'string' },
+          schema: { type: 'string' }
+        },
+        required: ['column'],
+        additionalProperties: false
       }
     },
     limit: {
@@ -446,6 +467,27 @@ export const migrations = {
       type: 'string',
       description:
         "For Postgres and MS SQL Server(will ignore for another DBs). Specifies schema to look to when validating `versions` table columns. For Postgres, run's `SET search_path = currentSchema` prior to running queries against db."
+    },
+    lock: {
+      type: 'boolean',
+      default: false,
+      description:
+        'Take a lock on the database while applying or rolling back migrations, so that concurrent runs that all set it happen one after the other. Supported on PostgreSQL, MySQL and MariaDB.'
+    },
+    lockTimeout: {
+      type: 'integer',
+      minimum: 0,
+      maximum: 2147483647,
+      default: 60000,
+      description:
+        'How long, in milliseconds, a run keeps trying to take the migrations lock before it fails. With 0 it tries once.'
+    },
+    naming: {
+      type: 'string',
+      enum: ['sequence', 'timestamp'],
+      default: 'sequence',
+      description:
+        'How the migrations create command names a new migration. "sequence" uses the next number (001, 002), "timestamp" uses the current UTC date and time (20260115103000), which two branches rarely both pick.'
     }
   },
   additionalProperties: false,

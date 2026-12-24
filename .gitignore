@@ -137,7 +137,6 @@ packages/runtime/test/tmp
 .vite
 .next
 .astro
-.remix
 
 # Claude Code
 .claude

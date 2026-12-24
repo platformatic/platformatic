@@ -77,7 +77,7 @@ reachable by clicking through, but they never appear in the sidebar tree.
    inside Watt (`reference/runtime/overview.md`). The old plan's "services that run within Watt"
    phrasing is off-message.
 3. **Capability set has more than doubled.** The plan's reference tree listed only `next`, `astro`,
-   `node`. Shipped today: `astro`, `nest`, `next`, `nitro`, `node`, `nuxt`, `react-router`, `remix`,
+   `node`. Shipped today: `astro`, `nest`, `next`, `nitro`, `node`, `nuxt`, `react-router`,
    `tanstack`, `vite`.
 
 ### Items from the previous plan that are now obsolete
@@ -461,7 +461,7 @@ docs/
     ├── runtime/
     ├── service/  gateway/  db/        # Applications
     ├── astro/ nest/ next/ nitro/ node/ nuxt/
-    │   react-router/ remix/ tanstack/ vite/   # Capabilities
+    │   react-router/ tanstack/ vite/   # Capabilities
     └── sql-mapper/ sql-graphql/ sql-openapi/ sql-events/
 ```
 

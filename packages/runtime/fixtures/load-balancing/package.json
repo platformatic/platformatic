@@ -1,0 +1,10 @@
+{
+  "name": "runtime-load-balancing",
+  "private": true,
+  "workspaces": [
+    "services/*"
+  ],
+  "dependencies": {
+    "@platformatic/runtime": "workspace:*"
+  }
+}

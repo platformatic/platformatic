@@ -835,7 +835,6 @@ const frameworkPorts = {
   '@platformatic/tanstack': { listened: true, needsPort: true },
   // Their production servers listened only as the entrypoint; their development servers always did.
   '@platformatic/astro': { listened: true, needsPort: true },
-  '@platformatic/remix': { listened: true, needsPort: true },
   '@platformatic/react-router': { listened: true, needsPort: true },
   '@platformatic/nest': { listened: false, needsPort: true },
   // The SSR server always listened. v4 decides in the worker whether it needs a port.

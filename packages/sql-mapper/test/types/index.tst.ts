@@ -226,6 +226,14 @@ test('sql mapper plugin types', async () => {
   expect(
     await connect<Entities>({
       connectionString: '',
+      ignoreRelationColumns: [{ column: 'org_id' }, { schema: 'public', table: 'posts', column: 'org_id' }],
+      log
+    })
+  ).type.toBe<SQLMapperPluginInterface<Entities>>()
+  expect(connect).type.not.toBeCallableWith({ connectionString: '', ignoreRelationColumns: [{ table: 'posts' }], log })
+  expect(
+    await connect<Entities>({
+      connectionString: '',
       log,
       onDatabaseLoad (db: Database, sql: SQL) {
         expect(db.query).type.toBe<(query: SQLQuery) => Promise<any[]>>()
@@ -276,6 +284,9 @@ test('sql mapper errors types', () => {
   type ErrorWithTwoParams = (param1: string, param2: string) => FastifyError
 
   expect(errors.CannotFindEntityError).type.toBe<ErrorWithOneParam>()
+  expect(errors.IgnoredRelationColumnNotFoundError).type.toBe<ErrorWithOneParam>()
+  expect(errors.IgnoredRelationColumnInvalidError).type.toBe<ErrorWithOneParam>()
+  expect(errors.IgnoredRelationColumnAmbiguousError).type.toBe<ErrorWithTwoParams>()
   expect(errors.SpecifyProtocolError).type.toBe<ErrorWithNoParams>()
   expect(errors.ConnectionStringRequiredError).type.toBe<ErrorWithNoParams>()
   expect(errors.TableMustBeAStringError).type.toBe<ErrorWithOneAnyParam>()

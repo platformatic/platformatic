@@ -22,7 +22,10 @@ import { pino } from 'pino'
 const require = createRequire(import.meta.url)
 
 let Redis
-let msgpackr
+let msgpack
+
+// The MessagePack extension type used to serialize Map instances ('M')
+export const MAP_EXTENSION_TYPE = 0x4d
 
 updateGlobals({ valkeyClients: new Map() })
 
@@ -52,14 +55,12 @@ export function ensureRedis () {
   }
 }
 
-export function ensureMsgpackr () {
-  if (!msgpackr) {
-    const { Packr } = require('msgpackr')
-    // A fresh Packr instance (unlike msgpackr's default pack/unpack singleton, which hardcodes
-    // useRecords: false) uses the record extension for plain objects, which keeps them
-    // distinguishable on the wire from Map instances, preserving Map identity round-trip.
-    // moreTypes additionally preserves Set/RegExp/Error, should they ever appear in cache data.
-    msgpackr = new Packr({ moreTypes: true })
+export function ensureMsgpack () {
+  if (!msgpack) {
+    // Without mapExtension a Map and a plain object are both written as a native MessagePack map,
+    // and a Map with only string keys is decoded as a plain object. Writing Maps as an extension
+    // keeps them distinguishable on the wire, preserving Map identity round-trip.
+    msgpack = require('msgpack5')({ mapExtension: MAP_EXTENSION_TYPE })
   }
 }
 
@@ -195,9 +196,9 @@ export function getPlatformaticMeta () {
 }
 
 export function serialize (data) {
-  return msgpackr.pack(data).toString('base64url')
+  return msgpack.encode(data).toString('base64url')
 }
 
 export function deserialize (data) {
-  return msgpackr.unpack(Buffer.from(data, 'base64url'))
+  return msgpack.decode(Buffer.from(data, 'base64url'))
 }

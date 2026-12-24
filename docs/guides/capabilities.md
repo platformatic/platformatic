@@ -130,12 +130,6 @@ dependency is not visible from the root, and the loader reports it with a target
 - **Use Case**: Content-focused websites, static site generation with islands architecture
 - **Features**: Component islands, multiple framework support, static generation
 
-##### [`@platformatic/remix`](../reference/remix/overview.md)
-
-- **Description**: Remix framework integration
-- **Use Case**: Full-stack web applications with focus on web standards
-- **Features**: Nested routing, data loading, form handling, progressive enhancement
-
 ##### [`@platformatic/react-router`](../reference/react-router/overview.md)
 
 - **Description**: React Router application integration

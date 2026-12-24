@@ -258,6 +258,10 @@ export interface PlatformaticDatabaseConfig {
            */
           prefix?: string;
           ignoreAllReverseRoutes?: boolean;
+          /**
+           * Whether a relation ignored through "ignoreRelationColumns" still counts when a reverse route is named. With false, the reverse route of a table that holds more than one relation to the parent and keeps exactly one navigated is named after the table, as the reverse route of a table with one mapped relation is. Every other route keeps its name.
+           */
+          countIgnoredRelations?: boolean;
         };
     include?: {
       [k: string]: boolean;
@@ -265,6 +269,14 @@ export interface PlatformaticDatabaseConfig {
     ignore?: {
       [k: string]: boolean;
     };
+    /**
+     * Foreign key columns that the generated REST and GraphQL APIs do not navigate. Without "table" an entry applies to that column in every table.
+     */
+    ignoreRelationColumns?: {
+      column: string;
+      table?: string;
+      schema?: string;
+    }[];
     limit?: {
       default?: number;
       max?: number;
@@ -391,6 +403,18 @@ export interface PlatformaticDatabaseConfig {
      * For Postgres and MS SQL Server(will ignore for another DBs). Specifies schema to look to when validating `versions` table columns. For Postgres, run's `SET search_path = currentSchema` prior to running queries against db.
      */
     currentSchema?: string;
+    /**
+     * Take a lock on the database while applying or rolling back migrations, so that concurrent runs that all set it happen one after the other. Supported on PostgreSQL, MySQL and MariaDB.
+     */
+    lock?: boolean;
+    /**
+     * How long, in milliseconds, a run keeps trying to take the migrations lock before it fails. With 0 it tries once.
+     */
+    lockTimeout?: number;
+    /**
+     * How the migrations create command names a new migration. "sequence" uses the next number (001, 002), "timestamp" uses the current UTC date and time (20260115103000), which two branches rarely both pick.
+     */
+    naming?: "sequence" | "timestamp";
   };
   types?: {
     /**
@@ -476,6 +500,7 @@ export interface PlatformaticDatabaseConfig {
       [k: string]: unknown;
     };
     applicationTimeout?: number | string;
+    loadBalancing?: "round-robin" | "least-inflight";
     startupConcurrency?: number | string;
     messagingTimeout?: number | string;
     env?: {
@@ -1020,23 +1045,11 @@ export interface ApplicationHealthOptions {
   gracePeriod?: number | string;
   maxUnhealthyChecks?: number | string;
   maxELU?: number | string;
-  maxELULogLevel?: (
-    | ("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent")
-    | {
-        [k: string]: unknown;
-      }
-  ) &
-    string;
+  maxELULogLevel?: (("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent") | string) & string;
   maxEventLoopDelay?: number | string;
   maxEventLoopDelayP99?: number | string;
   maxHeapUsed?: number | string;
-  maxHeapUsedLogLevel?: (
-    | ("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent")
-    | {
-        [k: string]: unknown;
-      }
-  ) &
-    string;
+  maxHeapUsedLogLevel?: (("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent") | string) & string;
   maxHeapTotal?: number | string;
   maxYoungGeneration?: number | string;
   codeRangeSize?: number | string;
@@ -1220,23 +1233,11 @@ export interface HealthOptions {
   gracePeriod?: number | string;
   maxUnhealthyChecks?: number | string;
   maxELU?: number | string;
-  maxELULogLevel?: (
-    | ("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent")
-    | {
-        [k: string]: unknown;
-      }
-  ) &
-    string;
+  maxELULogLevel?: (("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent") | string) & string;
   maxEventLoopDelay?: number | string;
   maxEventLoopDelayP99?: number | string;
   maxHeapUsed?: number | string;
-  maxHeapUsedLogLevel?: (
-    | ("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent")
-    | {
-        [k: string]: unknown;
-      }
-  ) &
-    string;
+  maxHeapUsedLogLevel?: (("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent") | string) & string;
   maxHeapTotal?: number | string;
   maxYoungGeneration?: number | string;
   codeRangeSize?: number | string;
@@ -1652,23 +1653,11 @@ export interface ApplicationHealthOptions1 {
   gracePeriod?: number | string;
   maxUnhealthyChecks?: number | string;
   maxELU?: number | string;
-  maxELULogLevel?: (
-    | ("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent")
-    | {
-        [k: string]: unknown;
-      }
-  ) &
-    string;
+  maxELULogLevel?: (("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent") | string) & string;
   maxEventLoopDelay?: number | string;
   maxEventLoopDelayP99?: number | string;
   maxHeapUsed?: number | string;
-  maxHeapUsedLogLevel?: (
-    | ("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent")
-    | {
-        [k: string]: unknown;
-      }
-  ) &
-    string;
+  maxHeapUsedLogLevel?: (("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent") | string) & string;
   maxHeapTotal?: number | string;
   maxYoungGeneration?: number | string;
   codeRangeSize?: number | string;

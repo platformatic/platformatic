@@ -1,9 +1,10 @@
 import { type TracerProvider } from '@opentelemetry/api'
+import type { WorkerCache } from '@platformatic/memoria'
 import * as Client from '@platformatic/prom-client'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { type EventEmitter } from 'node:events'
 import { type Agent } from 'node:http'
-import { type ResourceLimits, type TransferListItem } from 'node:worker_threads'
+import { type ResourceLimits, type Transferable } from 'node:worker_threads'
 import { type Level, type Logger } from 'pino'
 
 export type Handler = (data: any, context?: Record<string, any>) => any | Promise<any>
@@ -13,11 +14,33 @@ export interface InvalidateHttpCacheOptions {
   tags?: string[]
 }
 
+export type { WorkerCache } from '@platformatic/memoria'
+
+export type CacheModule = typeof import('@platformatic/memoria')
+
 export interface HealthSignal {
   type: string
   value?: any
   description?: string
   timestamp?: number
+}
+
+export interface ApplicationHealth {
+  /** Mean event loop utilization of the workers of the application, between 0 and 1. */
+  elu: number
+  /** Highest event loop utilization among the workers of the application, between 0 and 1. */
+  maxELU: number
+  /** Number of workers the utilization was measured on. */
+  workers: number
+  /** When the runtime published the data, in milliseconds since the epoch. */
+  updatedAt: number
+}
+
+/** Returns null when no data newer than `maxAge` milliseconds (5000 by default) is available. */
+export type ApplicationHealthReader = (maxAge?: number) => ApplicationHealth | null
+
+export interface ApplicationsHealth {
+  getReader (applicationId: string): Promise<ApplicationHealthReader>
 }
 
 export interface SharedContext {
@@ -63,10 +86,18 @@ export interface ITC {
   send (message: string, data: any, options?: Record<string, any>): Promise<any>
   notify (message: string, data: any, options?: Record<string, any>): void
   process (message: string, data: any, context?: Record<string, any>): Promise<any>
-  handle (message: string, handler: Handler): void
+  handle (message: string, handler: Handler, options?: HandlerOptions): void
   getHandler (message: string): Handler | undefined
   listen (): void
   close (): void
+}
+
+export interface HandlerOptions {
+  /**
+   * Set to `false` when the handler returns only cloneable data, to post its results without sanitizing them.
+   * Errors are always sanitized.
+   */
+  sanitize?: boolean
 }
 
 export interface MessagingWorker {
@@ -81,15 +112,23 @@ export interface MessagingWorker {
 export interface MessagingSendOptions {
   /** Routes the message to the worker owning this key, instead of using round-robin. */
   affinity?: string
-  transferList?: TransferListItem[]
+  transferList?: Transferable[]
+  /** Set to `false` when the data is only cloneable values, to post it without sanitizing it. */
+  sanitize?: boolean
+  [key: string]: any
+}
+
+export interface MessagingNotifyOptions {
+  /** Set to `false` when the data is only cloneable values, to post it without sanitizing it. */
+  sanitize?: boolean
   [key: string]: any
 }
 
 export interface MessagingApi {
   send (name: string, message: string, data?: any, options?: MessagingSendOptions): Promise<any>
-  notify (name: string, message: string, data?: any, options?: Record<string, any>): void
-  handle (message: string, handler: Handler): void
-  handle (handlers: Record<string, Handler>): void
+  notify (name: string, message: string, data?: any, options?: MessagingNotifyOptions): void
+  handle (message: string, handler: Handler, options?: HandlerOptions): void
+  handle (handlers: Record<string, Handler>, options?: HandlerOptions): void
   getWorkers (): Record<string, MessagingWorker[]>
   getWorkers (application: string): MessagingWorker[]
   getWorkerForAffinity (application: string, affinity: string): MessagingWorker | null
@@ -155,6 +194,8 @@ export interface PlatformaticGlobal {
   valkeyClients: Map<string, any>
 
   // Caching
+  getCache?: typeof getCache
+  cacheModule: CacheModule
   onHttpCacheRequest (key: string): void
   onHttpCacheHit (key: string): void
   onHttpCacheMiss (key: string): void
@@ -195,6 +236,7 @@ export interface PlatformaticGlobal {
   sharedContext: SharedContext
   management: Management
   sendHealthSignal (signal: HealthSignal): Promise<void>
+  applicationsHealth: ApplicationsHealth
   tracingReady: Promise<void>
   tracerProvider: TracerProvider
   notifyConfig (config: object): void
@@ -346,6 +388,11 @@ export declare function hasCloseCallbacks (): boolean
 export declare function getITC (options?: RequiredGlobalGetterOptions): PlatformaticGlobal['itc']
 export declare function getITC (options: OptionalGlobalGetterOptions): PlatformaticGlobal['itc'] | undefined
 export declare function getITC (options: GlobalGetterOptions): PlatformaticGlobal['itc'] | undefined
+export declare function getCache<T = unknown> (options?: RequiredGlobalGetterOptions): Promise<WorkerCache<T>>
+export declare function getCache<T = unknown> (options: GlobalGetterOptions): Promise<WorkerCache<T> | undefined>
+export declare function getCacheModule (options?: RequiredGlobalGetterOptions): CacheModule
+export declare function getCacheModule (options: OptionalGlobalGetterOptions): CacheModule | undefined
+export declare function getCacheModule (options: GlobalGetterOptions): CacheModule | undefined
 export declare function getMessaging (options?: RequiredGlobalGetterOptions): PlatformaticGlobal['messaging']
 export declare function getMessaging (options: OptionalGlobalGetterOptions): PlatformaticGlobal['messaging'] | undefined
 export declare function getMessaging (options: GlobalGetterOptions): PlatformaticGlobal['messaging'] | undefined
@@ -364,6 +411,9 @@ export declare function getManagement (options: GlobalGetterOptions): Platformat
 export declare function getSendHealthSignal (options?: RequiredGlobalGetterOptions): PlatformaticGlobal['sendHealthSignal']
 export declare function getSendHealthSignal (options: OptionalGlobalGetterOptions): PlatformaticGlobal['sendHealthSignal'] | undefined
 export declare function getSendHealthSignal (options: GlobalGetterOptions): PlatformaticGlobal['sendHealthSignal'] | undefined
+export declare function getApplicationsHealth (options?: RequiredGlobalGetterOptions): PlatformaticGlobal['applicationsHealth']
+export declare function getApplicationsHealth (options: OptionalGlobalGetterOptions): PlatformaticGlobal['applicationsHealth'] | undefined
+export declare function getApplicationsHealth (options: GlobalGetterOptions): PlatformaticGlobal['applicationsHealth'] | undefined
 export declare function getTracingReady (options?: RequiredGlobalGetterOptions): PlatformaticGlobal['tracingReady']
 export declare function getTracingReady (options: OptionalGlobalGetterOptions): PlatformaticGlobal['tracingReady'] | undefined
 export declare function getTracingReady (options: GlobalGetterOptions): PlatformaticGlobal['tracingReady'] | undefined

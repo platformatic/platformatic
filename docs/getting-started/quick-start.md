@@ -9,7 +9,7 @@ This guide will help you set up and run an application composed of the following
 - [Platformatic Gateway](/docs/reference/gateway/overview), to coordinate/expose them all.
 
 :::note
-In this guide, we will use `Next.js` as our frontend framework, but Watt supports many more frameworks including Astro, Remix, Vite, and NestJS. See our [Framework Integration Guides](/docs/guides/frameworks) for complete details and setup instructions for all supported frameworks.
+In this guide, we will use `Next.js` as our frontend framework, but Watt supports many more frameworks including Astro, React Router, Vite, and NestJS. See our [Framework Integration Guides](/docs/guides/frameworks) for complete details and setup instructions for all supported frameworks.
 :::
 
 :::tip

@@ -40,12 +40,12 @@
     "fast-json-patch": "^3.1.1",
     "json5": "^2.2.3",
     "semver": "^7.7.0",
-    "tar": "^7.5.7",
+    "tar": "^8.0.0",
     "yaml": "^2.4.1"
   },
   "devDependencies": {
     "@platformatic/node": "workspace:*",
-    "cleaner-spec-reporter": "^2.0.0",
+    "cleaner-spec-reporter": "^3.0.0",
     "eslint": "10",
     "inspector-client": "^0.2.0",
     "json-schema-to-typescript": "^16.0.0",

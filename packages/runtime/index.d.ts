@@ -80,6 +80,7 @@ export namespace errors {
   ) => FastifyError
   export const ExtensionHealthRoutesUnavailableError: () => FastifyError
   export const LastProfileTimeoutError: (id: string) => FastifyError
+  export const MissingValkeyAdapterError: () => FastifyError
   export const SchedulerJobNotFoundError: (name: string) => FastifyError
   export const DuplicateSchedulerJobError: (name: string) => FastifyError
 }
@@ -524,7 +525,10 @@ export declare function transform (
   context?: ConfigurationOptions
 ): Promise<RuntimeConfiguration>
 
-export declare function loadApplicationsCommands (): Promise<ApplicationsCommands>
+export declare function loadApplicationsCommands (
+  executableName?: string,
+  configurationFile?: string | null
+): Promise<ApplicationsCommands>
 
 export declare function setupLoopbackMessaging (
   targetId: string,

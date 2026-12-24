@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { request } from 'node:http'
 import { resolve } from 'node:path'
+import { Readable } from 'node:stream'
 import { test } from 'node:test'
 import { createBrotliDecompress, createGunzip } from 'node:zlib'
 import Fastify from 'fastify'
@@ -153,6 +154,44 @@ test('wrapper works without deduplication and preserves ordinary bypass', async 
   assert.equal(state.sends.get('wrapped'), 1)
   assert.equal(state.sends.get('bypass'), 1)
 })
+
+for (const deduplication of [false, true]) {
+  test(`response handlers receive no hop-by-hop upstream headers (deduplication ${deduplication})`, { timeout: 10000 }, async t => {
+    const release = Promise.withResolvers()
+    t.after(() => release.resolve())
+    const { address, state, requests } = await setup(t, {
+      deduplication,
+      render: async (_req, reply) => {
+        await release.promise
+        // The upstream streams, which makes its response chunked, and names a header of its own in Connection.
+        return reply
+          .type('text/html')
+          .headers({ connection: 'keep-alive, X-Hop', 'keep-alive': 'timeout=7', 'x-hop': 'yes', 'x-kept': 'yes' })
+          .send(Readable.from([body.slice(0, 10), body.slice(10)]))
+      }
+    })
+    const clients = [client(t, address, 'leader')]
+    assert.equal(await clients[0].first, prefix)
+    if (deduplication) {
+      clients.push(client(t, address, 'waiter'))
+      assert.equal(await clients[1].first, prefix)
+    }
+    release.resolve()
+
+    for (const { done } of clients) {
+      assert.equal((await done).body, prefix + body)
+    }
+    assert.equal(requests(), 1)
+    assert.deepEqual(state.responses.map(response => response.client), deduplication ? ['leader', 'waiter'] : ['leader'])
+    for (const { headers } of state.responses) {
+      assert.equal(headers['content-type'], 'text/html')
+      assert.equal(headers['x-kept'], 'yes')
+      for (const name of ['connection', 'keep-alive', 'transfer-encoding', 'x-hop']) {
+        assert.equal(headers[name], undefined, name)
+      }
+    }
+  })
+}
 
 test('late upstream transport error terminates the existing output once', { timeout: 10000 }, async t => {
   const release = Promise.withResolvers()

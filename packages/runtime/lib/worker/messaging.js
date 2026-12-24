@@ -1,16 +1,16 @@
 import { ensureLoggableError, executeWithTimeout, kTimeout } from '@platformatic/foundation'
+import { getITC } from '@platformatic/globals'
 import {
   errors,
   generateRequest,
   generateResponse,
   ITC,
   parseRequest,
-  sanitize,
+  postMessage,
   startOutgoingMessagingSpan,
   startOutgoingMessagingSpanSync,
   traceIncomingMessagingHandler
 } from '@platformatic/itc'
-import { getITC } from '@platformatic/globals'
 import { InvalidArgumentError, MessagingError } from '../errors.js'
 import { pickByAffinity } from './affinity.js'
 import { RoundRobinMap } from './round-robin-map.js'
@@ -57,7 +57,7 @@ export class MessagingITC extends ITC {
 
     // Start listening on the BroadcastChannel for the list of applications
     this.#broadcastChannel = new BroadcastChannel(kWorkersBroadcast)
-    this.#broadcastChannel.onmessage = this.#updateWorkers.bind(this)
+    this.#broadcastChannel.onmessage = event => this.updateWorkers(event.data)
 
     this.#notificationsChannels = new Map()
 
@@ -102,34 +102,50 @@ export class MessagingITC extends ITC {
     }
   }
 
-  handle (message, handler) {
+  // handle(message, handler, options) or handle(handlers, options)
+  handle (message, handler, options) {
     if (typeof message === 'object') {
       for (const [name, fn] of Object.entries(message)) {
-        super.handle(name, this.#wrapHandler(name, fn))
+        super.handle(name, this.#wrapHandler(name, fn), handler)
       }
     } else {
-      super.handle(message, this.#wrapHandler(message, handler))
+      super.handle(message, this.#wrapHandler(message, handler), options)
     }
   }
 
   getWorkers (application) {
     if (application) {
-      return this.#workers.getAll(application).map(serializeWorker)
+      return this.#workers
+        .getAll(application)
+        .filter(worker => !worker.internal)
+        .map(serializeWorker)
     }
 
     const workers = {}
     for (const id of this.#workers.getApplications()) {
-      workers[id] = this.#workers.getAll(id).map(serializeWorker)
+      const visible = this.getWorkers(id)
+      if (visible.length > 0) {
+        workers[id] = visible
+      }
     }
 
     return workers
+  }
+
+  getThreadId (application) {
+    const worker = this.#workers.get(`${application}:0`)
+    if (!worker) {
+      throw new MessagingError(application, 'No workers available')
+    }
+
+    return worker.thread
   }
 
   getWorkerForAffinity (application, affinity) {
     validateAffinity(affinity)
 
     const worker = this._getWorkerByAffinity(application, affinity)
-    return worker ? serializeWorker(worker) : null
+    return worker && !worker.internal ? serializeWorker(worker) : null
   }
 
   onWorkersChange (listener) {
@@ -180,8 +196,13 @@ export class MessagingITC extends ITC {
           throw new MessagingError(application, 'Timeout while waiting for a communication channel.')
         }
 
-        worker.channel = channel
-        this._setupChannel(channel)
+        // Concurrent first sends can open multiple ports. Only the retained port is drained at shutdown.
+        if (worker.channel) {
+          channel.close()
+        } else {
+          worker.channel = channel
+          this._setupChannel(channel)
+        }
       }
 
       // The caller's signal, if any, is passed through to the ITC together with the response timeout.
@@ -231,11 +252,11 @@ export class MessagingITC extends ITC {
         this.#updateRefs()
       }
 
-      const postMessage = () => channel.postMessage(sanitize(request))
+      const post = () => postMessage(channel, request, undefined, options?.sanitize === false)
       if (telemetry) {
-        telemetry.run(postMessage)
+        telemetry.run(post)
       } else {
-        postMessage()
+        post()
       }
     } catch (err) {
       error = err
@@ -266,7 +287,14 @@ export class MessagingITC extends ITC {
       channel[kPendingResponses].set(request.reqId, { application, request })
     }
 
-    channel.postMessage(sanitize(request, transferList), transferList)
+    // The responses queued for the channel go first, to keep the order of the messages.
+    this._flushResponses(channel)
+    postMessage(channel, request, transferList, context.sanitize === false)
+  }
+
+  // Under load, the responses posted on a channel in the same event loop turn are posted together, as one message.
+  _sendResponse (response, context, skipSanitize) {
+    this._queueResponse(context.channel, response, context.transferList, skipSanitize)
   }
 
   _onRequestSettled (reqId, context) {
@@ -320,7 +348,7 @@ export class MessagingITC extends ITC {
     this.#updateRefs()
   }
 
-  #updateWorkers (event) {
+  updateWorkers (routes, notify = true) {
     // Gather all existing channels by thread, it will make them reusable
     const existingChannels = new Map()
     for (const source of this.#workers.values()) {
@@ -330,7 +358,7 @@ export class MessagingITC extends ITC {
     // Create a brand new map
     this.#workers = new RoundRobinMap()
 
-    for (const [application, workers] of event.data) {
+    for (const [application, workers] of routes) {
       const count = workers.length
 
       for (let i = 0; i < count; i++) {
@@ -342,7 +370,7 @@ export class MessagingITC extends ITC {
       }
     }
 
-    if (this.#workersListeners.size > 0) {
+    if (notify && this.#workersListeners.size > 0) {
       const workers = this.getWorkers()
 
       for (const listener of this.#workersListeners) {

@@ -1458,6 +1458,7 @@
                         ]
                       },
                       {
+                        "type": "string",
                         "pattern": "^\\{.+\\}$"
                       }
                     ]
@@ -1511,6 +1512,7 @@
                         ]
                       },
                       {
+                        "type": "string",
                         "pattern": "^\\{.+\\}$"
                       }
                     ]
@@ -2246,6 +2248,7 @@
                   ]
                 },
                 {
+                  "type": "string",
                   "pattern": "^\\{.+\\}$"
                 }
               ],
@@ -2301,6 +2304,7 @@
                   ]
                 },
                 {
+                  "type": "string",
                   "pattern": "^\\{.+\\}$"
                 }
               ],
@@ -3386,6 +3390,14 @@
           ],
           "default": 300000
         },
+        "loadBalancing": {
+          "type": "string",
+          "enum": [
+            "round-robin",
+            "least-inflight"
+          ],
+          "default": "round-robin"
+        },
         "startupConcurrency": {
           "anyOf": [
             {
@@ -3619,6 +3631,7 @@
                       ]
                     },
                     {
+                      "type": "string",
                       "pattern": "^\\{.+\\}$"
                     }
                   ]
@@ -3672,6 +3685,7 @@
                       ]
                     },
                     {
+                      "type": "string",
                       "pattern": "^\\{.+\\}$"
                     }
                   ]

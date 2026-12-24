@@ -5,8 +5,13 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { InvalidSchemaLockError } from './errors.js'
 
+// A connection that reads the entities or the schema outside the application:
+// to generate the types, to seed, to write the schema lock. It serves no API,
+// so ignoreRelationColumns is left out: its entries are checked when the
+// application starts, not after a migration that may have removed the foreign
+// key they name.
 export async function setupDB (log, config) {
-  const { db, sql, entities, dbschema } = await connect({ ...config, log })
+  const { db, sql, entities, dbschema } = await connect({ ...config, ignoreRelationColumns: [], log })
 
   return {
     db,

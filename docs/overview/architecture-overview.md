@@ -186,7 +186,7 @@ Watt's "Capabilities" provide first-class support for popular Node.js frameworks
 ├─────────────────────────────────────────────────────────────┤
 │                                                             │
 │ ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌────────────┐ │
-│ │   Next.js  │ │    Astro   │ │    Vite    │ │  Remix     │ │
+│ │   Next.js  │ │    Astro   │ │ React Router│ │   Vite    │ │
 │ │ Capability │ │ Capability │ │ Capability │ │ Capability │ │
 │ └────────────┘ └────────────┘ └────────────┘ └────────────┘ │
 │                                                             │

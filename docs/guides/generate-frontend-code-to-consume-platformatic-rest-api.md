@@ -38,7 +38,7 @@ database application, and configure the gateway as the publicly listening applic
 Refer to the [Scaffolding Your First Vite Project](https://vitejs.dev/guide/#scaffolding-your-first-vite-project) documentation to create a new front-end application, and call it "rest-api-frontend".
 
 :::info
-Please note Vite is suggested only for practical reasons, Platformatic Watt supports Astro, Remix, Next.js, Vite, and NestJS frameworks.
+Please note Vite is suggested only for practical reasons, Platformatic Watt supports Astro, React Router, Next.js, Vite, and NestJS frameworks.
 :::
 
 Run the command:

@@ -2056,7 +2056,6 @@ test('migrate - the framework port table matches what the v4 capabilities declar
     ['nitro', {}],
     ['tanstack', {}],
     ['astro', {}],
-    ['remix', {}],
     ['react-router', {}],
     ['nest', {}],
     ['vite', {}],

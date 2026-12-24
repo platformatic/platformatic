@@ -264,6 +264,7 @@
                         ]
                       },
                       {
+                        "type": "string",
                         "pattern": "^\\{.+\\}$"
                       }
                     ]
@@ -317,6 +318,7 @@
                         ]
                       },
                       {
+                        "type": "string",
                         "pattern": "^\\{.+\\}$"
                       }
                     ]
@@ -751,6 +753,7 @@
                     ]
                   },
                   {
+                    "type": "string",
                     "pattern": "^\\{.+\\}$"
                   }
                 ]
@@ -804,6 +807,7 @@
                     ]
                   },
                   {
+                    "type": "string",
                     "pattern": "^\\{.+\\}$"
                   }
                 ]
@@ -1240,6 +1244,7 @@
                     ]
                   },
                   {
+                    "type": "string",
                     "pattern": "^\\{.+\\}$"
                   }
                 ]
@@ -1293,6 +1298,7 @@
                     ]
                   },
                   {
+                    "type": "string",
                     "pattern": "^\\{.+\\}$"
                   }
                 ]
@@ -1729,6 +1735,7 @@
                     ]
                   },
                   {
+                    "type": "string",
                     "pattern": "^\\{.+\\}$"
                   }
                 ]
@@ -1782,6 +1789,7 @@
                     ]
                   },
                   {
+                    "type": "string",
                     "pattern": "^\\{.+\\}$"
                   }
                 ]
@@ -2537,6 +2545,7 @@
               ]
             },
             {
+              "type": "string",
               "pattern": "^\\{.+\\}$"
             }
           ],
@@ -2592,6 +2601,7 @@
               ]
             },
             {
+              "type": "string",
               "pattern": "^\\{.+\\}$"
             }
           ],
@@ -3677,6 +3687,14 @@
       ],
       "default": 300000
     },
+    "loadBalancing": {
+      "type": "string",
+      "enum": [
+        "round-robin",
+        "least-inflight"
+      ],
+      "default": "round-robin"
+    },
     "startupConcurrency": {
       "anyOf": [
         {
@@ -3790,6 +3808,154 @@
         }
       ],
       "default": true
+    },
+    "cache": {
+      "description": "Configure the default cache shared by all applications. Set true to use memory.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adapter": {
+              "type": "string",
+              "enum": [
+                "memory"
+              ]
+            },
+            "ttl": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Fresh lifetime in milliseconds. Zero disables expiration."
+            },
+            "staleTtl": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Additional stale lifetime in milliseconds."
+            },
+            "maxEntries": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Maximum number of entries held in local memory."
+            },
+            "expirationResolution": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Local expiration cleanup interval in milliseconds."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "adapter"
+          ],
+          "properties": {
+            "adapter": {
+              "type": "string",
+              "enum": [
+                "valkey",
+                "redis"
+              ]
+            },
+            "ttl": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Fresh lifetime in milliseconds. Zero disables expiration."
+            },
+            "staleTtl": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Additional stale lifetime in milliseconds."
+            },
+            "maxEntries": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Maximum number of entries held in local memory."
+            },
+            "expirationResolution": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Local expiration cleanup interval in milliseconds."
+            },
+            "prefix": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            },
+            "connection": {
+              "type": "object",
+              "properties": {
+                "host": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "port": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                }
+              }
+            },
+            "nodes": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": false,
+                    "properties": {
+                      "host": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "port": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "cluster": {
+              "type": "object"
+            },
+            "tracking": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "native",
+                "pubsub"
+              ]
+            }
+          }
+        }
+      ]
     },
     "versionMismatch": {
       "type": "string",
