@@ -1377,6 +1377,9 @@
                         "type": "number",
                         "minimum": 0
                       },
+                      "priority": {
+                        "type": "number"
+                      },
                       "scaleUpELU": {
                         "type": "number",
                         "minimum": 0,
@@ -3778,6 +3781,9 @@
                     "maximum": {
                       "type": "number",
                       "minimum": 0
+                    },
+                    "priority": {
+                      "type": "number"
                     },
                     "scaleUpELU": {
                       "type": "number",

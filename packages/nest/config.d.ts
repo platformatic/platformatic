@@ -232,6 +232,7 @@ export interface PlatformaticNestJSConfig {
             initial?: number;
             minimum?: number;
             maximum?: number;
+            priority?: number;
             scaleUpELU?: number;
             scaleDownELU?: number;
             [k: string]: unknown;
@@ -1002,6 +1003,7 @@ export interface PlatformaticNestJSConfig {
             initial?: number;
             minimum?: number;
             maximum?: number;
+            priority?: number;
             scaleUpELU?: number;
             scaleDownELU?: number;
             [k: string]: unknown;
