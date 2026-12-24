@@ -367,6 +367,7 @@ object supports the following settings:
     - **`initial`** (`integer`) - Number of workers to start with when using dynamic scaling, kept between `minimum` and `maximum`. Default: `minimum`
     - **`minimum`** (`integer`) - Minimum number of workers when using dynamic scaling
     - **`maximum`** (`integer`) - Maximum number of workers when using dynamic scaling
+    - **`priority`** (`number`) - Priority of the application when using dynamic scaling, higher is more important. Applications with a higher priority get workers first and, if there is no room for a new worker, take them from the applications with a lower priority. See [Application priorities](../../guides/dynamic-workers.md#application-priorities). Default: `0`
 - **`health`** (object): Configures the health check and low-level resource defaults for each worker of the application. It supports all the properties also supported in the runtime [health](#health) property. The values specified here override the values specified in the runtime.
 - **`arguments`** (`array` of `string`s) - The arguments to pass to the application. They will be available in `process.argv`.
 - **`envfile`** (`string`) - The path to an `.env` file to load for the application, resolved relative to the application's own directory. By default, the `.env` file is loaded from the application directory. Naming a file that does not exist is an error. Not valid on an entry that also carries an inline `config` — that application has no separate per-app evaluation step for `envfile` to apply to.
@@ -523,7 +524,7 @@ Runtime does not choose ports, write port environment variables, or rewrite list
 
 ### `workers`
 
-Configures the default number of workers to start per each application. Applications can override `static`, `dynamic`, `minimum`, `maximum`, `eluThreshold`, and `heapThresholdMb`, and set their own `initial`; all other worker settings are configured at the runtime level.
+Configures the default number of workers to start per each application. Applications can override `static`, `dynamic`, `minimum`, `maximum`, `eluThreshold`, and `heapThresholdMb`, and set their own `initial` and `priority`; all other worker settings are configured at the runtime level.
 
 This can be specified as:
 
@@ -534,7 +535,7 @@ This can be specified as:
   - **`minimum`** (`integer`) - The minimum number of workers that can be used for each application. Default: `1`.
   - **`maximum`** (`integer`) - The maximum number of workers that can be used for each application. Default: `total`.
   - **`total`** (`integer`) - The maximum number of workers that can be used for _all_ applications. Default: `os.availableParallelism()` (typically the number of CPU cores).
-  - **`maxMemory`** (`number`) - The maximum total memory in bytes that can be used by all workers. Default: 90% of the system's total memory.
+  - **`maxMemory`** (`number`) - The maximum total memory in bytes that can be used by all workers. Default: 90% of the system's total memory, leaving at least 100 MB free.
 
 
   - **`eluThreshold`** (`number`) - Per-worker ELU overload threshold (0-1). Default: `0.8`.
@@ -679,6 +680,11 @@ export default createWattConfig({
 ### `tracing`
 
 [Open Telemetry](https://opentelemetry.io/) is optionally supported with these settings:
+
+:::note
+The `TracerProvider` is registered globally, so the tracers obtained through the OpenTelemetry API (`trace.getTracer()`) export their spans with these settings.
+If another `TracerProvider` is already registered, for instance by an observability product, it is never replaced: the `exporter` and `sampler` settings are ignored and the spans are sent to that provider. See [Using the SDK Together with the Built-in Telemetry](../../guides/opentelemetry-sdk-setup.md#using-the-sdk-together-with-the-built-in-telemetry).
+:::
 
 - **`applicationName`** (**required**, `string`) — Name of the application as will be reported in open telemetry. In the `runtime` case, the name of the applications as reported in traces is `${applicationName}-${applicationId}`, where `applicationId` is the id of the application in the runtime.
 - **`version`** (`string`) — Optional version (free form)
@@ -845,6 +851,23 @@ It's important to note that `IDP` stands for Identity Provider, and its token `u
 ### `applicationTimeout`
 
 The number of milliseconds to wait when invoking another application using the its `plt.local` before considering the request timed out. Default: `300000` (5 minutes).
+
+### `loadBalancing`
+
+How the requests sent to another application through its `plt.local` domain are distributed among the workers of that application. It has no effect on applications with a single worker.
+
+- `round-robin` (default): each worker receives the same number of requests, in turn.
+- `least-inflight`: each request goes to the worker with the fewest requests still waiting for a response. When the workers are equally busy the requests are distributed in turn, as with `round-robin`.
+
+`least-inflight` helps when the requests have very different costs, for instance when a few pages take much longer to render than the others. A worker which is busy with an expensive request answers later, so it has more requests waiting and receives fewer new ones, rather than having them queue up while other workers are idle. When all the requests cost about the same the two strategies behave alike.
+
+Each thread only counts the requests it sent itself, and a request stops being counted as soon as its response starts. The choice is therefore made independently by each worker of the calling application, for instance by each worker of a gateway.
+
+```json title="Example configuration"
+{
+  "loadBalancing": "least-inflight"
+}
+```
 
 ### `messagingTimeout`
 

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 
 let Redis
-let msgpackr
+let msgpack
 
 function keyFor (prefix, section, key) {
   let result = prefix?.length ? prefix + ':' : ''
@@ -26,18 +26,18 @@ function ensureRedis () {
   }
 }
 
-function ensureMsgpackr () {
-  if (!msgpackr) {
-    msgpackr = require('msgpackr')
+function ensureMsgpack () {
+  if (!msgpack) {
+    msgpack = require('msgpack5')()
   }
 }
 
 function serialize (data) {
-  return msgpackr.pack(data).toString('base64url')
+  return msgpack.encode(data).toString('base64url')
 }
 
 function deserialize (data) {
-  return msgpackr.unpack(Buffer.from(data, 'base64url'))
+  return msgpack.decode(Buffer.from(data, 'base64url'))
 }
 
 export class ValkeyDeduplicationStorage {
@@ -49,7 +49,7 @@ export class ValkeyDeduplicationStorage {
 
   constructor (config = {}) {
     ensureRedis()
-    ensureMsgpackr()
+    ensureMsgpack()
 
     this.#prefix = config.prefix
     this.#primary = new Redis(config.url, { enableAutoPipelining: true })

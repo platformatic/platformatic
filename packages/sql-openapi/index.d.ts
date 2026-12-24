@@ -20,6 +20,11 @@ export interface SQLOpenApiPluginOptions extends Partial<OpenAPIV3.Document> {
    * Set true to disable all reverse relationship and FK-navigation routes.
    */
   ignoreAllReverseRoutes?: boolean,
+  /**
+   * Whether a relation ignored through the `ignoreRelationColumns` option of
+   * the mapper still counts when a reverse route is named. Defaults to true.
+   */
+  countIgnoredRelations?: boolean,
 }
 
 declare const plugin: FastifyPluginAsync<SQLOpenApiPluginOptions>

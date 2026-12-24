@@ -1,5 +1,5 @@
 import Redis from 'iovalkey'
-import { unpack } from 'msgpackr'
+import msgpack5 from 'msgpack5'
 import { deepStrictEqual, notDeepStrictEqual, ok, strictEqual } from 'node:assert'
 import { once } from 'node:events'
 import { readFile, rename, writeFile } from 'node:fs/promises'
@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { satisfies } from 'semver'
 import { fixturesDir, getLogsFromFile, setFixturesDir, updateFile } from '../../../basic/test/helper.js'
-import { keyFor } from '../../lib/caching/valkey-common.js'
+import { keyFor, MAP_EXTENSION_TYPE } from '../../lib/caching/valkey-common.js'
 import {
   base64ValueMatcher,
   cleanupCache,
@@ -19,6 +19,9 @@ import {
   verifyValkeySequence,
   withValkeyUser
 } from './helper.js'
+
+const { decode: unpack } = msgpack5({ mapExtension: MAP_EXTENSION_TYPE })
+
 setFixturesDir(resolve(import.meta.dirname, '../fixtures'))
 const configuration = 'caching-components'
 
@@ -180,7 +183,12 @@ test('should properly use the Valkey cache handler in production to cache route 
     tags
   } = unpack(Buffer.from(storedValues[0], 'base64url'))
 
-  deepStrictEqual(value.toString(), `0:"$@1"\n1:{"delay":0,"version":${version},"time":${time}}\n`)
+  // The delay is rounded up, so it is 1 as soon as a millisecond passes in the route handler
+  const [, delay] = value.toString().match(/"delay":(\d+)/)
+  deepStrictEqual(
+    value.toString(),
+    `0:"$@1"\n1:{"delay":${delay},"version":${version},"time":${time}}\n`
+  )
   deepStrictEqual(tags, ['first', 'second', 'third'])
   deepStrictEqual(expire, 4294967294)
   deepStrictEqual(stale, 300)

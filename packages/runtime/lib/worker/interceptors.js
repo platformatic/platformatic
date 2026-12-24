@@ -14,6 +14,7 @@ import { workerData } from 'node:worker_threads'
 import { Agent, Client, Pool, setGlobalDispatcher } from 'undici'
 import { createInterceptor } from 'undici-thread-interceptor'
 import { createTargetPermissionHook } from '../policies.js'
+import { createTargetSelector } from '../routing.js'
 import { RemoteCacheStore, httpCacheInterceptor } from './http-cache.js'
 
 const kPlatformaticGlobalDispatcher = Symbol.for('platformatic.undici.globalDispatcher')
@@ -43,7 +44,10 @@ export function refreshGlobalDispatcher () {
 }
 
 export async function setDispatcher (runtimeConfig) {
-  const tracingHooks = runtimeConfig.tracing ? createTelemetryThreadInterceptorHooks() : {}
+  // Only the gateway traces its proxy calls itself. Service and DB still need the mesh hooks for fetch,
+  // even though they skip the Node telemetry preload and create their own incoming request spans.
+  const hasTracingHooks = runtimeConfig.tracing && workerData.applicationConfig?.type !== '@platformatic/gateway'
+  const tracingHooks = hasTracingHooks ? createTelemetryThreadInterceptorHooks() : {}
   const threadDispatcher = createThreadInterceptor(runtimeConfig, tracingHooks)
   const threadInterceptor = threadDispatcher
 
@@ -78,8 +82,7 @@ export async function setDispatcher (runtimeConfig) {
   return {
     threadDispatcher: {
       interceptor: threadDispatcher,
-      server: null,
-      serverHooks: tracingHooks.serverHooks
+      server: null
     }
   }
 }
@@ -227,6 +230,7 @@ function createThreadInterceptor (runtimeConfig, tracingHooks) {
       ...runtimeConfig,
       applicationId: workerData.applicationConfig.id
     }),
+    selectTarget: createTargetSelector(runtimeConfig.loadBalancing),
     ...tracingHooks
   })
   return threadDispatcher

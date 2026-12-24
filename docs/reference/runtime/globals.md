@@ -307,7 +307,9 @@ sharedContext.update({ featureFlags: { checkout: true } })
 const currentContext = sharedContext.get()
 ```
 
-`sharedContext.update(contextUpdate, options?)` merges by default. Pass `{ overwrite: true }` to replace the current context.
+`sharedContext.update(contextUpdate, options?)` merges by default. Pass `{ overwrite: true }` to replace
+the application data. Top-level keys starting with `watt:` are reserved for internal applications
+and survive replacement. Writing a reserved key from a user application rejects the entire update.
 
 ## Health checks and lifecycle
 
@@ -422,6 +424,67 @@ import { setConnectionString, setOpenapiSchema } from '@platformatic/globals'
 setConnectionString('postgres://dbuser:dbpass@mydbhost/apidb')
 setOpenapiSchema(openapiSchema)
 ```
+
+## Application caches
+
+Enable [`cache`](./configuration.md#cache) to share one cache across all applications in
+one Watt runtime. Watt owns its configuration, server and lifecycle. Use namespaces to
+group entries within that cache.
+
+Each application worker opens a Memoria client on first use and reuses it until it closes.
+Closing a client releases that worker's connection. It does not delete the cache.
+A later `getCache()` call opens a new client to the same cache. References to the old
+client remain closed.
+
+- `await getCache(options?)` returns the shared cache's native Memoria `WorkerCache`.
+- `getCacheModule(options?)` synchronously returns the `@platformatic/memoria` module loaded
+  by Watt in that application worker, including its factories, classes and other exports.
+  It is available even when the shared cache is disabled. The application does not need
+  a separate Memoria dependency.
+
+When the shared cache is disabled, `getCache()` rejects with `PLT_GLOBALS_CACHES_DISABLED`.
+Use `await getCache({ throwOnMissing: false })` to receive `undefined` instead.
+Connection errors still reject. Outside a Watt application worker, `getCacheModule()` throws
+`PLT_GLOBALS_MISSING_FIELD` unless `{ throwOnMissing: false }` is passed.
+
+### Manually created caches
+
+Use the native module for caches that the application manages itself:
+
+```js
+import { getCacheModule, registerCloseCallback } from '@platformatic/globals'
+
+const { createMemoryCache } = getCacheModule()
+const local = createMemoryCache({ ttl: 300000 })
+registerCloseCallback(local)
+```
+
+This uses Watt's resolved Memoria module, not an independently installed copy.
+Each worker has its own module instance and its own local memory caches.
+Manual caches are not registered with Watt or restored by its cache worker.
+The application owns their settings and cleanup. To share them explicitly, use
+Memoria's `createWorkerServer()` and `createWorkerCache()` APIs, or the optional Valkey
+adapter. `getCacheModule()` exposes the core module, not `@platformatic/memoria-valkey`.
+
+### Cache entries
+
+`await cache.get(key)` returns an entry with a `value` property, or `undefined` on a miss.
+`await cache.set(key, value)` writes an entry. Replacing or deleting an entry invalidates
+its descendants. Use `cache.namespace(name)` for a view of the same cache and
+`namespace.ref(key)` to declare dependencies across namespaces.
+
+### Cache worker recovery
+
+After a cache worker crash, Watt recreates its single cache from configuration.
+In-memory entries are lost.
+The first client connection does not retry. During reconnection, operations reject with
+`MEMORIA_DISCONNECTED` and are not replayed.
+Existing clients resolve the replacement worker and retry up to ten times, waiting one
+second before each attempt. Permanent reconnection failures cause the application worker
+to exit and Watt applies its restart policy.
+
+See [Share a product cache between Watt applications](../../guides/cache-application-data.md)
+for an example of reading and invalidating entries from different applications.
 
 ## HTTP cache and client metrics
 

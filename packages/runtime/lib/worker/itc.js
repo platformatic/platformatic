@@ -155,6 +155,13 @@ async function stopApplication (context, force, dependents, shutdownTimeout) {
   }
 
   errors.push(...(await runShutdownCallbacks()))
+
+  // Shutdown callbacks may use the cache, but later lookups must not reopen it.
+  context.cacheClosing = true
+  if (context.cache) {
+    await closeResource(() => context.cache.close(), errors)
+  }
+
   // Keep communication usable while signal handlers drain. Only idle channels
   // are unreferenced; pending mesh and messaging operations keep the worker alive.
   const drained = once(process, 'beforeExit')
@@ -175,6 +182,9 @@ async function stopApplication (context, force, dependents, shutdownTimeout) {
 }
 
 async function stopController (context, force, dependents, shutdownTimeout, stopProcessed) {
+  context.cacheStopping = true
+  context.cache?.beginShutdown()
+
   try {
     if (context.controller.getStatus() === 'starting') {
       // The start handler reports its own error and shares cleanup with us.
@@ -294,6 +304,11 @@ export async function setupITC (controller, application, dispatcher, sharedConte
 
   const logger = getLogger()
   const messaging = new MessagingITC(controller.applicationConfig.id, workerData.config, logger)
+  if (!workerData.internal) {
+    // Expose Watt's resolved module even when its shared cache is disabled.
+    const cacheModule = await import('@platformatic/memoria')
+    updateGlobals({ cacheModule })
+  }
 
   updateGlobals({
     messaging: {
@@ -309,6 +324,9 @@ export async function setupITC (controller, application, dispatcher, sharedConte
   // ITC handlers run concurrently, so later start/stop requests must wait for
   // the actual in-flight start operation rather than a controller event.
   const context = {
+    cache: null,
+    cacheClosing: false,
+    cacheStopping: false,
     controller,
     dispatcher,
     itc: null,
@@ -319,6 +337,11 @@ export async function setupITC (controller, application, dispatcher, sharedConte
     abortStart: false,
     applicationStopPromise: null,
     internalClosePromise: null
+  }
+
+  if (!workerData.internal && workerData.config.cache) {
+    const { getCache } = await import('./cache.js')
+    updateGlobals({ getCache: () => getCache(context) })
   }
 
   const itc = new ITC({
@@ -373,21 +396,17 @@ export async function setupITC (controller, application, dispatcher, sharedConte
           await new Promise(() => {})
         }
 
-        const serverTarget = dispatcher.serverHooks?.run
-          ? wrapDispatchTarget(dispatchTarget, dispatcher.serverHooks.run)
-          : dispatchTarget
-
+        // The requests are delivered through light-my-request, whose instrumentation creates the server spans.
         dispatcher.server = createServer({
           meshId: workerData.meshId,
           serverId: workerData.worker.id,
           domain: `${application.id}.plt.local`,
-          server: serverTarget,
+          server: dispatchTarget,
           bootstrapTimeout: workerData.config.applicationTimeout,
           metadata: {
             applicationId: application.id,
             workerId: workerData.worker.id
-          },
-          ...dispatcher.serverHooks
+          }
         })
         await dispatcher.server.ready
 
@@ -677,21 +696,4 @@ export async function setupITC (controller, application, dispatcher, sharedConte
 
   itc.listen()
   return itc
-}
-
-function wrapDispatchTarget (target, run) {
-  if (typeof target.inject === 'function') {
-    return {
-      inject: (req, callback) => run(req, () => target.inject(req, callback)),
-      server: target.server,
-      emit: target.emit?.bind(target),
-      listenerCount: target.listenerCount?.bind(target)
-    }
-  }
-
-  if (typeof target.emit === 'function') {
-    return target
-  }
-
-  return target
 }

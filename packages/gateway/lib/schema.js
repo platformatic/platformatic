@@ -219,7 +219,20 @@ export const gateway = {
                   prefix: { type: 'string' },
                   rewritePrefix: { type: 'string' },
                   rewriteLocationHeader: { type: 'boolean' },
-                  hostname: { type: 'string' },
+                  hostname: {
+                    anyOf: [
+                      { type: 'string' },
+                      {
+                        type: 'object',
+                        properties: {
+                          name: { type: 'string' },
+                          root: { type: 'boolean', default: true }
+                        },
+                        required: ['name'],
+                        additionalProperties: false
+                      }
+                    ]
+                  },
                   proxyPayloads: { type: 'boolean' },
                   headers: {
                     type: 'object',

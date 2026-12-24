@@ -1,4 +1,5 @@
 import { type TracerProvider } from '@opentelemetry/api'
+import type { WorkerCache } from '@platformatic/memoria'
 import * as Client from '@platformatic/prom-client'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { type EventEmitter } from 'node:events'
@@ -12,6 +13,10 @@ export interface InvalidateHttpCacheOptions {
   keys?: string[]
   tags?: string[]
 }
+
+export type { WorkerCache } from '@platformatic/memoria'
+
+export type CacheModule = typeof import('@platformatic/memoria')
 
 export interface HealthSignal {
   type: string
@@ -189,6 +194,8 @@ export interface PlatformaticGlobal {
   valkeyClients: Map<string, any>
 
   // Caching
+  getCache?: typeof getCache
+  cacheModule: CacheModule
   onHttpCacheRequest (key: string): void
   onHttpCacheHit (key: string): void
   onHttpCacheMiss (key: string): void
@@ -381,6 +388,11 @@ export declare function hasCloseCallbacks (): boolean
 export declare function getITC (options?: RequiredGlobalGetterOptions): PlatformaticGlobal['itc']
 export declare function getITC (options: OptionalGlobalGetterOptions): PlatformaticGlobal['itc'] | undefined
 export declare function getITC (options: GlobalGetterOptions): PlatformaticGlobal['itc'] | undefined
+export declare function getCache<T = unknown> (options?: RequiredGlobalGetterOptions): Promise<WorkerCache<T>>
+export declare function getCache<T = unknown> (options: GlobalGetterOptions): Promise<WorkerCache<T> | undefined>
+export declare function getCacheModule (options?: RequiredGlobalGetterOptions): CacheModule
+export declare function getCacheModule (options: OptionalGlobalGetterOptions): CacheModule | undefined
+export declare function getCacheModule (options: GlobalGetterOptions): CacheModule | undefined
 export declare function getMessaging (options?: RequiredGlobalGetterOptions): PlatformaticGlobal['messaging']
 export declare function getMessaging (options: OptionalGlobalGetterOptions): PlatformaticGlobal['messaging'] | undefined
 export declare function getMessaging (options: GlobalGetterOptions): PlatformaticGlobal['messaging'] | undefined

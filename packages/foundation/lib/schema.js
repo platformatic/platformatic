@@ -762,7 +762,7 @@ export const health = {
     maxELU: overridableValue({ type: 'number', minimum: 0, maximum: 1 }, 0.99),
     maxELULogLevel: {
       type: 'string',
-      oneOf: [{ enum: ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] }, { pattern: '^\\{.+\\}$' }],
+      oneOf: [{ enum: ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] }, { type: 'string', pattern: '^\\{.+\\}$' }],
       default: 'error'
     },
     maxEventLoopDelay: overridableValue({ type: 'number', minimum: 0 }),
@@ -770,7 +770,7 @@ export const health = {
     maxHeapUsed: overridableValue({ type: 'number', minimum: 0, maximum: 1 }, 0.99),
     maxHeapUsedLogLevel: {
       type: 'string',
-      oneOf: [{ enum: ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] }, { pattern: '^\\{.+\\}$' }],
+      oneOf: [{ enum: ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] }, { type: 'string', pattern: '^\\{.+\\}$' }],
       default: 'error'
     },
     maxHeapTotal: overridableValue({ type: 'number', minimum: 0 }, 4 * Math.pow(1024, 3)), // 4GB
@@ -1073,6 +1073,7 @@ export const application = {
             initial: { type: 'integer', minimum: 1 },
             minimum: { type: 'integer', minimum: 1 },
             maximum: { type: 'integer', minimum: 0 },
+            priority: { type: 'number' },
             eluThreshold: { type: 'number', exclusiveMinimum: 0, maximum: 1 },
             heapThresholdMb: { type: 'number', exclusiveMinimum: 0 }
           },
@@ -1681,6 +1682,11 @@ export const runtimeProperties = {
       { type: 'string' }
     ],
     default: 300000 // 5 minutes
+  },
+  loadBalancing: {
+    type: 'string',
+    enum: ['round-robin', 'least-inflight'],
+    default: 'round-robin'
   },
   startupConcurrency: {
     anyOf: [

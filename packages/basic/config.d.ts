@@ -93,6 +93,7 @@ export interface PlatformaticBasicConfig {
       [k: string]: unknown;
     };
     applicationTimeout?: number | string;
+    loadBalancing?: "round-robin" | "least-inflight";
     startupConcurrency?: number | string;
     messagingTimeout?: number | string;
     env?: {
@@ -161,6 +162,7 @@ export interface ApplicationWorkersOptions {
   initial?: number;
   minimum?: number;
   maximum?: number;
+  priority?: number;
   eluThreshold?: number;
   heapThresholdMb?: number;
 }
@@ -170,23 +172,11 @@ export interface ApplicationHealthOptions {
   gracePeriod?: number | string;
   maxUnhealthyChecks?: number | string;
   maxELU?: number | string;
-  maxELULogLevel?: (
-    | ("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent")
-    | {
-        [k: string]: unknown;
-      }
-  ) &
-    string;
+  maxELULogLevel?: (("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent") | string) & string;
   maxEventLoopDelay?: number | string;
   maxEventLoopDelayP99?: number | string;
   maxHeapUsed?: number | string;
-  maxHeapUsedLogLevel?: (
-    | ("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent")
-    | {
-        [k: string]: unknown;
-      }
-  ) &
-    string;
+  maxHeapUsedLogLevel?: (("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent") | string) & string;
   maxHeapTotal?: number | string;
   maxYoungGeneration?: number | string;
   codeRangeSize?: number | string;
@@ -370,23 +360,11 @@ export interface HealthOptions {
   gracePeriod?: number | string;
   maxUnhealthyChecks?: number | string;
   maxELU?: number | string;
-  maxELULogLevel?: (
-    | ("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent")
-    | {
-        [k: string]: unknown;
-      }
-  ) &
-    string;
+  maxELULogLevel?: (("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent") | string) & string;
   maxEventLoopDelay?: number | string;
   maxEventLoopDelayP99?: number | string;
   maxHeapUsed?: number | string;
-  maxHeapUsedLogLevel?: (
-    | ("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent")
-    | {
-        [k: string]: unknown;
-      }
-  ) &
-    string;
+  maxHeapUsedLogLevel?: (("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent") | string) & string;
   maxHeapTotal?: number | string;
   maxYoungGeneration?: number | string;
   codeRangeSize?: number | string;
@@ -794,6 +772,7 @@ export interface ApplicationWorkersOptions1 {
   initial?: number;
   minimum?: number;
   maximum?: number;
+  priority?: number;
   eluThreshold?: number;
   heapThresholdMb?: number;
 }
@@ -803,23 +782,11 @@ export interface ApplicationHealthOptions1 {
   gracePeriod?: number | string;
   maxUnhealthyChecks?: number | string;
   maxELU?: number | string;
-  maxELULogLevel?: (
-    | ("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent")
-    | {
-        [k: string]: unknown;
-      }
-  ) &
-    string;
+  maxELULogLevel?: (("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent") | string) & string;
   maxEventLoopDelay?: number | string;
   maxEventLoopDelayP99?: number | string;
   maxHeapUsed?: number | string;
-  maxHeapUsedLogLevel?: (
-    | ("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent")
-    | {
-        [k: string]: unknown;
-      }
-  ) &
-    string;
+  maxHeapUsedLogLevel?: (("fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent") | string) & string;
   maxHeapTotal?: number | string;
   maxYoungGeneration?: number | string;
   codeRangeSize?: number | string;

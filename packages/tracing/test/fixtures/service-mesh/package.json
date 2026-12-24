@@ -1,0 +1,11 @@
+{
+  "name": "service-mesh-telemetry",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@platformatic/runtime": "workspace:*",
+    "@platformatic/gateway": "workspace:*",
+    "@platformatic/service": "workspace:*",
+    "@platformatic/db": "workspace:*"
+  }
+}

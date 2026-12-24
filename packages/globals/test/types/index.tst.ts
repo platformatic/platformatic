@@ -47,6 +47,20 @@ test("PlatformaticGlobal", () => {
   expect(platformatic.valkeyClients).type.toBe<Map<string, any>>()
 });
 
+test('shared cache and native cache module', () => {
+  expect(globals.getCache()).type.toBe<Promise<globals.WorkerCache>>()
+  expect(globals.getCache<string>()).type.toBe<Promise<globals.WorkerCache<string>>>()
+  expect(globals.getCache<string>({ throwOnMissing: false })).type.toBe<Promise<globals.WorkerCache<string> | undefined>>()
+  expect(globals.getCache).type.not.toBeCallableWith('users')
+  expect(globals.getCache).type.not.toBeCallableWith({ create: true })
+  expect(globals.getCacheModule()).type.toBe<typeof import('@platformatic/memoria')>()
+  expect(globals.getCacheModule({ throwOnMissing: false })).type.toBe<globals.CacheModule | undefined>()
+  expect(globals.getCacheModule({} as globals.GlobalGetterOptions)).type.toBe<globals.CacheModule | undefined>()
+  expect(globals.getCacheModule().createMemoryCache<string>()).type.toBe<import('@platformatic/memoria').Cache<string>>()
+  expect(globals.getCacheModule().createWorkerCache).type.toBe<typeof import('@platformatic/memoria').createWorkerCache>()
+  expect(globals.getCacheModule().createWorkerServer).type.toBe<typeof import('@platformatic/memoria').createWorkerServer>()
+})
+
 test("updateGlobals", () => {
   expect(globals.updateGlobals({ config: {} })).type.toBe<PlatformaticGlobal>()
   expect(globals.updateGlobals).type.toBeCallableWith({ logger: {} as Pino.Logger })

@@ -761,7 +761,27 @@
                         "type": "boolean"
                       },
                       "hostname": {
-                        "type": "string"
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "root": {
+                                "type": "boolean",
+                                "default": true
+                              }
+                            },
+                            "required": [
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
                       },
                       "proxyPayloads": {
                         "type": "boolean"
@@ -1707,6 +1727,9 @@
                         "type": "integer",
                         "minimum": 0
                       },
+                      "priority": {
+                        "type": "number"
+                      },
                       "eluThreshold": {
                         "type": "number",
                         "exclusiveMinimum": 0,
@@ -1796,6 +1819,7 @@
                         ]
                       },
                       {
+                        "type": "string",
                         "pattern": "^\\{.+\\}$"
                       }
                     ]
@@ -1849,6 +1873,7 @@
                         ]
                       },
                       {
+                        "type": "string",
                         "pattern": "^\\{.+\\}$"
                       }
                     ]
@@ -2584,6 +2609,7 @@
                   ]
                 },
                 {
+                  "type": "string",
                   "pattern": "^\\{.+\\}$"
                 }
               ],
@@ -2639,6 +2665,7 @@
                   ]
                 },
                 {
+                  "type": "string",
                   "pattern": "^\\{.+\\}$"
                 }
               ],
@@ -3724,6 +3751,14 @@
           ],
           "default": 300000
         },
+        "loadBalancing": {
+          "type": "string",
+          "enum": [
+            "round-robin",
+            "least-inflight"
+          ],
+          "default": "round-robin"
+        },
         "startupConcurrency": {
           "anyOf": [
             {
@@ -3872,6 +3907,9 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "priority": {
+                      "type": "number"
+                    },
                     "eluThreshold": {
                       "type": "number",
                       "exclusiveMinimum": 0,
@@ -3961,6 +3999,7 @@
                       ]
                     },
                     {
+                      "type": "string",
                       "pattern": "^\\{.+\\}$"
                     }
                   ]
@@ -4014,6 +4053,7 @@
                       ]
                     },
                     {
+                      "type": "string",
                       "pattern": "^\\{.+\\}$"
                     }
                   ]

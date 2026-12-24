@@ -103,6 +103,18 @@ for (const { actual, minimum, maximum, expected } of [
   }
 }
 
+test('corrects a count above the maximum when the recommendation is above it too', async t => {
+  const { updates, applicationScaler, process, setCount, tick } = await setup(t, {
+    dynamic: true, static: 1, minimum: 1, maximum: 3
+  })
+  // The application scaler keeps its target during a cooldown
+  process.mock.mockImplementation(() => 7)
+  setCount(7)
+  await tick()
+  assert.deepEqual(updates, [{ application: 'app', workers: 3 }])
+  assert.equal(applicationScaler.targetCount, 3)
+})
+
 test('retries an out-of-bounds count without predictive scaling bookkeeping', async t => {
   const { runtime, updates, syncWorkersCount, setCount, tick } = await setup(t, {
     dynamic: true, static: 3, minimum: 3, maximum: 6

@@ -56,6 +56,7 @@
     "@opentelemetry/sdk-metrics": "^3.1.1",
     "@platformatic/db": "workspace:*",
     "@platformatic/gateway": "workspace:*",
+    "@platformatic/memoria-valkey": "^0.5.0",
     "@platformatic/node": "workspace:*",
     "@platformatic/service": "workspace:*",
     "@platformatic/sql-graphql": "workspace:*",
@@ -88,11 +89,12 @@
     "@fastify/error": "^5.0.0",
     "@fastify/websocket": "^11.0.0",
     "@opentelemetry/api": "^1.10.0",
-    "@opentelemetry/exporter-metrics-otlp-proto": "^0.302.0",
+    "@opentelemetry/exporter-metrics-otlp-proto": "^0.303.0",
     "@platformatic/basic": "workspace:*",
     "@platformatic/foundation": "workspace:*",
     "@platformatic/globals": "workspace:*",
     "@platformatic/itc": "workspace:*",
+    "@platformatic/memoria": "^0.5.0",
     "@platformatic/metrics": "workspace:*",
     "@platformatic/prom-client": "^2.0.0",
     "@platformatic/tracing": "workspace:*",
@@ -101,7 +103,7 @@
     "change-case-all": "^2.1.0",
     "close-with-grace": "^2.3.0",
     "colorette": "^2.0.20",
-    "cron": "^4.1.0",
+    "cron": "^5.0.0",
     "debounce": "^4.0.0",
     "fastest-levenshtein": "^1.0.16",
     "fastify": "^5.7.0",
@@ -114,10 +116,18 @@
     "semgrator": "^0.3.0",
     "semver": "^7.6.3",
     "sonic-boom": "^5.0.0",
-    "systeminformation": "^5.27.11",
+    "systeminformation": "^6.0.0",
     "undici": "^8.5.0",
-    "undici-thread-interceptor": "^2.2.0",
+    "undici-thread-interceptor": "^2.4.0",
     "ws": "^8.16.0"
+  },
+  "peerDependencies": {
+    "@platformatic/memoria-valkey": "^0.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@platformatic/memoria-valkey": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=24.20.0"
