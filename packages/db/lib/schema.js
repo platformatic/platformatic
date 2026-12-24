@@ -306,6 +306,9 @@ export const sharedAuthorizationRule = {
   save: {
     $ref: '#/$defs/crud-operation-auth'
   },
+  insert: {
+    $ref: '#/$defs/crud-operation-auth'
+  },
   delete: {
     $ref: '#/$defs/crud-operation-auth'
   },

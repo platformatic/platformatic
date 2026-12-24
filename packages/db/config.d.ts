@@ -349,6 +349,7 @@ export interface PlatformaticDatabaseConfig {
           };
           find?: CrudOperationAuth;
           save?: CrudOperationAuth;
+          insert?: CrudOperationAuth;
           delete?: CrudOperationAuth;
           updateMany?: CrudOperationAuth;
         }
@@ -369,6 +370,7 @@ export interface PlatformaticDatabaseConfig {
           };
           find?: CrudOperationAuth;
           save?: CrudOperationAuth;
+          insert?: CrudOperationAuth;
           delete?: CrudOperationAuth;
           updateMany?: CrudOperationAuth;
         }

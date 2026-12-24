@@ -42,7 +42,7 @@ With `authorization.roleMergeStrategy` set to `most-permissive` (default `first-
 
 ### Supported Operations
 
-Each rule can specify permissions for CRUD operations (`find`, `save`, `delete`). The `find` permission also governs counting: the `count` entity method, the `count<Entities>` GraphQL query and the `X-Total-Count` REST header apply the same checks as `find`. Here's an example illustrating how these permissions are structured:
+Each rule can specify permissions for CRUD operations (`find`, `save`, `insert`, `delete`, `updateMany`). The `find` permission also governs counting: the `count` entity method, the `count<Entities>` GraphQL query and the `X-Total-Count` REST header apply the same checks as `find`. The `save` permission governs both the updates and the creation of new rows, unless an `insert` permission is specified: in that case `insert` governs the creation of new rows (the `insert` and `insertMany` entity methods, and `save` and `upsert` without the primary keys) and `save` only the updates. Here's an example illustrating how these permissions are structured:
 
 ```json title="Example JSON object"
 {
@@ -104,6 +104,17 @@ primary key field. A `find` rule written as a function cannot authorize deleted 
 :::note 
 Conflicting rules across roles for different equality checks will not be supported.
 :::
+
+### Checks on write operations
+
+For `save`, `insert` and `updateMany`, the checks restrict both the rows that can be changed and the values that can be written, so that a user cannot create a row for another user, or move one of their rows to another user:
+
+- when a row is created, every checked field must be set (directly or through [`defaults`](#set-entity-fields-from-user-metadata)) and its value must satisfy the check;
+- when rows are updated, the checked fields present in the input must satisfy the check, the others are left unchanged.
+
+For example, with `"save": { "checks": { "userId": "X-PLATFORMATIC-USER-ID" } }`, a user with `X-PLATFORMATIC-USER-ID` equal to `42` can create pages only with `userId` set to `42`, and cannot change the `userId` of their pages. The `eq`, `neq`, `in`, `nin`, `gt`, `gte`, `lt` and `lte` operators are verified on the input; with any other operator, writing the checked field is rejected. These checks are not applied to [programmatic rules](#programmatic-rules), whose functions only return the `where` clause.
+
+A `save` or `upsert` with all the primary keys is an update of an existing row: if the row is deleted after it has been checked, it is created again only when the `insert` permission and its checks allow it. The input of a write operation must be an object.
 
 ## Restrict Access to Entity Fields
 

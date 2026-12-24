@@ -196,7 +196,7 @@ test('a partial composite primary key is an insert, not a guarded update', { ski
     await signIn(app, 43),
     `
       mutation {
-        saveVersionedPage(input: { id: 2, title: "Brand new" }) {
+        saveVersionedPage(input: { id: 2, title: "Brand new", userId: 43 }) {
           id
           versionId
           title
