@@ -112,10 +112,7 @@ async function writeFileIfChanged (filename, content) {
   return true
 }
 
-export async function execute ({ logger, config }) {
-  const wrap = await setupDB(logger, config.db)
-  const { db, entities } = wrap
-
+async function writeTypes (logger, config, entities) {
   const count = Object.keys(entities).length
   if (count === 0) {
     // do not generate types if no schema is found
@@ -156,6 +153,21 @@ export async function execute ({ logger, config }) {
     logger.info('Regenerated plt-env.d.ts.')
   }
 
-  await db.dispose()
   return count
+}
+
+export async function execute ({ logger, config, automatic = false }) {
+  const { db, entities } = await setupDB(logger, config.db)
+  try {
+    return await writeTypes(logger, config, entities)
+  } catch (err) {
+    // Explicit CLI requests must fail if the requested files cannot be written.
+    if (!automatic || err.code !== 'EROFS') {
+      throw err
+    }
+
+    logger.warn({ err }, 'Could not generate types on a read-only filesystem. Continuing startup.')
+  } finally {
+    await db.dispose()
+  }
 }

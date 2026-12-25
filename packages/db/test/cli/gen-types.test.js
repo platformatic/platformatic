@@ -1,17 +1,19 @@
 import { createDirectory, safeRemove } from '@platformatic/foundation'
 import { execa } from 'execa'
 import assert from 'node:assert/strict'
-import { cp, readFile, symlink } from 'node:fs/promises'
+import fsPromises, { cp, readFile, symlink } from 'node:fs/promises'
+import { syncBuiltinESMExports } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
+import pino from 'pino'
 import split from 'split2'
 import tstyche from 'tstyche/tag'
+import { create } from '../../index.js'
 import { applyMigrations } from '../../lib/commands/migrations-apply.js'
 import { generateTypes } from '../../lib/commands/types.js'
 import { safeKill, startPath } from './helper.js'
 import { createCapturingLogger, createTestContext, withWorkingDirectory } from './test-utilities.js'
-import { configurationFileIn } from '../../../runtime/test/helpers.js'
 
 let counter = 0
 
@@ -41,7 +43,7 @@ test('generate ts types', async t => {
 
   const logger = createCapturingLogger()
   const context = createTestContext()
-  const configFile = configurationFileIn(cwd, 'platformatic.db.json')
+  const configFile = resolve(cwd, 'watt.config.js')
 
   await withWorkingDirectory(cwd, async () => {
     await applyMigrations(logger, configFile, [], context)
@@ -57,7 +59,7 @@ test('generate ts types without changing the cwd', async t => {
 
   const logger = createCapturingLogger()
   const context = createTestContext()
-  const configFile = configurationFileIn(cwd, 'platformatic.db.json')
+  const configFile = resolve(cwd, 'watt.config.js')
 
   await applyMigrations(logger, configFile, [], context)
   await generateTypes(logger, configFile, [], context)
@@ -68,7 +70,7 @@ test('generate ts types without changing the cwd', async t => {
 test('generate ts types twice', async t => {
   const testDir = resolve(import.meta.dirname, '..', 'fixtures', 'gen-types')
   const cwd = await prepareTemporaryDirectory(t, testDir)
-  const configFile = configurationFileIn(cwd, 'platformatic.db.json')
+  const configFile = resolve(cwd, 'watt.config.js')
 
   const logger = createCapturingLogger()
   const context = createTestContext()
@@ -85,7 +87,7 @@ test('generate ts types twice', async t => {
 test('should show warning if there is no entities', async t => {
   const testDir = resolve(import.meta.dirname, '..', 'fixtures', 'auto-gen-types')
   const cwd = await prepareTemporaryDirectory(t, testDir)
-  const configFile = configurationFileIn(cwd, 'platformatic.db.json')
+  const configFile = resolve(cwd, 'watt.config.js')
 
   const logger = createCapturingLogger()
   const context = createTestContext()
@@ -102,7 +104,7 @@ test('should show warning if there is no entities', async t => {
 test('run migrate command with type generation', async t => {
   const testDir = resolve(import.meta.dirname, '..', 'fixtures', 'auto-gen-types')
   const cwd = await prepareTemporaryDirectory(t, testDir)
-  const configFile = configurationFileIn(cwd, 'platformatic.db.json')
+  const configFile = resolve(cwd, 'watt.config.js')
 
   const fieldRegex = /\n\s*(\w+)\??:/g
 
@@ -135,7 +137,7 @@ test('run migrate command with type generation', async t => {
 test('run migrate command with type generation without plugin in config', async t => {
   const testDir = resolve(import.meta.dirname, '..', 'fixtures', 'auto-gen-types-no-plugin')
   const cwd = await prepareTemporaryDirectory(t, testDir)
-  const configFile = configurationFileIn(cwd, 'platformatic.db.json')
+  const configFile = resolve(cwd, 'watt.config.js')
 
   const logger = createCapturingLogger()
   const context = createTestContext()
@@ -149,6 +151,56 @@ test('run migrate command with type generation without plugin in config', async 
 
   await tstyche`--quiet --root ${cwd}`
 })
+
+test('production startup skips automatic type generation', async t => {
+  const cwd = await prepareTemporaryDirectory(t, resolve(import.meta.dirname, '../fixtures/auto-gen-types-no-plugin'))
+  const app = await create(resolve(cwd, 'watt.config.js'), undefined, { isProduction: true })
+  t.after(() => app.stop())
+
+  await app.init()
+  await app.start({ listen: false })
+  assert.equal((await app.getConfig()).types.autogenerate, false)
+  await assert.rejects(readFile(resolve(cwd, 'types/index.d.ts')), { code: 'ENOENT' })
+})
+
+for (const code of ['EROFS', 'EACCES']) {
+  test(`automatic type generation handles ${code} on startup`, async t => {
+    const cwd = await prepareTemporaryDirectory(t, resolve(import.meta.dirname, '../fixtures/auto-gen-types-no-plugin'))
+    const configFile = resolve(cwd, 'watt.config.js')
+    const warnings = []
+    const logger = pino({ level: 'warn' }, { write: line => warnings.push(JSON.parse(line)) })
+    const app = await create(configFile, undefined, { logger })
+    t.after(() => app.stop())
+
+    // Fail only the types directory creation so migrations and the database remain writable.
+    const mkdir = fsPromises.mkdir
+    const types = resolve(cwd, 'types')
+    t.mock.method(fsPromises, 'mkdir', async (path, ...args) => {
+      if (path === types) {
+        throw Object.assign(new Error(code), { code, path })
+      }
+      return mkdir(path, ...args)
+    })
+    syncBuiltinESMExports()
+    t.after(() => {
+      t.mock.restoreAll()
+      syncBuiltinESMExports()
+    })
+
+    if (code === 'EACCES') {
+      await assert.rejects(app.init(), { code })
+      return
+    }
+
+    await app.init()
+    await app.start({ listen: false })
+    assert.equal(warnings.length, 1)
+    assert.equal(warnings[0].level, 40)
+    assert.equal(warnings[0].err.code, 'EROFS')
+    assert.match(warnings[0].msg, /read-only/)
+    await assert.rejects(generateTypes(logger, configFile, []), { code })
+  })
+}
 
 test('generate types on start', async t => {
   const testDir = resolve(import.meta.dirname, '..', 'fixtures', 'auto-gen-types')
@@ -179,7 +231,7 @@ test('generate types on start', async t => {
 test('generate types on start in a different cwd', async t => {
   const testDir = resolve(import.meta.dirname, '..', 'fixtures', 'auto-gen-types')
   const cwd = await prepareTemporaryDirectory(t, testDir)
-  const configFile = configurationFileIn(cwd, 'platformatic.db.json')
+  const configFile = resolve(cwd, 'watt.config.js')
 
   const child = execa('node', [startPath, configFile], { cwd })
   t.after(async () => {
@@ -207,7 +259,7 @@ test('generate types on start in a different cwd', async t => {
 test('correctly format entity type names', async t => {
   const testDir = resolve(import.meta.dirname, '..', 'fixtures', 'chars-gen-types')
   const cwd = await prepareTemporaryDirectory(t, testDir)
-  const configFile = configurationFileIn(cwd, 'platformatic.db.json')
+  const configFile = resolve(cwd, 'watt.config.js')
 
   const logger = createCapturingLogger()
   const context = createTestContext()
@@ -225,7 +277,7 @@ test('correctly format entity type names', async t => {
 test('use types directory from config as target folder', async t => {
   const testDir = resolve(import.meta.dirname, '..', 'fixtures', 'gen-types-dir')
   const cwd = await prepareTemporaryDirectory(t, testDir)
-  const configFile = configurationFileIn(cwd, 'platformatic.db.json')
+  const configFile = resolve(cwd, 'watt.config.js')
 
   const logger = createCapturingLogger()
   const context = createTestContext()
@@ -243,7 +295,7 @@ test('use types directory from config as target folder', async t => {
 test('generate types on start while considering types directory', async t => {
   const testDir = resolve(import.meta.dirname, '..', 'fixtures', 'auto-gen-types-dir')
   const cwd = await prepareTemporaryDirectory(t, testDir)
-  const configFile = configurationFileIn(cwd, 'platformatic.db.json')
+  const configFile = resolve(cwd, 'watt.config.js')
 
   const child = execa('node', [startPath, configFile], { cwd })
   t.after(async () => {

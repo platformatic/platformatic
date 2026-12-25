@@ -61,7 +61,7 @@ export async function platformaticDatabase (app, capability) {
 
     if (config.types && config.types.autogenerate === true) {
       app.log.debug({ types: config.types }, 'generating types')
-      await generateTypes({ logger: app.log, config })
+      await generateTypes({ logger: app.log, config, automatic: true })
     }
   }
 
