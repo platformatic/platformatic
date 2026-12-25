@@ -25,8 +25,12 @@ async function graphqlGeneratorPlugin (app, opts) {
     graphqlConfig.resolvers = graphqlSupergraph.resolvers
     // A subscription is opened to the application with the headers of the client's upgrade request as the
     // gateway's hooks left them, and never with what the client sends in the payload of `connection_init`,
-    // which Mercurius adds to the headers of the request.
-    graphqlConfig.subscription = opts.graphql?.subscriptions ? { context: graphqlSupergraph.subscriptionContext } : false
+    // which Mercurius adds to the headers of the request. The context is the gateway's own, asked of the
+    // supergraph it serves when the client connects, so that every connection has one: of a supergraph
+    // composed of no application, as at a start when none answered, no header of the client is sent.
+    graphqlConfig.subscription = opts.graphql?.subscriptions
+      ? { context: (socket, request) => app.graphqlSupergraph?.subscriptionContext?.(socket, request) ?? { subscriptionHeaders: {} } }
+      : false
     app.graphqlSupergraph = graphqlSupergraph
   }
 

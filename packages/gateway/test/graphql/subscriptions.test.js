@@ -223,6 +223,32 @@ test('should not send the subgraph a header that the gateway did not set from th
   assert.deepEqual(JSON.parse(payload.data.caller), {})
 })
 
+test('should send the subgraph no header of the client when the supergraph it serves has no subscription context', async t => {
+  const { origin } = await createCounterApplication(t)
+
+  const gateway = await createFromConfig(t, {
+    server: { logger: { level: 'fatal' } },
+    gateway: {
+      applications: [{ id: 'counter', origin, graphql: true }],
+      graphql: { subscriptions: true }
+    },
+    plugins: { paths: [hook] }
+  })
+  const gatewayOrigin = await gateway.start({ listen: true })
+  // As a supergraph composed of no application is, at a start when none answered: it has no composer to give
+  // the context of a connection, and the raw headers of the upgrade are never sent in its place.
+  const app = gateway.getApplication()
+  app.graphqlSupergraph = { ...app.graphqlSupergraph, subscriptionContext: undefined }
+
+  const { socket, next } = await openSubscription(gatewayOrigin, 'subscription { caller }', {
+    headers: { 'x-principal': 'forged-by-the-client', 'x-from-the-client': 'dropped' }
+  })
+  t.after(() => socket.terminate())
+
+  const { payload } = await next()
+  assert.deepEqual(JSON.parse(payload.data.caller), {})
+})
+
 test('should close the subscription of the application when the client closes its own', async t => {
   let subscribed
   let closed
