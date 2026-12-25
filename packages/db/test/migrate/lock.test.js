@@ -727,10 +727,11 @@ test('the apply command reads lock and lockTimeout from the configuration', { sk
   t.after(() => rm(root, { recursive: true, force: true }))
 
   async function run (migrations) {
-    const configFile = join(root, 'platformatic.json')
+    const configFile = join(root, 'watt.config.mjs')
     await writeFile(
       configFile,
-      JSON.stringify({
+      'export default ' + JSON.stringify({
+        module: '@platformatic/db',
         server: { hostname: '127.0.0.1', port: 0 },
         db: { connectionString: connectionInfo.connectionString },
         migrations: { dir, ...migrations }
@@ -769,10 +770,11 @@ test('the configuration rejects a negative, fractional or too large lockTimeout'
   t.after(() => rm(root, { recursive: true, force: true }))
 
   for (const lockTimeout of [-1, 1.5, 2147483648]) {
-    const configFile = join(root, 'platformatic.json')
+    const configFile = join(root, 'watt.config.mjs')
     await writeFile(
       configFile,
-      JSON.stringify({
+      'export default ' + JSON.stringify({
+        module: '@platformatic/db',
         server: { hostname: '127.0.0.1', port: 0 },
         db: { connectionString: connectionInfo.connectionString },
         migrations: { dir, lock: true, lockTimeout }

@@ -37,13 +37,6 @@ A user‑obsessed, standards‑focused, multi‑strategy router you can deploy a
 - **[Overview](../reference/react-router/overview.md)** - Getting started with React Router integration
 - **[Configuration](../reference/react-router/configuration.md)** - Complete configuration reference
 
-### [Remix](../reference/remix/overview.md)
-Full-stack web framework focused on web fundamentals and modern user experience.
-
-- **[Overview](../reference/remix/overview.md)** - Getting started with Remix integration
-- **[Configuration](../reference/remix/configuration.md)** - Complete configuration reference
-- **[Caching](../reference/remix/caching.md)** - Caching strategies and configuration
-
 ### [Tanstack Start](../reference/tanstack/overview.md)
 Full-stack Framework powered by TanStack Router for React and Solid.
 
@@ -75,16 +68,17 @@ Progressive Node.js framework for building scalable server-side applications.
 To add a framework to your Watt application:
 
 1. **Add the application to your configuration:**
-   ```json
-   {
-     "applications": [
+   ```ts config
+   import { createWattConfig } from 'wattpm'
+
+   export default createWattConfig({
+     applications: [
        {
-         "id": "frontend",
-         "path": "./frontend",
-         "config": "platformatic.json"
+         id: 'frontend',
+         path: './frontend'
        }
      ]
-   }
+   })
    ```
 
 2. **Create framework-specific configuration:**

@@ -44,7 +44,7 @@ npm test               # Run tests for specific package
 - **runtime**: Microservice orchestration environment
 
 ### Capabilities (Frontend Framework Integration)
-- **next**, **astro**, **vite**, **remix**: Framework-specific integrations
+- **next**, **astro**, **vite**, **react-router**: Framework-specific integrations
 - **node**: Generic Node.js capability
 
 ### SQL Components

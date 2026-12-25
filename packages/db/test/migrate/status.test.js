@@ -76,10 +76,11 @@ async function setup (t) {
   async function writeConfig (migrationsConfig = {}) {
     const root = await mkdtemp(join(tmpdir(), 'plt-db-status-config-'))
     t.after(() => rm(root, { recursive: true, force: true }))
-    const configFile = join(root, 'platformatic.json')
+    const configFile = join(root, 'watt.config.mjs')
     await writeFile(
       configFile,
-      JSON.stringify({
+      'export default ' + JSON.stringify({
+        module: '@platformatic/db',
         server: { hostname: '127.0.0.1', port: 0 },
         db: { connectionString: connectionInfo.connectionString },
         migrations: { dir, ...migrationsConfig }
@@ -527,10 +528,11 @@ test('a SQLite database file that does not exist is read as nothing applied and 
 
 test('the migrations status command does not create a SQLite database file that does not exist', async t => {
   const { root, dir, connectionString } = await setupSQLiteFile(t)
-  const configFile = join(root, 'platformatic.json')
+  const configFile = join(root, 'watt.config.mjs')
   await writeFile(
     configFile,
-    JSON.stringify({
+    'export default ' + JSON.stringify({
+      module: '@platformatic/db',
       server: { hostname: '127.0.0.1', port: 0 },
       db: { connectionString },
       migrations: { dir }
@@ -543,5 +545,5 @@ test('the migrations status command does not create a SQLite database file that 
   assert.match(output, /Database version: 0/)
   assert.match(output, /001\.do\.sql\s+pending/)
   assert.equal(exitCode, 1)
-  assert.deepEqual((await readdir(root)).sort(), ['migrations', 'platformatic.json'])
+  assert.deepEqual((await readdir(root)).sort(), ['migrations', 'watt.config.mjs'])
 })

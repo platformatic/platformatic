@@ -4,7 +4,7 @@ import Issues from '../getting-started/issues.md';
 
 ## Introduction
 
-Watt includes [built-in telemetry support](./distributed-tracing.md) that can be configured declaratively in your `watt.json` or `platformatic.json` files. This works well for most use cases with OTLP over HTTP or gRPC, and Zipkin exporters.
+Watt includes [built-in telemetry support](./distributed-tracing.md) that can be configured declaratively in your `watt.config.ts` file. This works well for most use cases with OTLP over HTTP or gRPC, and Zipkin exporters.
 
 However, you may need manual OpenTelemetry SDK setup when you:
 
@@ -32,51 +32,53 @@ Watt provides the `execArgv` configuration on each application to pass Node.js f
 
 Use the `execArgv` option on each application to configure OpenTelemetry:
 
-```json
-{
-  "$schema": "https://schemas.platformatic.dev/wattpm/3.0.0.json",
-  "applications": [
+```ts config
+import { createWattConfig } from 'wattpm'
+
+export default createWattConfig({
+  applications: [
     {
-      "id": "api",
-      "path": "./services/api",
-      "execArgv": [
-        "--import", "@opentelemetry/instrumentation/hook.mjs",
-        "--import", "./telemetry-init.mjs"
-      ]
+      id: 'api',
+      path: './services/api',
+      execArgv: [
+        '--import', '@opentelemetry/instrumentation/hook.mjs',
+        '--import', './telemetry-init.mjs'
+      ],
+      env: { PORT: '3000' }
     }
-  ],
-  "server": {
-    "port": 3000
-  }
-}
+  ]
+})
 ```
+
+Platformatic Service, Gateway, and DB applications declare their listener in the application's own `server` object, commonly as `port: Number(process.env.PORT ?? 3042)`. An `applications[].env.PORT` value such as the one above overrides the runtime-wide environment for that application only.
 
 ### Multiple Applications
 
 When you have multiple applications, each needs its own `execArgv` configuration:
 
-```json
-{
-  "$schema": "https://schemas.platformatic.dev/wattpm/3.0.0.json",
-  "applications": [
+```ts config
+import { createWattConfig } from 'wattpm'
+
+export default createWattConfig({
+  applications: [
     {
-      "id": "api",
-      "path": "./services/api",
-      "execArgv": [
-        "--import", "@opentelemetry/instrumentation/hook.mjs",
-        "--import", "./telemetry-init.mjs"
+      id: 'api',
+      path: './services/api',
+      execArgv: [
+        '--import', '@opentelemetry/instrumentation/hook.mjs',
+        '--import', './telemetry-init.mjs'
       ]
     },
     {
-      "id": "worker",
-      "path": "./services/worker",
-      "execArgv": [
-        "--import", "@opentelemetry/instrumentation/hook.mjs",
-        "--import", "./telemetry-init.mjs"
+      id: 'worker',
+      path: './services/worker',
+      execArgv: [
+        '--import', '@opentelemetry/instrumentation/hook.mjs',
+        '--import', './telemetry-init.mjs'
       ]
     }
   ]
-}
+})
 ```
 
 ## Initialization Script
@@ -125,22 +127,25 @@ process.on('SIGTERM', () => {
 })
 ```
 
-The `workerData` object is automatically set by Watt for each worker thread and contains the application configuration. The `applicationConfig.id` property holds the service identifier as defined in your `watt.json`.
+The `workerData` object is automatically set by Watt for each worker thread and contains the application configuration. The `applicationConfig.id` property holds the service identifier as defined in your `watt.config.ts`.
 
 ## OpenTelemetry Metrics
 
-To forward user-created OpenTelemetry metrics through Watt, configure the OTLP endpoint in the root runtime `watt.json`:
+To forward user-created OpenTelemetry metrics through Watt, configure the OTLP endpoint in the root runtime `watt.config.ts`:
 
-```json
-{
-  "metrics": {
-    "opentelemetry": {
-      "endpoint": "http://localhost:4318/v1/metrics",
-      "headers": {},
-      "interval": 60000
+```ts config
+import { createWattConfig } from 'wattpm'
+
+export default createWattConfig({
+  autoload: { path: 'web' },
+  metrics: {
+    opentelemetry: {
+      endpoint: 'http://localhost:4318/v1/metrics',
+      headers: {},
+      interval: 60000
     }
   }
-}
+})
 ```
 
 Then use Watt's metrics exporter in your OpenTelemetry metrics setup:
@@ -171,9 +176,43 @@ The module loading order is critical:
 
 Without the hook, OpenTelemetry cannot intercept imports and instrumentation will not work.
 
+## Using the SDK Together with the Built-in Telemetry
+
+Watt never replaces an OpenTelemetry `TracerProvider` registered by somebody else. This applies to the SDK you set up manually and to the observability products that register an OpenTelemetry provider.
+
+The flags in `execArgv` are processed before Watt loads its own telemetry, so your provider is already registered at that point. When Watt detects it:
+
+- it does not register its own `TracerProvider`, propagator or context manager;
+- it ignores the `exporter` and `sampler` of the `tracing` configuration, since your provider owns the pipeline;
+- it does not register the HTTP and undici instrumentations, which are left to your SDK;
+- it keeps creating the spans that only Watt can create, through the OpenTelemetry API, so they reach your provider:
+  - the `SERVER` spans of the requests received from other applications of the runtime, via [`@platformatic/instrumentation-light-my-request`](https://www.npmjs.com/package/@platformatic/instrumentation-light-my-request);
+  - the `CLIENT` spans of the requests sent to other applications of the runtime, via [`@platformatic/instrumentation-thread-interceptor`](https://www.npmjs.com/package/@platformatic/instrumentation-thread-interceptor);
+  - the spans of the [messaging API](../reference/runtime/globals.md);
+  - the spans of the instrumentations listed in `tracing.instrumentations`;
+  - for `@platformatic/service`, `@platformatic/db` and `@platformatic/gateway`, the spans of the incoming requests (created by [`@fastify/otel`](https://github.com/fastify/otel)), of the proxied requests and of the database queries.
+
+Both instrumentation packages are regular OpenTelemetry instrumentations, so you can also register them in your own SDK when the built-in telemetry is disabled.
+
+### Avoiding Duplicated Client Spans
+
+The requests between applications are also visible to `@opentelemetry/instrumentation-undici`. If your SDK registers it, exclude the internal domain so that these requests are traced only once:
+
+```javascript
+import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici'
+
+new UndiciInstrumentation({
+  ignoreRequestHook: request => request.origin.endsWith('.plt.local')
+})
+```
+
+### Providers Registered by the Application Code
+
+The detection only works when the provider is registered before Watt telemetry is loaded, which is what `execArgv` guarantees. A provider registered later, for instance by the application code, cannot be detected: disable the built-in telemetry in that case.
+
 ### Disabling Built-in Telemetry
 
-When using manual SDK setup, you should disable Watt's built-in telemetry to avoid conflicts (duplicate spans, multiple exporters, etc.):
+If you do not want any span from Watt, disable the built-in telemetry of the application:
 
 ```json
 {
@@ -185,7 +224,7 @@ When using manual SDK setup, you should disable Watt's built-in telemetry to avo
         "--import", "@opentelemetry/instrumentation/hook.mjs",
         "--import", "./telemetry-init.mjs"
       ],
-      "telemetry": {
+      "tracing": {
         "enabled": false
       }
     }
@@ -218,28 +257,27 @@ Common issues:
 
 ## Complete Example with Jaeger
 
-**watt.json:**
-```json
-{
-  "$schema": "https://schemas.platformatic.dev/wattpm/3.0.0.json",
-  "entrypoint": "api",
-  "applications": [
+**watt.config.ts:**
+
+```ts config
+import { createWattConfig } from 'wattpm'
+
+export default createWattConfig({
+  applications: [
     {
-      "id": "api",
-      "path": "./services/api",
-      "execArgv": [
-        "--import", "@opentelemetry/instrumentation/hook.mjs",
-        "--import", "./telemetry.mjs"
-      ]
+      id: 'api',
+      path: './services/api',
+      execArgv: [
+        '--import', '@opentelemetry/instrumentation/hook.mjs',
+        '--import', './telemetry.mjs'
+      ],
+      env: { PORT: '3000' }
     }
   ],
-  "env": {
-    "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318/v1/traces"
-  },
-  "server": {
-    "port": 3000
+  env: {
+    OTEL_EXPORTER_OTLP_ENDPOINT: 'http://localhost:4318/v1/traces'
   }
-}
+})
 ```
 
 **telemetry.mjs:**

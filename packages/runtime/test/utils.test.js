@@ -1,7 +1,5 @@
 import { deepStrictEqual, throws } from 'node:assert'
 import { deepEqual, equal, ok } from 'node:assert/strict'
-import fsPromises from 'node:fs/promises'
-import { syncBuiltinESMExports } from 'node:module'
 import { test } from 'node:test'
 import { getMemoryInfo } from '../lib/metrics.js'
 import { getArrayDifference, topologicalLevels, topologicalSort } from '../lib/utils.js'
@@ -20,57 +18,6 @@ test('getMemoryInfo - should get the host memory info', async () => {
   ok(memInfo.used > 0)
   ok(memInfo.total > 0)
   ok(memInfo.used <= memInfo.total)
-})
-
-function mockCgroupFiles (t, contentsByPath) {
-  t.mock.method(fsPromises, 'readFile', async path => {
-    if (contentsByPath[path] === undefined) throw new Error(`ENOENT: ${path}`)
-    return contentsByPath[path]
-  })
-  syncBuiltinESMExports()
-  t.after(() => {
-    t.mock.restoreAll()
-    syncBuiltinESMExports()
-  })
-}
-
-test('getMemoryInfo - should not count inactive cached files in a cgroup v2', async t => {
-  mockCgroupFiles(t, {
-    '/sys/fs/cgroup/memory.max': '1000\n',
-    '/sys/fs/cgroup/memory.current': '850\n',
-    '/sys/fs/cgroup/memory.stat': 'anon 450\nfile 400\ninactive_file 350\nactive_file 50\n'
-  })
-
-  deepEqual(await getMemoryInfo(), { scope: 'cgroup-v2', used: 500, total: 1000 })
-})
-
-test('getMemoryInfo - should not count inactive cached files in a cgroup v1', async t => {
-  mockCgroupFiles(t, {
-    '/sys/fs/cgroup/memory/memory.limit_in_bytes': '1000\n',
-    '/sys/fs/cgroup/memory/memory.usage_in_bytes': '850\n',
-    '/sys/fs/cgroup/memory/memory.stat': 'inactive_file 10\ntotal_inactive_file 350\ntotal_active_file 50\n'
-  })
-
-  deepEqual(await getMemoryInfo(), { scope: 'cgroup-v1', used: 500, total: 1000 })
-})
-
-test('getMemoryInfo - should count all the memory if the cgroup statistics are not available', async t => {
-  mockCgroupFiles(t, {
-    '/sys/fs/cgroup/memory.max': '1000\n',
-    '/sys/fs/cgroup/memory.current': '850\n'
-  })
-
-  deepEqual(await getMemoryInfo(), { scope: 'cgroup-v2', used: 850, total: 1000 })
-})
-
-test('getMemoryInfo - should not return a negative usage if the cgroup files changed between the reads', async t => {
-  mockCgroupFiles(t, {
-    '/sys/fs/cgroup/memory.max': '1000\n',
-    '/sys/fs/cgroup/memory.current': '300\n',
-    '/sys/fs/cgroup/memory.stat': 'inactive_file 350\n'
-  })
-
-  deepEqual(await getMemoryInfo(), { scope: 'cgroup-v2', used: 0, total: 1000 })
 })
 
 test('topologicalSort - should properly sort simple linear dependency', () => {

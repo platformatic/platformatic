@@ -48,8 +48,8 @@ test('insert, save and updateMany support JSON fields', async () => {
   const pageEntity = mapper.entities.page
 
   // insert
-  const [inserted] = await pageEntity.insert({
-    inputs: [{ metadata: { foo: 'bar' } }]
+  const inserted = await pageEntity.insert({
+    input: { metadata: { foo: 'bar' } }
   })
   deepEqual(parseJSONField(inserted.metadata), { foo: 'bar' })
 
@@ -115,7 +115,7 @@ test('JSON string values keep their type', async () => {
   const pageEntity = mapper.entities.page
 
   const values = ['light', '10', 'true', { foo: 'bar' }]
-  const inserted = await pageEntity.insert({
+  const inserted = await pageEntity.insertMany({
     inputs: values.map(metadata => ({ metadata }))
   })
   deepEqual(inserted.map(r => r.metadata), values)
