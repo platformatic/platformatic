@@ -505,8 +505,8 @@ test('should give workers to the application with the highest priority', {
       // Nothing is scaled down because of a low ELU
       config.workers = { dynamic: true, total: 3, gracePeriod: 1, scaleDownELU: 0 }
       config.autoload.mappings = {
-        'service-1': { id: 'service-1', workers: { static: 2, minimum: 1 } },
-        'service-2': { id: 'service-2', workers: { static: 1, minimum: 1, priority: 10 } }
+        'service-1': { id: 'service-1', workers: { initial: 2, minimum: 1 } },
+        'service-2': { id: 'service-2', workers: { initial: 1, minimum: 1, priority: 10 } }
       }
       return transform(config, ...args)
     }
