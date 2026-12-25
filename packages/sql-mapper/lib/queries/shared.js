@@ -122,7 +122,7 @@ export async function updateMany (db, sql, table, schema, criteria, input, field
     return sql`${sql.ident(key)} = ${value}`
   })
   const update = sql`
-    UPDATE ${sql.ident(table)}
+    UPDATE ${tableName(sql, table, schema)}
     SET ${sql.join(pairs, sql`, `)}
     WHERE ${sql.join(criteria, sql` AND `)}
     RETURNING ${sql.join(fieldsToRetrieve, sql`, `)}

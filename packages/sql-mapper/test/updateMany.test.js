@@ -1,4 +1,4 @@
-import { deepEqual, notDeepEqual, ok, rejects } from 'node:assert'
+import { deepEqual, equal, notDeepEqual, ok, rejects } from 'node:assert'
 import { test } from 'node:test'
 import { setTimeout } from 'timers/promises'
 import { connect } from '../index.js'
@@ -474,6 +474,46 @@ test('updateMany on table with non-default PK name', async () => {
   // With the fix, result will be [{ articleId: '1', title: 'updated' }]
   deepEqual(result.length, 1)
   deepEqual(result[0].title, 'updated')
+})
+
+test('updateMany updates the table in the schema of the entity', { skip: isSQLite }, async () => {
+  const mapper = await connect({
+    ...connInfo,
+    log: fakeLogger,
+    async onDatabaseLoad (db, sql) {
+      test.after(async () => {
+        await clear(db, sql)
+        db.dispose()
+      })
+
+      await clear(db, sql)
+
+      // Same table name in the default schema and in test1
+      const id = sql.ident('id')
+      const title = sql.ident('title')
+      await db.query(sql`CREATE SCHEMA IF NOT EXISTS test1;`)
+      for (const table of [sql.ident('pages'), sql.ident('test1', 'pages')]) {
+        await db.query(sql`CREATE TABLE ${table} (${id} INTEGER PRIMARY KEY, ${title} VARCHAR(42));`)
+        await db.query(sql`INSERT INTO ${table} (${id}, ${title}) VALUES (1, 'Dog');`)
+      }
+    },
+    schema: ['test1']
+  })
+
+  const { db, sql } = mapper
+  const entity = mapper.entities.test1Page
+
+  const updated = await entity.updateMany({
+    where: { id: { eq: 1 } },
+    input: { title: 'Cat' },
+    fields: ['title']
+  })
+
+  deepEqual(updated, [{ title: 'Cat' }])
+  deepEqual(await entity.find({ fields: ['title'] }), [{ title: 'Cat' }])
+
+  const [{ title }] = await db.query(sql`SELECT title FROM ${sql.ident('pages')}`)
+  equal(title, 'Dog')
 })
 
 test('updateMany in a transaction', async () => {
