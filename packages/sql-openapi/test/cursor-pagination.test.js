@@ -375,3 +375,66 @@ test('cursor pagination edge cases', async t => {
     same(res1.json()[0].id, String(Number(lastItem.id) + 1), 'Returned correct item')
   }
 })
+
+test('cursor pagination with totalCount', async t => {
+  const app = fastify()
+  app.register(sqlMapper, {
+    ...connInfo,
+    async onDatabaseLoad (db, sql) {
+      await clear(db, sql)
+      if (isSQLite) {
+        await db.query(sql`CREATE TABLE posts (
+            id INTEGER PRIMARY KEY,
+            title VARCHAR(42)
+          );`)
+      } else {
+        await db.query(sql`CREATE TABLE posts (
+            id SERIAL PRIMARY KEY,
+            title VARCHAR(42)
+          );`)
+      }
+    }
+  })
+  app.register(sqlOpenAPI)
+  t.after(() => app.close())
+  await app.ready()
+
+  for (const title of ['Dog', 'Cat', 'Dog', 'Dog', 'Dog', 'Dog']) {
+    const res = await app.inject({ method: 'POST', url: '/posts', body: { title } })
+    equal(res.statusCode, 200, 'POST /posts status code')
+  }
+
+  async function getPage (query) {
+    const res = await app.inject({ method: 'GET', url: `/posts?totalCount=true&orderby.id=asc&${query}` })
+    equal(res.statusCode, 200, `${query} status code`)
+    return { ids: res.json().map(post => post.id), total: res.headers['x-total-count'], headers: res.headers }
+  }
+
+  const first = await getPage('limit=4&cursor=true')
+  same(first.ids, ['1', '2', '3', '4'])
+  equal(first.total, '6', 'first page')
+
+  const last = await getPage(`limit=4&startAfter=${first.headers['x-start-after']}`)
+  same(last.ids, ['5', '6'])
+  equal(last.total, '6', 'last page with startAfter')
+
+  const empty = await getPage(`limit=4&startAfter=${last.headers['x-start-after']}`)
+  same(empty.ids, [])
+  equal(empty.total, '6', 'empty page after the last one')
+
+  const previous = await getPage(`limit=10&endBefore=${last.headers['x-end-before']}`)
+  same(previous.ids, ['1', '2', '3', '4'])
+  equal(previous.total, '6', 'page with endBefore')
+
+  const filtered = await getPage(`limit=4&where.title.eq=Dog&startAfter=${first.headers['x-start-after']}`)
+  same(filtered.ids, ['5', '6'])
+  equal(filtered.total, '5', 'where still applies to the total')
+
+  const withOffset = await getPage(`limit=4&offset=1&startAfter=${first.headers['x-start-after']}`)
+  same(withOffset.ids, ['6'])
+  equal(withOffset.total, '6', 'startAfter together with offset')
+
+  const noCursor = await getPage('limit=10&startAfter=')
+  equal(noCursor.ids.length, 6)
+  equal(noCursor.total, '6', 'empty startAfter')
+})

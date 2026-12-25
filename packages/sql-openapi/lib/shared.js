@@ -204,7 +204,8 @@ export function rootEntityRoutes (
         // X-Total-Count header
         if (query.totalCount) {
           let totalCount
-          if (((offset ?? 0) === 0 || res.length > 0) && limit !== undefined && res.length < limit) {
+          // offset + res.length does not include the rows skipped by a cursor
+          if (cursor === null && ((offset ?? 0) === 0 || res.length > 0) && limit !== undefined && res.length < limit) {
             totalCount = (offset ?? 0) + res.length
           } else {
             totalCount = await entity.count({ where, ctx })
