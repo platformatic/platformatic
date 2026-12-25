@@ -362,10 +362,10 @@ function createMapper (
           criteria.push(sql`${sql.ident(field)} IS NOT NULL`)
         } else if (operator === 'LIKE' || operator === 'ILIKE') {
           let leftHand = sql.ident(field)
-          // NOTE: cast fields AS CHAR(64) and TRIM the whitespaces
+          // NOTE: cast fields to text, without a length to not truncate them, and TRIM the whitespaces
           // to prevent errors with fields different than VARCHAR & TEXT
           if (!['text', 'varchar'].includes(fieldWrap.sqlType)) {
-            leftHand = sql`TRIM(CAST(${sql.ident(field)} AS CHAR(64)))`
+            leftHand = sql`TRIM(CAST(${sql.ident(field)} AS ${sql.__dangerous__rawValue(queries.textCastType)}))`
           }
           const like = operator === 'LIKE' ? sql`LIKE` : queries.hasILIKE ? sql`ILIKE` : sql`LIKE`
           criteria.push(sql`${leftHand} ${like} ${value[key]}`)

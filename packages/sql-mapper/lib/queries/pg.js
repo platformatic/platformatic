@@ -167,3 +167,6 @@ export async function listViews (db, sql, schemas) {
 }
 
 export const hasILIKE = true
+
+// CHAR without a length is CHAR(1) in PostgreSQL
+export const textCastType = 'TEXT'
