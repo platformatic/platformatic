@@ -347,4 +347,31 @@ test('updateMany', async t => {
       '/posts?where.longText.neq=null response'
     )
   }
+
+  // where.or
+  const selectIds = async url => {
+    const res = await app.inject({ method: 'PUT', url, body: { title: 'Or' } })
+    equal(res.statusCode, 200, `${url}: ${res.body}`)
+    return res.json().map(({ id }) => id).sort()
+  }
+
+  same(await selectIds('/posts?where.or=(id.eq=1|id.eq=3)&fields=id'), ['1', '3'])
+  same(await selectIds('/posts?where.or=(id.in=1,2|longText.eq=null)&fields=id'), ['1', '2', '5', '6'])
+  same(await selectIds('/posts?where.or=(id.eq=4|id.eq=5)&where.counter.eq=2&fields=id'), ['4'], 'combined with AND')
+
+  {
+    const res = await app.inject({ method: 'GET', url: '/posts?where.title.neq=Or&fields=id' })
+    same(res.json(), [], 'every matched post was updated')
+  }
+
+  {
+    const res = await app.inject({ method: 'PUT', url: '/posts?where.or=(unknown.eq=1|id.eq=1)', body: { title: 'Unknown' } })
+    equal(res.statusCode, 400)
+    equal(res.json().code, 'PLT_SQL_OPENAPI_UNKNOWN_FIELD')
+  }
+
+  {
+    const res = await app.inject({ method: 'GET', url: '/posts?where.title.eq=Unknown&fields=id' })
+    same(res.json(), [], 'no post was updated')
+  }
 })
