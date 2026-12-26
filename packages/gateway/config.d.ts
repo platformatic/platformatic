@@ -574,6 +574,27 @@ export interface PlatformaticGatewayConfig {
         };
       };
       addEntitiesResolvers?: boolean;
+      persistedQueries?: {
+        [k: string]: string;
+      };
+      onlyPersisted?: boolean;
+      persistedQueryProvider?:
+        | {
+            type: "automatic";
+            maxSize?: number;
+          }
+        | {
+            isPersistedQuery: {
+              [k: string]: unknown;
+            };
+            getHash: {
+              [k: string]: unknown;
+            };
+            getQueryFromHash: {
+              [k: string]: unknown;
+            };
+            [k: string]: unknown;
+          };
     };
     addEmptySchema?: boolean;
     refreshTimeout?: number;
