@@ -9,6 +9,62 @@ const fakeLogger = {
   error: () => {}
 }
 
+test('schema-qualified include and ignore select only the matching table', { skip: !isPg }, async t => {
+  const warnings = []
+  const log = { ...fakeLogger, warn: message => warnings.push(message) }
+  const options = {
+    connectionString: connInfo.connectionString,
+    log,
+    schema: ['test1', 'test2']
+  }
+  const initial = await connect({
+    ...options,
+    onDatabaseLoad: async (db, sql) => {
+      await clear(db, sql)
+      await db.query(sql`CREATE SCHEMA IF NOT EXISTS test1; CREATE SCHEMA IF NOT EXISTS test2;`)
+      await db.query(sql`CREATE TABLE test1.pages (id SERIAL PRIMARY KEY, title TEXT, description TEXT);`)
+      await db.query(sql`CREATE TABLE test2.pages (id SERIAL PRIMARY KEY, title TEXT, description TEXT);`)
+      await db.query(sql`CREATE TABLE test1.versions (id SERIAL PRIMARY KEY);`)
+    }
+  })
+  t.after(async () => {
+    await clear(initial.db, initial.sql)
+    await initial.db.dispose()
+  })
+
+  async function select (filters) {
+    const mapper = await connect({ ...options, ...filters })
+    t.after(() => mapper.db.dispose())
+    return mapper.entities
+  }
+
+  const ignored = await select({ ignore: { 'test1.versions': true, 'test1.pages': true } })
+  equal(ignored.test1Version, undefined)
+  equal(ignored.test1Page, undefined)
+  ok(ignored.test2Page)
+
+  const included = await select({ include: { 'test2.pages': true } })
+  equal(included.test1Page, undefined)
+  ok(included.test2Page)
+  equal(included.test1Version, undefined)
+
+  const columns = await select({ ignore: { pages: { title: true }, 'test1.pages': { description: true } } })
+  equal(columns.test1Page.fields.title, undefined)
+  equal(columns.test1Page.fields.description, undefined)
+  equal(columns.test2Page.fields.title, undefined)
+  ok(columns.test2Page.fields.description)
+
+  const bare = await select({ ignore: { pages: true } })
+  equal(bare.test1Page, undefined)
+  equal(bare.test2Page, undefined)
+  deepEqual(warnings, [])
+
+  await select({ ignore: { 'missing.pages': true }, include: { 'missing.versions': true } })
+  equal(warnings.length, 2)
+  ok(warnings[0].startsWith('Specified table "missing.versions" not found.'))
+  ok(warnings[1].startsWith('Ignored table "missing.pages" not found.'))
+})
+
 test('uses tables from different schemas', { skip: isSQLite }, async () => {
   async function onDatabaseLoad (db, sql) {
     await clear(db, sql)
