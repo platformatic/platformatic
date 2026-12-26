@@ -114,6 +114,11 @@ export async function updateMany (db, sql, table, schema, criteria, input, prima
 
   const resp = await db.query(selectIds)
 
+  // Without rows there are no ids to select back, and the final WHERE would be empty
+  if (resp.length === 0) {
+    return []
+  }
+
   const update = sql`
     UPDATE ${tableName(sql, table, schema)}
     SET ${sql.join(pairs, sql`, `)}
