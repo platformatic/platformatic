@@ -1094,6 +1094,63 @@ test('ILIKE', async () => {
   deepEqual(await entity.find({ where: { counter: { ilike: null } } }), [], 'where: { counter: { ilike: null } }')
 })
 
+test('LIKE and ILIKE match against the whole value of long columns', async () => {
+  // None of these types is TEXT or VARCHAR, so the column is cast before it is compared
+  const bodyType = isSQLite ? 'CLOB' : isMysql ? 'LONGTEXT' : 'CITEXT'
+
+  const mapper = await connect({
+    ...connInfo,
+    log: fakeLogger,
+    async onDatabaseLoad (db, sql) {
+      test.after(async () => {
+        await clear(db, sql)
+        db.dispose()
+      })
+
+      await clear(db, sql)
+
+      if (!isSQLite && !isMysql) {
+        await db.query(sql`CREATE EXTENSION IF NOT EXISTS citext`)
+      }
+
+      await db.query(sql`CREATE TABLE posts (
+        id INTEGER PRIMARY KEY,
+        code CHAR(100),
+        body ${sql.__dangerous__rawValue(bodyType)}
+      );`)
+    }
+  })
+
+  const entity = mapper.entities.post
+  const short = 'a needle'
+  const long = `${'x'.repeat(70)} needle in the end`
+
+  await entity.insert({
+    inputs: [
+      { id: 1, code: short, body: short },
+      { id: 2, code: long, body: long }
+    ]
+  })
+
+  for (const field of ['code', 'body']) {
+    for (const operator of ['like', 'ilike']) {
+      const ids = async pattern => {
+        const res = await entity.find({
+          where: { [field]: { [operator]: pattern } },
+          fields: ['id'],
+          orderBy: [{ field: 'id', direction: 'asc' }]
+        })
+        return res.map(({ id }) => Number(id))
+      }
+
+      deepEqual(await ids('%needle%'), [1, 2], `${field} ${operator} finds text after the first 64 characters`)
+      deepEqual(await ids('%the end'), [2], `${field} ${operator} matches the end of the value`)
+      deepEqual(await ids('%xxx'), [], `${field} ${operator} does not match the end of a truncated value`)
+      deepEqual(await ids(short), [1], `${field} ${operator} ignores the padding`)
+    }
+  }
+})
+
 test('pagination can be disabled', async () => {
   const mapper = await connect({
     ...connInfo,
