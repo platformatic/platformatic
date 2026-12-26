@@ -1,6 +1,6 @@
 {
   "name": "@platformatic/instrumentation-light-my-request",
-  "version": "4.0.0-alpha.3",
+  "version": "4.0.0-alpha.4",
   "description": "OpenTelemetry instrumentation for light-my-request",
   "type": "module",
   "main": "./lib/index.js",
