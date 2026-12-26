@@ -144,6 +144,172 @@ wattpm build
 wattpm build ./src --config watt.production.json
 ```
 
+### `wattpm sea`
+
+Builds a single executable containing a Watt project, Watt itself, installed production
+dependencies, and application assets. Unlike the standalone Watt CLI executable, the
+generated executable starts the embedded application directly.
+
+```bash
+wattpm sea [directory] --output dist/my-app
+```
+
+Uncompressed assets are the default and recommended format. ZIP compression is opt-in
+with `--zip`, but avoid it until building with a Node.js release containing
+[nodejs/node#68332](https://github.com/nodejs/node/pull/68332). Without that fix,
+ZIP-backed VFS directory and missing-path lookups repeatedly scan the archive,
+which can substantially slow application startup. The fix is merged into Node.js
+`main` but is not included in the published releases as of December 21, 2026.
+
+**Requirements:**
+
+- Build with Node.js **26.15.0 or newer**. This does not change the Node.js requirement
+  for other Watt commands.
+- Install dependencies before building, using a `node_modules` layout. npm, pnpm
+  workspace links, and nested dependency versions are supported; Yarn Plug'n'Play
+  without `node_modules` is not.
+- On macOS, `codesign` must be available for the generated ad hoc signature.
+- Build on the target operating system and architecture. Native system libraries
+  required by the Node.js executable must also be available on the target.
+
+**Options:**
+
+- `-c, --config <path>`: Select the runtime or standalone application configuration.
+  For example, `wattpm sea --config watt-sea.json` embeds that selection even if a
+  different `watt.json` exists. Rebuild to change the selected file.
+- `-e, --env <path>`: Environment file used during the build. Its contents are not
+  copied into the executable as an environment file. Relative paths are resolved
+  from the configuration directory, as with `wattpm build`.
+- `-o, --output <path>`: Output executable, relative to the invocation directory.
+  Defaults to `dist/<project-directory-name>` within the project, with `.exe` on Windows.
+  If the output exists, an interactive confirmation is requested before building any
+  application (default: no). Without a terminal, an existing output fails immediately.
+  Before running application builds, Watt backs up an approved existing executable
+  in the system temporary directory. If a build cleans `dist`, Watt restores the
+  original before packaging. The new executable replaces it only after packaging succeeds.
+  On Windows, an explicit output must end in `.exe`.
+- `--zip`: Opt in to ZIP compression. Disabled by default; uncompressed individual
+  assets are recommended until the Node.js ZIP VFS startup fix described above is released.
+- `--no-build`: Package existing production build output instead of rebuilding.
+- `--include <pattern>`: Include normally omitted files. Repeatable; application
+  paths are relative to the project root, including `node_modules/` dependency paths.
+  Dependencies of the embedded Watt launcher use the `watt/node_modules/` prefix.
+- `--exclude <pattern>`: Omit additional source files. Repeatable; patterns are
+  relative to the project root.
+
+**File selection and dependencies:**
+
+The command packages project files, including build output, static files, configuration
+files, templates, and migrations. It omits `node_modules`, test and fixture directories,
+coverage, documentation, and hidden files, except `.next`, `.output`, `.well-known`,
+and `.platformatic-build.json`. TypeScript declarations (`.d.ts`, `.d.mts`, `.d.cts`)
+and their `.map` files are omitted from both application files and dependencies.
+The installed files remain available during the build. If code reads declarations
+at runtime, explicitly select them with `--include`, for example
+`--include 'node_modules/my-package/**/*.d.ts'`.
+Executable TypeScript sources and ordinary JavaScript source maps are not excluded
+by this rule. Use `--include` for additional application resources:
+
+```bash
+wattpm sea --output dist/my-app --include 'docs/schemas/**' --exclude '**/*.map'
+```
+
+Production dependencies, optional dependencies present on the build machine, and
+required peers are collected separately from the installed graph. Development-only
+dependencies are omitted unless needed as an application's capability. No packages
+are downloaded and dependency versions are not re-resolved.
+
+Files named `.env`, `.env.*`, `*.env`, `.npmrc`, `.session-key`, and files ending in
+`.pem`, `.key`, `.p12`, or `.pfx` are always omitted, even with `--include`.
+Watt also excludes runtime and application `envfile` paths resolved at build time,
+regardless of filename. These
+rules are not a general secret detector: review other files in the project and exclude
+any sensitive content before packaging. Framework builds can inline environment
+variables into their output; do not provide secrets as frontend build variables.
+
+Configuration files are embedded without substituting their environment placeholders.
+Environment-based topology and application paths must remain compatible with the
+files selected at build time. Configured application paths must be relative and stay
+inside the project. Source-file and source-directory symlinks are rejected rather than
+changing module resolution. Installed dependency links may point to workspace packages
+outside the project and are materialized separately.
+Repeated links to the same installed package retain a single module instance within
+each thread through dependency-path canonicalization.
+
+**Running the executable:**
+
+```bash
+./dist/my-app
+./dist/my-app --env /etc/my-app/production.env
+./dist/my-app --inspect
+./dist/my-app --help
+```
+
+The executable starts in production mode. Runtime environment variables and an external
+`.env` file configure it as usual. An explicit `--env` path is resolved from the real
+invocation directory and overrides the runtime's `envfile` setting. Relative
+runtime and application `envfile` paths also resolve from the invocation directory.
+For example, deploy `services/api/settings` there if the API application specifies
+`"envfile": "services/api/settings"`. The executable does not need the
+original project, Node.js, a package manager, or installed dependencies.
+
+**Deployment checklist:**
+
+1. Build on each target OS and CPU architecture with dependencies installed for
+   the bundled Node.js ABI. On Linux, match the target libc (glibc or musl).
+2. Check imports from omitted directories. For example, if the gateway loads a
+   JSON schema from `docs/schemas` and `oss` contains a release template with an
+   invalid `package.json`, use `--include docs/schemas --exclude oss`.
+3. Generate types before packaging. In Platformatic DB applications, set
+   `types.autogenerate` to `false` in the packaged configuration. Creating a
+   `types` directory in the read-only filesystem fails with `EROFS`. Database
+   migrations can still run against a writable external database.
+4. Avoid relying on directory listing order. `fs.readdir()` can return entries in
+   a different order in the embedded filesystem than on disk, even when Watt adds
+   files in sorted order. For example, suppose a Fastify plugin named `env`
+   provides `app.env`. If another plugin reads `app.env` during registration,
+   add `dependencies: ['env']` to that plugin's `fastify-plugin` metadata so
+   `@fastify/autoload` registers `env` first.
+5. Test from an empty directory with only the executable and its external environment
+   file. Exercise routes that load native modules as well as startup. If the default
+   temporary filesystem is mounted `noexec`, set `TMPDIR` (or `TEMP` on Windows)
+   to a private, writable location that permits loading shared libraries.
+
+**Limitations:**
+
+- Native addons are embedded and materialized lazily. On the first resolution of a
+  `.node` file, or a direct `process.dlopen()` call for an embedded file, Watt copies
+  its package and supporting shared-library packages into a private temporary directory.
+  Other JavaScript packages remain in the VFS; an unused native addon is not extracted.
+  Worker threads share the extraction directory and coordinate concurrent requests.
+- The temporary filesystem must have enough space and permit loading native code.
+  Use the standard `TMPDIR`/`TEMP` environment variables to select a suitable location
+  before launching the executable. Extraction failures report
+  `PLT_RUNTIME_SEA_NATIVE_EXTRACTION`. Cleanup is attempted on normal process exit;
+  abrupt termination or mapped DLLs on Windows can leave private temporary files behind.
+- Addons must match the target OS, architecture, and Node.js ABI. This mechanism
+  does not translate arbitrary VFS paths passed to C/C++ code for unrelated file access.
+- Explicit subprocess-based production commands fail with `PLT_SEA_UNSUPPORTED_APPLICATION`.
+  Application code or capabilities that invoke external executables are not made portable
+  by packaging them. A SEA is not a general-purpose `node` interpreter.
+- The embedded filesystem is read-only. Configure real writable locations for uploads,
+  caches, SQLite databases, and other mutable data.
+- Worker threads, logging transports, and telemetry use Watt's SEA preload support.
+  Applications that create their own workers must also arrange for their embedded
+  modules to be available in those workers.
+- VFS SEA builds do not enable startup snapshots or V8 code caching.
+
+**Build errors:**
+
+| Code | Meaning |
+| --- | --- |
+| `PLT_SEA_NODE_VERSION` | The build process needs Node.js 26.15.0 or newer. |
+| `PLT_RUNTIME_SEA_NATIVE_EXTRACTION` | A requested native addon could not be materialized on disk at runtime. |
+| `PLT_SEA_DEPENDENCY_NOT_FOUND` | A required dependency is missing from the installed graph. |
+| `PLT_SEA_UNSUPPORTED_PATH` | An application path escapes the source root, or a selected source file is a symlink. |
+| `PLT_SEA_UNSUPPORTED_APPLICATION` | An application uses an absolute deployment path or a subprocess production command. |
+| `PLT_SEA_BUILD_FAILED` | Dependency materialization, Node.js SEA generation, or signing failed. |
+
 ### `wattpm install`
 
 Installs dependencies for the application and all its applications.

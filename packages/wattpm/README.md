@@ -27,7 +27,45 @@ npm install wattpm
 Follow our [Quick Start Guide](https://docs.platformatic.dev/docs/getting-started/quick-start)
 to get up and running with Watt.
 
-## Build a standalone executable
+## Build an application executable
+
+Use Node.js 26.15.0 or newer to build a single executable containing Watt, your application,
+its production dependencies, and its assets:
+
+```bash
+wattpm sea --output dist/my-app
+```
+
+Uncompressed assets are the default and recommended format. `--zip` is opt-in;
+avoid it until using a Node.js release containing
+[nodejs/node#68332](https://github.com/nodejs/node/pull/68332), which fixes repeated
+archive scans for ZIP VFS directory and missing-path lookups that can slow startup.
+The fix is merged but not yet released as of December 21, 2026.
+
+Dependencies must already be installed with a `node_modules` layout. The command builds all
+applications first; use `--no-build` to package existing build output. It does not install or
+update dependencies, and asks for confirmation before building if the output already exists.
+TypeScript declarations (`.d.ts`, `.d.mts`, `.d.cts`) and their maps are omitted
+from both the application and its dependencies. Use `--include` if runtime code
+explicitly needs them; installed files are left untouched for compilation.
+
+Copy the executable to a compatible machine with the same OS and architecture. No Node.js,
+package manager, project source, or `node_modules` directory is required there:
+
+```bash
+./dist/my-app --env /etc/my-app/production.env
+```
+
+Native addons (`.node`) and their supporting libraries are extracted to a private temporary
+directory only when requested by the loader. Other packages remain in the VFS. The target
+needs a suitable writable temporary filesystem and compatible native binaries.
+Production commands that spawn subprocesses are not supported. The embedded filesystem is
+read-only: keep uploads, caches, databases, and secrets outside the executable.
+
+See the [SEA command reference](../../docs/reference/wattpm/cli-commands.md#wattpm-sea) for
+file selection, configuration, and compatibility details.
+
+## Build a standalone Watt executable
 
 From the repository root, use Node.js 26.15.0 and the workspace version of pnpm.
 On macOS, the build also uses `codesign` for an ad hoc signature.
@@ -39,6 +77,7 @@ pnpm --filter wattpm run build:sea
 
 By default, Node.js mounts Watt and its production dependencies as uncompressed SEA assets
 in the virtual file system. To embed a ZIP instead, run `pnpm --filter wattpm run build:sea --zip`.
+The ZIP startup warning above also applies to standalone Watt executables.
 Both modes produce `packages/wattpm/dist/watt`.
 
 Copy the executable to a machine with the same OS and architecture.

@@ -504,6 +504,10 @@ export async function transform (config, _, context) {
   for (let i = 0; i < applications.length; ++i) {
     const application = await prepareApplication(config, applications[i], defaultWorkers)
 
+    if (context?.envFileRoot && application.envfile) {
+      application.envfile = resolvePath(context.envFileRoot, application.envfile)
+    }
+
     if (application.entrypoint) {
       hasValidEntrypoint = true
     }
