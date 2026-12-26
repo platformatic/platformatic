@@ -121,7 +121,8 @@ export const graphqlComposerOptions = {
       oneOf: [{ typeof: 'function' }, { type: 'string' }]
     },
     entities,
-    addEntitiesResolvers: { type: 'boolean', default: false }
+    addEntitiesResolvers: { type: 'boolean', default: false },
+    cacheControl: { type: 'boolean', default: false }
   },
   additionalProperties: false
 }

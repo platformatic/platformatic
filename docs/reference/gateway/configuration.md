@@ -396,6 +396,8 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
 
     It's important to note GraphQL subscriptions are not supported in the gateway yet.
 
+  - **`cacheControl`** (`boolean`) - Whether the answer to a `GET` of the composed schema gets a `cache-control` made of the `cache-control` of the answers of the applications to it: it is cached no longer, and by no more caches, than each of them may be (the smallest `max-age`, `s-maxage`, `stale-while-revalidate` and `stale-if-error`; `private` when one is, `public` when each is; `no-store` or `no-cache` when one is). An answer with errors, an answer of an application without a `cache-control` or a `max-age`, and a `POST` get none. Default is `false`.
+
 - **`refreshTimeout`** (`number`) - The number of milliseconds to wait for check for changes in the applications. If not specified, the default value is `1000`; set to `0` to disable. This is only supported if the Gateway is running within a [Platformatic Runtime](../runtime/overview.md).
 
 - **`restartOnApplicationChange`** (`boolean`) - Whether to restart the Gateway when an application is added to or removed from the Runtime, so it can recompose its routes. Default is `true`, and that is what you want for a Gateway that proxies applications registered in the Runtime.

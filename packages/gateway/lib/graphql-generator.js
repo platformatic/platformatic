@@ -1,6 +1,7 @@
 import fp from 'fastify-plugin'
 import mercurius from 'mercurius'
-import { fetchGraphqlSubgraphs } from './graphql-fetch.js'
+import { mergeCacheControl } from './cache-control.js'
+import { fetchGraphqlSubgraphs, kSubgraphCacheControl } from './graphql-fetch.js'
 
 async function graphqlGeneratorPlugin (app, opts) {
   if (!opts.applications.some(s => s.graphql)) {
@@ -28,6 +29,22 @@ async function graphqlGeneratorPlugin (app, opts) {
   }
 
   await app.register(mercurius, graphqlConfig)
+
+  // A GET answer without errors gets the cache-control of the answers of the applications to it.
+  // A POST gets none, as no shared cache stores it.
+  if (opts.graphql?.cacheControl) {
+    app.graphql.addHook('onResolution', async (execution, context) => {
+      const { reply } = context
+      const parts = reply.request[kSubgraphCacheControl]
+      if (reply.request.method !== 'GET' || execution.errors?.length || !parts) {
+        return
+      }
+      const cacheControl = mergeCacheControl(parts)
+      if (cacheControl) {
+        reply.header('cache-control', cacheControl)
+      }
+    })
+  }
 }
 
 export const graphqlGenerator = fp(graphqlGeneratorPlugin)
