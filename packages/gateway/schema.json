@@ -1605,6 +1605,10 @@
             "graphiql": {
               "type": "boolean"
             },
+            "subscriptions": {
+              "type": "boolean",
+              "default": false
+            },
             "onSubgraphError": {
               "typeof": "function"
             },

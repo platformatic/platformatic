@@ -393,8 +393,24 @@ Configure `@platformatic/gateway` specific settings such as `applications` or `r
   - **`onSubgraphError`** (`function`) - Hook called when an error occurs getting schema from a subgraph. The arguments are:
     - `error` (`error`) - The error message
     - `subgraphName` (`string`) - The erroring subgraph
+  - **`subscriptions`** (`boolean`) - Compose the `Subscription` type of the GraphQL applications, and serve its fields over WebSocket at the gateway's `/graphql`, with the `graphql-transport-ws` protocol. Default is `false`, and the `Subscription` type of the applications is left out. See [subscriptions](#subscriptions).
 
-    It's important to note GraphQL subscriptions are not supported in the gateway yet.
+  #### Subscriptions
+
+  With `graphql.subscriptions` set to `true`, a client subscribes at the gateway's `/graphql` as it would at the GraphQL application that publishes the field. The gateway subscribes to that application over WebSocket for each subscription of a client, and passes each event it publishes through. The subscription is closed when the client unsubscribes or disconnects, and the client's subscription ends with the error of the application when it answers with errors, closes the connection or is not reachable.
+
+  ```json
+  {
+    "gateway": {
+      "applications": [{ "id": "books", "graphql": true }],
+      "graphql": { "subscriptions": true }
+    }
+  }
+  ```
+
+  - **Headers.** The headers of the client's upgrade request, as the gateway's hooks have left them, are sent to the application in its handshake, as the headers of a query are: a header an authentication hook of the gateway sets on the caller reaches the application, and replaces the one a client sent. The headers of the client's own connection (`host`, `connection`, `upgrade`, `sec-websocket-*`) are not sent. What the client sends in the payload of `connection_init` is never sent as a header, though Mercurius adds it to the headers of the request when the client subscribes: a client can not set a header of the caller that way.
+  - **TCP.** A WebSocket can not be opened over the Runtime's mesh, so an application of the Runtime whose subscriptions are composed must expose a TCP server: set `"websocket": true` on the application in the Runtime configuration, or make it listen on a TCP port (e.g. `"useHttp": true`). The gateway subscribes at the address the Runtime tells it as each subscription comes, so it is the one of the application's current worker. Otherwise the gateway does not start, with the error [`PLT_GATEWAY_GRAPHQL_SUBSCRIPTION_NO_TCP_UPSTREAM`](../errors.md). An application of another host is subscribed to at its `graphql.host`, or its `origin`.
+  - **Application.** A GraphQL application publishes subscriptions as [Mercurius](https://mercurius.dev/#/docs/subscriptions) does, with `subscription: true`, over the `graphql-transport-ws` protocol.
 
 - **`refreshTimeout`** (`number`) - The number of milliseconds to wait for check for changes in the applications. If not specified, the default value is `1000`; set to `0` to disable. This is only supported if the Gateway is running within a [Platformatic Runtime](../runtime/overview.md).
 

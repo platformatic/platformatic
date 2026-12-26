@@ -346,7 +346,7 @@ export async function createOpenApiApplication (t, entitiesNames = [], options =
   return app
 }
 
-export async function createGraphqlApplication (t, { schema, resolvers, extend, file, exposeIntrospection = true }) {
+export async function createGraphqlApplication (t, { schema, resolvers, extend, file, exposeIntrospection = true, mercurius: mercuriusOptions }) {
   const app = fastify({ logger: false, port: 0 })
   t.after(async () => {
     await app.close()
@@ -356,7 +356,7 @@ export async function createGraphqlApplication (t, { schema, resolvers, extend, 
     const { schema, resolvers } = await loadModule(createRequire(import.meta.dirname), file)
     await app.register(mercurius, { schema, resolvers })
   } else {
-    await app.register(mercurius, { schema, resolvers })
+    await app.register(mercurius, { schema, resolvers, ...mercuriusOptions })
   }
 
   if (extend) {
