@@ -3955,8 +3955,9 @@ export class Runtime extends EventEmitter {
 
       newWorker?.terminate?.()
 
-      // The runtime was stopped in the meanwhile, the new worker was meant to be discarded anyway
-      if (this.#isStoppingOrStopped()) {
+      // The runtime was stopped in the meanwhile, the new worker was meant to be discarded anyway.
+      // The failure of a previous attempt is still reported.
+      if (!startFailure && this.#isStoppingOrStopped()) {
         return
       }
 
