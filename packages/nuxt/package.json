@@ -52,7 +52,7 @@
     "@platformatic/service": "workspace:*",
     "cleaner-spec-reporter": "^3.0.0",
     "eslint": "10",
-    "json-schema-to-typescript": "^16.0.0",
+    "json-schema-to-typescript": "^17.0.0",
     "neostandard": "^0.14.0",
     "nuxt": "^4.4.8",
     "tstyche": "^7.0.0",
