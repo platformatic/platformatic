@@ -257,6 +257,7 @@ export class Runtime extends EventEmitter {
   #healthMetricsCollectionActive
 
   #meshInterceptor
+  #bootingWorkers = new Set()
   #meshCoordinator
   #meshId
   #dispatcher
@@ -581,6 +582,7 @@ export class Runtime extends EventEmitter {
 
     await this.stopApplications(this.getApplicationsIds(), silent)
     await this.#stopInternalApplications()
+    await this.#discardBootingWorkers()
 
     await this.#meshInterceptor?.close()
     this.#meshCoordinator?.destroy()
@@ -3402,8 +3404,9 @@ export class Runtime extends EventEmitter {
     }
 
     // Wait for initialization
+    this.#bootingWorkers.add(worker)
     try {
-      await waitEventFromITC(worker, 'init')
+      await waitEventFromITC(worker, 'init').finally(() => this.#bootingWorkers.delete(worker))
     } catch (e) {
       if (attempt === MAX_BOOTSTRAP_ATTEMPTS) {
         const error = new RuntimeAbortedError({ cause: e })
@@ -4214,6 +4217,13 @@ export class Runtime extends EventEmitter {
     worker[kITC].close()
   }
 
+  // Replacements are not registered until they are initialized, so stopping the applications does not stop them.
+  // They must be gone before the mesh is closed: a worker waiting to join it would keep the process alive.
+  async #discardBootingWorkers () {
+    const workers = [...this.#bootingWorkers].filter(worker => worker[kWorkerStatus] === 'boot')
+    await Promise.all(workers.map(worker => this.#discardWorker(worker)))
+  }
+
   async #discardWorker (worker) {
     // Marked synchronously, so that the exit handler ignores the worker and nobody else tries to stop it
     worker[kWorkerStatus] = 'exited'
@@ -4403,6 +4413,11 @@ export class Runtime extends EventEmitter {
       if (stopBeforeStart) {
         await this.#removeWorker(workersCount, applicationId, oldIndex, worker, silent, oldLabel)
         replica.worker = null
+
+        // Make sure the runtime hasn't been stopped and the replica hasn't been removed in the meanwhile
+        if (this.#status !== 'started' || signal.aborted) {
+          return
+        }
       }
 
       newWorker = await this.#setupWorker(
