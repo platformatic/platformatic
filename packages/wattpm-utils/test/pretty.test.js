@@ -14,8 +14,6 @@ test('should use pretty printing by default', async t => {
   })
 
   const importProcess = wattpmUtils('update', rootDir, { env: { FORCE_TTY: 'true' } })
-  // The command fails on this fixture, possibly before the after hook runs
-  importProcess.catch(() => {})
 
   for await (const raw of on(importProcess.stdout.pipe(split2()), 'data')) {
     const log = raw.toString()
@@ -36,8 +34,6 @@ test('should not use pretty printing if requested to', async t => {
   })
 
   const importProcess = wattpmUtils('-r', 'update', rootDir, { env: { FORCE_TTY: 'true' } })
-  // The command fails on this fixture, possibly before the after hook runs
-  importProcess.catch(() => {})
 
   for await (const raw of on(importProcess.stdout.pipe(split2()), 'data')) {
     const log = raw.toString()

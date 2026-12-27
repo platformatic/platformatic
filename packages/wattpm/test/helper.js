@@ -109,7 +109,13 @@ export function executeCommand (cmd, ...args) {
   const options = typeof args.at(-1) === 'object' ? args.pop() : {}
   const env = options.env
   delete options.env
-  return execa(cmd, args, { env: { NO_COLOR: 'true', ...env }, ...options })
+  const subprocess = execa(cmd, args, { env: { NO_COLOR: 'true', ...env }, ...options })
+
+  // Many tests stop the command in an after hook, and it can fail before that hook handles the error.
+  // Tests awaiting the command still get the error.
+  subprocess.catch(() => {})
+
+  return subprocess
 }
 
 export function wattpm (...args) {
