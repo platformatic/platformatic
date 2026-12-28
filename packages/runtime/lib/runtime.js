@@ -749,10 +749,14 @@ export class Runtime extends EventEmitter {
       removed.push(details)
     }
 
+    // Do not scale the applications while they are being stopped
+    for (const application of applications) {
+      this.#dynamicWorkersScaler?.remove(application)
+    }
+
     await this.stopApplications(applications, silent, true)
 
     for (const application of applications) {
-      this.#dynamicWorkersScaler?.remove(application)
       await this.#scheduler?.removeApplicationJobs(application)
       this.#applications.delete(application)
       this.#applicationRestartCounts.delete(application)
@@ -872,20 +876,25 @@ export class Runtime extends EventEmitter {
       throw new ApplicationNotFoundError(id, this.getApplicationsIds().join(', '))
     }
 
-    const workersIds = this.#workers.getKeys(id)
-    const workersCount = workersIds.length
-
     this.emitAndNotify('application:stopping', id)
     await this.#scheduler?.stopApplicationJobs(id)
 
-    if (typeof workersCount === 'number') {
+    // Stopping a worker can take a while. Look again for the ones which have been added in the meanwhile.
+    const seen = new Set()
+    let workersIds = this.#workers.getKeys(id)
+
+    while (workersIds.length > 0) {
+      const workersCount = workersIds.length
       const stopInvocations = []
+
       for (const workerId of workersIds) {
+        seen.add(workerId)
         const i = parseInt(workerId.split(':')[1])
         stopInvocations.push([workersCount, id, i, silent, undefined, dependents])
       }
 
       await executeInParallel(this.#stopWorker.bind(this), stopInvocations, this.#concurrency)
+      workersIds = this.#workers.getKeys(id).filter(workerId => !seen.has(workerId))
     }
 
     // Replacements are not registered until they are initialized
