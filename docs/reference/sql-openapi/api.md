@@ -86,6 +86,9 @@ $ curl -X 'GET' \
   'http://localhost:3042/pages/?where.or=(counter.eq=10|counter.gte=30)' \
   -H 'accept: application/json'
 ```
+
+The `where.or` query parameter is also supported by the `PUT [PLURAL_ENTITY_NAME]` route, to choose the rows to update.
+
 ## OrderBy clause
 
 You can define the ordering of the returned rows within your REST API calls with the `orderby` clause using the following pattern:
