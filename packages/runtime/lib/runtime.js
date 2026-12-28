@@ -993,27 +993,41 @@ export class Runtime extends EventEmitter {
     this.#dynamicWorkersScaler?.remove(id)
 
     // Removing the replicas cancels the work in progress for them, i.e. refills of crashed workers and replacements
-    const replicas = this.#replicas.get(id) ?? []
-    this.#replicas.set(id, [])
-    const detached = Promise.all(replicas.map(replica => this.#detachReplica(id, replica)))
+    const detachReplicas = () => {
+      const replicas = this.#replicas.get(id) ?? []
+      this.#replicas.set(id, [])
+      return Promise.all(replicas.map(replica => this.#detachReplica(id, replica)))
+    }
 
-    // Workers being discarded by the detach above are already marked as exited
-    const workersIds = this.#workers.getKeys(id)
-      .filter(workerId => this.#workers.get(workerId)[kWorkerStatus] !== 'exited')
+    const seen = new Set()
+    const getWorkersIds = () => {
+      // Workers being discarded by the detach are already marked as exited
+      return this.#workers.getKeys(id)
+        .filter(workerId => !seen.has(workerId) && this.#workers.get(workerId)[kWorkerStatus] !== 'exited')
+    }
 
-    const workersCount = workersIds.length
+    let detached = detachReplicas()
+    let workersIds = getWorkersIds()
 
     this.emitAndNotify('application:stopping', id)
     await this.#scheduler?.stopApplicationJobs(id)
 
-    if (typeof workersCount === 'number') {
+    // Stopping a worker can take a while. Look again for the ones which have been added in the meanwhile.
+    while (workersIds.length > 0) {
+      const workersCount = workersIds.length
       const stopInvocations = []
+
       for (const workerId of workersIds) {
+        seen.add(workerId)
         const i = parseInt(workerId.split(':')[1])
         stopInvocations.push([workersCount, id, i, silent, undefined, dependents])
       }
 
       await executeInParallel(this.#stopWorker.bind(this), stopInvocations, this.#concurrency)
+      await detached
+
+      detached = detachReplicas()
+      workersIds = getWorkersIds()
     }
 
     await detached
