@@ -112,7 +112,13 @@ export async function waitForStart (startProcess) {
 export function executeCommand (cmd, ...args) {
   const options = typeof args.at(-1) === 'object' ? args.pop() : {}
 
-  return execa(cmd, args, { env: { NO_COLOR: 'true' }, ...options })
+  const subprocess = execa(cmd, args, { env: { NO_COLOR: 'true' }, ...options })
+
+  // Many tests stop the command in an after hook, and it can fail before that hook handles the error.
+  // Tests awaiting the command still get the error.
+  subprocess.catch(() => {})
+
+  return subprocess
 }
 
 export function wattpm (...args) {
