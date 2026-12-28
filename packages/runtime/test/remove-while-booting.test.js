@@ -2,7 +2,7 @@ import { deepStrictEqual, ok } from 'node:assert'
 import { once } from 'node:events'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { createRuntime } from './helpers.js'
+import { createRuntime, sleep } from './helpers.js'
 
 const fixturesDir = join(import.meta.dirname, '..', 'fixtures')
 
@@ -102,3 +102,58 @@ test('should not leave workers behind when a worker is added while its applicati
 
   deepStrictEqual(alive, [])
 })
+
+const restarts = {
+  'a worker is starting': async app => {
+    const starting = once(app, 'application:worker:starting')
+    app.updateApplicationsResources([{ application: 'other', workers: 2 }]).catch(() => {})
+    await starting
+  },
+  'a crashed worker is waiting to be restarted': async app => {
+    const crashed = once(app, 'application:worker:error')
+    const workers = await app.getWorkers(true)
+    await workers['other:0'].raw.terminate()
+    await crashed
+  }
+}
+
+for (const [name, operation] of Object.entries(restarts)) {
+  test(`should not start other workers when an application is removed while ${name}`, { timeout: 60000 }, async t => {
+    const workers = []
+    const trackWorker = worker => {
+      if (worker.threadName.startsWith('other:')) {
+        workers.push(worker)
+      }
+    }
+    process.on('worker', trackWorker)
+    t.after(() => process.off('worker', trackWorker))
+
+    const restartOnError = 500
+    const app = await createRuntime(join(fixturesDir, 'event-loop-delay'), {
+      $schema: 'https://schemas.platformatic.dev/@platformatic/runtime/3.75.1.json',
+      entrypoint: 'main',
+      server: { hostname: '127.0.0.1', port: 0 },
+      applications: [
+        { id: 'main', path: './services/main', config: 'platformatic.service.json' },
+        { id: 'other', path: './services/main', config: 'platformatic.service.json' }
+      ],
+      restartOnError,
+      logger: { level: 'silent' }
+    })
+    t.after(() => app.close())
+
+    await app.start()
+    await operation(app)
+
+    await app.removeApplications(['other'])
+    const removed = workers.length
+    await sleep(restartOnError * 3)
+
+    // The thread ID of a worker is -1 once it has exited. Any other worker can keep the process alive.
+    const alive = workers.filter(worker => worker.threadId !== -1).map(worker => worker.threadName)
+    await Promise.all(workers.map(worker => worker.terminate()))
+
+    deepStrictEqual(alive, [])
+    deepStrictEqual(workers.length, removed)
+  })
+}
