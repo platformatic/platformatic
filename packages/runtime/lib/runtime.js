@@ -210,6 +210,7 @@ export class Runtime extends EventEmitter {
   #healthMetricsCollectionActive
 
   #meshInterceptor
+  #bootingWorkers = new Set()
   #dispatcher
 
   #managementApi
@@ -510,6 +511,7 @@ export class Runtime extends EventEmitter {
     await this.#stopExtensions()
 
     await this.stopApplications(this.getApplicationsIds(), silent)
+    await this.#discardBootingWorkers()
 
     await this.#meshInterceptor.close()
     this.#workersBroadcastChannel?.close()
@@ -3013,13 +3015,21 @@ export class Runtime extends EventEmitter {
     worker[kInterceptorReadyPromise] = interceptorReady
 
     // Wait for initialization
+    this.#bootingWorkers.add(worker)
     try {
-      await waitEventFromITC(worker, 'init')
+      await waitEventFromITC(worker, 'init').finally(() => this.#bootingWorkers.delete(worker))
     } catch (e) {
       if (attempt === MAX_BOOTSTRAP_ATTEMPTS) {
         const error = new RuntimeAbortedError({ cause: e })
         error.message = `Unable to initialize the ${errorLabel}.`
         throw error
+      }
+
+      // The runtime was stopped or closed while the worker was being initialized (and exited because of that):
+      // do not spawn a new worker, as nobody would ever stop it and it would keep the process alive.
+      if (this.#isStoppingOrStopped()) {
+        this.#workers.delete(workerId)
+        throw e
       }
 
       if (e.code !== 'PLT_RUNTIME_APPLICATION_WORKER_EXIT') {
@@ -3705,6 +3715,15 @@ export class Runtime extends EventEmitter {
     this.#broadcastWorkers()
   }
 
+  #isStoppingOrStopped () {
+    return (
+      this.#status === 'stopping' ||
+      this.#status === 'stopped' ||
+      this.#status === 'closing' ||
+      this.#status === 'closed'
+    )
+  }
+
   #cleanupWorker (worker) {
     clearTimeout(worker[kHealthCheckTimer])
     this.#workerPortOffsets.delete(worker[kFullId])
@@ -3718,12 +3737,24 @@ export class Runtime extends EventEmitter {
     worker[kITC].close()
   }
 
-  async #discardWorker (worker) {
-    await this.#meshInterceptor.unroute(worker[kApplicationId], worker, true)
-    worker.removeAllListeners('exit')
-    await worker.terminate()
+  // Replacements are not registered until they are initialized, so stopping the applications does not stop them.
+  // They must be gone before the mesh is closed: a worker waiting to join it would keep the process alive.
+  async #discardBootingWorkers () {
+    const workers = [...this.#bootingWorkers].filter(worker => worker[kWorkerStatus] === 'boot')
+    await Promise.all(workers.map(worker => this.#discardWorker(worker)))
+  }
 
-    return this.#cleanupWorker(worker)
+  async #discardWorker (worker) {
+    // Marked synchronously, so that the exit handler ignores the worker and nobody else tries to stop it.
+    // The other exit listeners must stay: the mesh interceptor relies on them to detect that the worker is gone.
+    worker[kWorkerStatus] = 'exited'
+
+    try {
+      await this.#meshInterceptor.unroute(worker[kApplicationId], worker, true)
+    } finally {
+      await worker.terminate()
+      this.#cleanupWorker(worker)
+    }
   }
 
   #workerExtendedLabel (applicationId, workerId, _workersCount) {
@@ -3852,6 +3883,12 @@ export class Runtime extends EventEmitter {
       }
 
       for (let attempt = 1; ; attempt++) {
+        // Make sure the runtime hasn't been stopped while removing the old worker
+        if (this.#status !== 'started') {
+          this.#workerPortOffsets.delete(newWorkerId)
+          return
+        }
+
         // Create a new worker with a new index, preserving any pinned port when stopBeforeStart is required.
         newWorker = await this.#setupWorker(configForNewWorker, applicationConfig, workersCount, applicationId, newIndex, false)
 
@@ -3917,6 +3954,12 @@ export class Runtime extends EventEmitter {
       }
 
       newWorker?.terminate?.()
+
+      // The runtime was stopped in the meanwhile, the new worker was meant to be discarded anyway.
+      // The failure of a previous attempt is still reported.
+      if (!startFailure && this.#isStoppingOrStopped()) {
+        return
+      }
 
       // The last failed start is reported once, now that no other worker follows it
       if (startFailure) {
