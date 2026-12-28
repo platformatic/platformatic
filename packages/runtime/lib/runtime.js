@@ -90,6 +90,7 @@ import {
   kITC,
   kLastHealthCheckELU,
   kStderrMarker,
+  kWorkerDiscarded,
   kWorkerHealthSignals,
   kWorkerId,
   kWorkersBroadcast,
@@ -886,6 +887,9 @@ export class Runtime extends EventEmitter {
 
       await executeInParallel(this.#stopWorker.bind(this), stopInvocations, this.#concurrency)
     }
+
+    // Replacements are not registered until they are initialized
+    await this.#discardBootingWorkers(id)
 
     this.emitAndNotify('application:stopped', id)
   }
@@ -2209,6 +2213,17 @@ export class Runtime extends EventEmitter {
       throw e
     }
 
+    // Workers which are still booting cannot provide the details, look for another one
+    if (!application[kConfig]) {
+      const initialized = this.#workers.getAll(id).find(worker => worker[kConfig])
+
+      if (!initialized && allowUnloaded) {
+        return { id, status: 'stopped' }
+      }
+
+      application = initialized ?? application
+    }
+
     const { entrypoint, localUrl, config, path } = application[kConfig]
 
     const sourceMaps = application[kConfig].sourceMaps ?? this.#config.sourceMaps
@@ -3025,9 +3040,9 @@ export class Runtime extends EventEmitter {
         throw error
       }
 
-      // The runtime was stopped or closed while the worker was being initialized (and exited because of that):
+      // The runtime or the application was stopped while the worker was being initialized (and exited because of that):
       // do not spawn a new worker, as nobody would ever stop it and it would keep the process alive.
-      if (this.#isStoppingOrStopped()) {
+      if (worker[kWorkerDiscarded] || this.#isStoppingOrStopped()) {
         this.#workers.delete(workerId)
         throw e
       }
@@ -3739,8 +3754,11 @@ export class Runtime extends EventEmitter {
 
   // Replacements are not registered until they are initialized, so stopping the applications does not stop them.
   // They must be gone before the mesh is closed: a worker waiting to join it would keep the process alive.
-  async #discardBootingWorkers () {
-    const workers = [...this.#bootingWorkers].filter(worker => worker[kWorkerStatus] === 'boot')
+  async #discardBootingWorkers (applicationId) {
+    const workers = [...this.#bootingWorkers].filter(worker => {
+      return worker[kWorkerStatus] === 'boot' && (!applicationId || worker[kApplicationId] === applicationId)
+    })
+
     await Promise.all(workers.map(worker => this.#discardWorker(worker)))
   }
 
@@ -3748,6 +3766,7 @@ export class Runtime extends EventEmitter {
     // Marked synchronously, so that the exit handler ignores the worker and nobody else tries to stop it.
     // The other exit listeners must stay: the mesh interceptor relies on them to detect that the worker is gone.
     worker[kWorkerStatus] = 'exited'
+    worker[kWorkerDiscarded] = true
 
     try {
       await this.#meshInterceptor.unroute(worker[kApplicationId], worker, true)
@@ -3955,9 +3974,11 @@ export class Runtime extends EventEmitter {
 
       newWorker?.terminate?.()
 
-      // The runtime was stopped in the meanwhile, the new worker was meant to be discarded anyway.
+      // The runtime or the application was stopped in the meanwhile, the new worker was meant to be discarded anyway.
+      // The setup only fails with this code when the worker was discarded, as it is attempted again otherwise.
       // The failure of a previous attempt is still reported.
-      if (!startFailure && this.#isStoppingOrStopped()) {
+      const discarded = !newWorker && e.code === 'PLT_RUNTIME_APPLICATION_WORKER_EXIT'
+      if (!startFailure && (discarded || this.#isStoppingOrStopped())) {
         return
       }
 
