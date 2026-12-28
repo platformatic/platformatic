@@ -79,15 +79,16 @@ export function rootEntityRoutes (
   entitySchemaInput,
   ignoreRoutes
 ) {
+  // The fields that can be filtered on, ignored fields excluded
+  const whereFields = new Set(Object.keys(whereArgs).map(key => key.split('.')[1]))
+  whereFields.delete('or')
+
   const ignoredGETRoute = ignoreRoutes.find(ignoreRoutes => {
     return ignoreRoutes.path === app.prefix && ignoreRoutes.method === 'GET'
   })
 
   if (!ignoredGETRoute) {
     const { buildCursorHeaders, transformQueryToCursor } = buildCursorUtils(app, entity)
-    // The fields that can be filtered on, ignored fields excluded
-    const whereFields = new Set(Object.keys(whereArgs).map(key => key.split('.')[1]))
-    whereFields.delete('or')
 
     app.get(
       '/',
@@ -287,7 +288,7 @@ export function rootEntityRoutes (
       .map(v => v.split('='))
       .map(([k, v]) => {
         const [field, modifier] = k.split('.')
-        if (!entity.camelCasedFields[field]) {
+        if (!whereFields.has(field)) {
           throw new errors.UnknownFieldError(field)
         }
         if (modifier === 'in' || modifier === 'nin') {
