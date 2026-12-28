@@ -3,8 +3,35 @@ name: docker release build
 # TODO(mcollina): This MUST be fixed before going 2.x, we are publishing latest all the times
 
 on:
+  # Only fires for releases created by a person: events caused by GITHUB_TOKEN do not start workflows.
+  # publish-releases.yml calls this workflow directly instead.
   release:
     types: [released]
+  workflow_call:
+    inputs:
+      version:
+        description: "The released version to build, without the leading v"
+        required: true
+        type: string
+      latest:
+        description: "Also tag the image as latest"
+        required: false
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The released version to build, without the leading v"
+        required: true
+        type: string
+      latest:
+        description: "Also tag the image as latest"
+        required: false
+        type: boolean
+        default: false
+
+env:
+  RELEASE_TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
 
 jobs:
   buildx:
@@ -12,6 +39,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
       - name: Set up Docker Buildx
@@ -26,6 +55,6 @@ jobs:
         with:
           push: true
           tags: |
-            platformatic/platformatic:latest
-            platformatic/platformatic:${{ github.ref_name }}
+            platformatic/platformatic:${{ env.RELEASE_TAG }}
+            ${{ (github.event_name == 'release' || inputs.latest) && 'platformatic/platformatic:latest' || '' }}
           platforms: linux/amd64,linux/arm64

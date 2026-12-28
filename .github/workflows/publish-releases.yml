@@ -64,3 +64,13 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           pnpx @matteo.collina/release-notes -t v${{ inputs.version }} -r platformatic -o platformatic ${{ github.event.inputs.prerelease == 'true' && '-p' || '' }} -c ${{ github.ref }}
+
+  release-docker:
+    needs: release-npm
+    if: ${{ !inputs.prerelease }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docker-release.yml
+    with:
+      version: ${{ inputs.version }}
+    secrets: inherit
