@@ -79,15 +79,16 @@ export function rootEntityRoutes (
   entitySchemaInput,
   ignoreRoutes
 ) {
+  // The fields that can be filtered on, ignored fields excluded
+  const whereFields = new Set(Object.keys(whereArgs).map(key => key.split('.')[1]))
+  whereFields.delete('or')
+
   const ignoredGETRoute = ignoreRoutes.find(ignoreRoutes => {
     return ignoreRoutes.path === app.prefix && ignoreRoutes.method === 'GET'
   })
 
   if (!ignoredGETRoute) {
     const { buildCursorHeaders, transformQueryToCursor } = buildCursorUtils(app, entity)
-    // The fields that can be filtered on, ignored fields excluded
-    const whereFields = new Set(Object.keys(whereArgs).map(key => key.split('.')[1]))
-    whereFields.delete('or')
 
     app.get(
       '/',
@@ -146,37 +147,7 @@ export function rootEntityRoutes (
         for (let i = 0; i < queryKeys.length; i++) {
           const key = queryKeys[i]
           if (key === 'where.or') {
-            const orParam = query[key][0]
-            // NOTE: Remove the first and last character which are the brackets
-            // each or condition is separated by a pipe '|'
-            // the conditions inside the or statement are the same as it would normally be in the where statement
-            // except that the field name is not prefixed with 'where.'
-            // e.g. where.or=(name.eq=foo|name.eq=bar)
-            // e.g. where.or=(name.eq=foo|name.eq=bar|name.eq=baz)
-            //
-            // Also, the or statement supports in and nin operators
-            // e.g. where.or=(name.in=foo,bar|name.eq=baz)
-            const parsed = orParam
-              .substring(1, orParam.length - 1)
-              .split('|')
-              .map(v => v.split('='))
-              .reduce((acc, [k, v]) => {
-                const [field, modifier] = k.split('.')
-                if (!whereFields.has(field)) {
-                  throw new errors.UnknownFieldError(field)
-                }
-                if (modifier === 'in' || modifier === 'nin') {
-                  // TODO handle escaping of ,
-                  v = v.split(',')
-                  /* istanbul ignore next */
-                  if (mapSQLTypeToOpenAPIType(entity.camelCasedFields[field].sqlType) === 'integer') {
-                    v = v.map(v => parseInt(v))
-                  }
-                }
-                acc.push({ [field]: { [modifier]: parseNullableValue(field, v) } })
-                return acc
-              }, [])
-            where.or = parsed
+            where.or = parseWhereOr(query[key])
             continue
           }
 
@@ -301,6 +272,37 @@ export function rootEntityRoutes (
     }
   }
 
+  const parseWhereOr = ([orParam]) => {
+    // NOTE: Remove the first and last character which are the brackets
+    // each or condition is separated by a pipe '|'
+    // the conditions inside the or statement are the same as it would normally be in the where statement
+    // except that the field name is not prefixed with 'where.'
+    // e.g. where.or=(name.eq=foo|name.eq=bar)
+    // e.g. where.or=(name.eq=foo|name.eq=bar|name.eq=baz)
+    //
+    // Also, the or statement supports in and nin operators
+    // e.g. where.or=(name.in=foo,bar|name.eq=baz)
+    return orParam
+      .substring(1, orParam.length - 1)
+      .split('|')
+      .map(v => v.split('='))
+      .map(([k, v]) => {
+        const [field, modifier] = k.split('.')
+        if (!whereFields.has(field)) {
+          throw new errors.UnknownFieldError(field)
+        }
+        if (modifier === 'in' || modifier === 'nin') {
+          // TODO handle escaping of ,
+          v = v.split(',')
+          /* istanbul ignore next */
+          if (mapSQLTypeToOpenAPIType(entity.camelCasedFields[field].sqlType) === 'integer') {
+            v = v.map(v => parseInt(v))
+          }
+        }
+        return { [field]: { [modifier]: parseNullableValue(field, v) } }
+      })
+  }
+
   const ignoredPUTRoute = ignoreRoutes.find(ignoreRoute => {
     return ignoreRoute.path === app.prefix && ignoreRoute.method === 'PUT'
   })
@@ -338,6 +340,11 @@ export function rootEntityRoutes (
 
         for (let i = 0; i < queryKeys.length; i++) {
           const key = queryKeys[i]
+          if (key === 'where.or') {
+            where.or = parseWhereOr(query[key])
+            continue
+          }
+
           if (key.startsWith('where.')) {
             const [, field, modifier] = key.split('.')
             where[field] ||= {}

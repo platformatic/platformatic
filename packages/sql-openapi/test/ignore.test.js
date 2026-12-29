@@ -407,9 +407,11 @@ test('ignored columns cannot be used to filter or sort', async t => {
   }
 
   for (const url of ['/users?where.or=(passwordHash.like=hashed%25)', '/users?where.or=(name.eq=b|pin.like=12%25)']) {
-    const res = await app.inject({ url })
-    equal(res.statusCode, 400, url)
-    equal(res.json().code, 'PLT_SQL_OPENAPI_UNKNOWN_FIELD', url)
+    for (const request of [{ url }, { method: 'PUT', url, body: { name: 'changed' } }]) {
+      const res = await app.inject(request)
+      equal(res.statusCode, 400, url)
+      equal(res.json().code, 'PLT_SQL_OPENAPI_UNKNOWN_FIELD', url)
+    }
   }
   {
     const res = await app.inject({ url: '/users?where.or=(name.eq=a|id.eq=2)' })
