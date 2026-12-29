@@ -67,6 +67,14 @@ export default defineConfig({
 
 This allows other applications inside the Platformatic mesh network to contact your development server.
 
+### Development server access control
+
+Since version `3.0.261221-rc`, the Nitro development server only answers local requests, whose `Host` header is `localhost` or a loopback address. Requests coming from the Watt mesh network, including `runtime.inject()` and the requests proxied by the gateway, use `<id>.plt.local` as host instead.
+
+To keep these requests working, Platformatic replaces a `*.plt.local` host in the `Host` and `X-Forwarded-Host` headers with `localhost:<port>` when the request reaches the development server over a loopback connection. This applies to Nitro used as a Vite plugin, to standalone Nitro and to custom development commands.
+
+The other checks of Nitro [access control](https://nitro.build/config/dev#devserveraccesscontrol) are unchanged. In particular, requests from other devices forwarded by the gateway are still refused, because their `X-Forwarded-For` header is preserved. Behind the gateway, Nitro sees the loopback address of the gateway as the client address, so `trustedIPs` cannot select individual devices. To allow such requests, use the `authorize` option of `devServer.accessControl` in your Nitro configuration.
+
 ## Production deployment
 
 Nitro production builds follow the standard Node.js deployment flow:
