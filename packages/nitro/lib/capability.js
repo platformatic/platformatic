@@ -19,7 +19,6 @@ import { dirname, resolve } from 'node:path'
 import { satisfies } from 'semver'
 import { version } from './schema.js'
 import { readSchedulerManifest } from './scheduled-tasks.js'
-import { devAccessControlVersions, enableMeshHostRewrite } from './dev-access.js'
 
 export const supportedVersions = {
   nitro: '>=3.0.0-alpha.0 <4.0.0',
@@ -76,13 +75,12 @@ export async function resolveNitroPackage (root) {
   throw new Error('Cannot find the "nitro" or "nitropack" package. Please add it to the application dependencies.')
 }
 
-function hasDevAccessControl (nitro) {
-  return nitro?.name === 'nitro' &&
-    satisfies(nitro.packageJson.version, devAccessControlVersions, { includePrerelease: true })
-}
-
-function getDevAccessScripts () {
-  return [new URL('./dev-access-preload.js', import.meta.url)]
+// Since 3.0.261221-rc the Nitro development server refuses requests whose Host is not local,
+// while the Watt mesh network (runtime.inject(), the gateway and other applications) uses
+// "<id>.plt.local" as host. Disable that access control in development, unless the user
+// configured NITRO_DEV_ACCESS_CONTROL explicitly.
+function disableDevAccessControl () {
+  process.env.NITRO_DEV_ACCESS_CONTROL ??= 'false'
 }
 
 export function hasViteConfigFile (root, config) {
@@ -188,6 +186,10 @@ export class NitroCapability extends BaseCapability {
 
     await super._start({ listen })
 
+    if (!this.isProduction) {
+      disableDevAccessControl()
+    }
+
     const command = this.config.application.commands[this.isProduction ? 'production' : 'development']
     if (command) {
       if (!this.isProduction) {
@@ -205,14 +207,6 @@ export class NitroCapability extends BaseCapability {
 
     await this._collectMetrics()
     return this.url
-  }
-
-  startWithCommand (command, loader, scripts, options) {
-    if (!this.isProduction && hasDevAccessControl(this.#nitro)) {
-      scripts = [...(scripts ?? []), ...getDevAccessScripts()]
-    }
-
-    return super.startWithCommand(command, loader, scripts, options)
   }
 
   async stop () {
@@ -432,8 +426,6 @@ export class NitroCapability extends BaseCapability {
 
 export class NitroViteCapability extends ViteCapability {
   #basePath
-  #hasDevAccessControl
-  #disableMeshHostRewrite
   #server
   #dispatcher
   #scheduledTasks
@@ -464,8 +456,6 @@ export class NitroViteCapability extends ViteCapability {
       if (!satisfies(nitro.packageJson.version, range, { includePrerelease: true })) {
         throw new errors.UnsupportedVersion(nitro.name, nitro.packageJson.version, range)
       }
-
-      this.#hasDevAccessControl = hasDevAccessControl(nitro)
     }
 
     this.#basePath = this.config.application?.basePath
@@ -475,25 +465,13 @@ export class NitroViteCapability extends ViteCapability {
   }
 
   async _startDevelopment (listen) {
-    if (this.#hasDevAccessControl && !this.config.application.commands.development) {
-      this.#disableMeshHostRewrite ??= enableMeshHostRewrite()
-    }
+    disableDevAccessControl()
 
     return super._startDevelopment(listen)
   }
 
-  startWithCommand (command, loader, scripts, options) {
-    if (!this.isProduction && this.#hasDevAccessControl) {
-      scripts = [...(scripts ?? []), ...getDevAccessScripts()]
-    }
-
-    return super.startWithCommand(command, loader, scripts, options)
-  }
-
   async stop () {
     const commandWasRunning = !!this.childManager
-    this.#disableMeshHostRewrite?.()
-    this.#disableMeshHostRewrite = undefined
     await super.stop()
 
     if (!commandWasRunning && this.isProduction && this.#server?.listening) {
