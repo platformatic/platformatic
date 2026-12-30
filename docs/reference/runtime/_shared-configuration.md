@@ -875,13 +875,19 @@ If the `metrics` object is not provided, the Prometheus server will not be start
 > **Warning:** Experimental. The feature is not subject to semantic versioning rules. Non-backward compatible changes or removal may occur in any future release. Use of the feature is not recommended in production environments.
 
 An optional object that configures the Platformatic Management Api. If this object
-is not provided, the Platformatic Management Api will be started by default. If enabled,
-it will listen to UNIX Socket/Windows named pipe located at `platformatic/pids/<PID>`
-inside the OS temporary folder.
+is not provided, the Platformatic Management Api will be started by default. Set it to `false` to disable it.
+
+If enabled, it will listen on a UNIX socket located at `platformatic/runtimes/<PID>/socket` inside the OS temporary
+folder, or on the `\\.\pipe\platformatic-<PID>` named pipe on Windows.
+
+The Management Api has no built-in authentication and relies on the access control provided by the operating system:
+any process that can connect to the socket or named pipe is trusted. It exposes powerful operations, such as stopping
+and restarting applications, reading their environment variables and opening a REPL inside them. On UNIX systems, the
+default socket is placed in a directory which is only accessible by the user running the runtime.
 
 - **`logs`** (`object`). Optional configuration for the runtime logs.
   - **`maxSize`** (`number`). Maximum size of the logs that will be stored in the file system in MB. Default: `200`. Minimum: `5`.
-- **`socket`** (`string`). Optional custom path for the control socket. If not specified, the default platform-specific location is used (`platformatic/runtimes/<PID>/socket` on Unix, `\\.\pipe\platformatic-<PID>` on Windows).
+- **`socket`** (`string`). Optional custom path for the control socket. If not specified, the default platform-specific location is used (`platformatic/runtimes/<PID>/socket` on Unix, `\\.\pipe\platformatic-<PID>` on Windows). When using a custom path, you are responsible for restricting access to it with appropriate filesystem permissions.
 
 ### `management`
 
