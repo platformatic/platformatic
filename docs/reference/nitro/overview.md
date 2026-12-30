@@ -67,6 +67,8 @@ export default defineConfig({
 
 This allows other applications inside the Platformatic mesh network to contact your development server.
 
+Since version `3.0.261221-rc`, the Nitro development server only answers local requests. In development, Platformatic disables this [access control](https://nitro.build/config/dev#devserveraccesscontrol) by setting `NITRO_DEV_ACCESS_CONTROL=false`, because requests coming from the Watt mesh network, including `runtime.inject()` and the requests proxied by the gateway, use `<id>.plt.local` as host. Production is unaffected, and a `NITRO_DEV_ACCESS_CONTROL` value set by the user is preserved.
+
 ## Production deployment
 
 Nitro production builds follow the standard Node.js deployment flow:
