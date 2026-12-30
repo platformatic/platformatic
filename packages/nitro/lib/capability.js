@@ -74,6 +74,14 @@ export async function resolveNitroPackage (root) {
   throw new Error('Cannot find the "nitro" or "nitropack" package. Please add it to the application dependencies.')
 }
 
+// Since 3.0.261221-rc the Nitro development server refuses requests whose Host is not local,
+// while the Watt mesh network (runtime.inject(), the gateway and other applications) uses
+// "<id>.plt.local" as host. Disable that access control in development, unless the user
+// configured NITRO_DEV_ACCESS_CONTROL explicitly.
+function disableDevAccessControl () {
+  process.env.NITRO_DEV_ACCESS_CONTROL ??= 'false'
+}
+
 export function hasViteConfigFile (root, config) {
   const configFile = config?.vite?.configFile
 
@@ -171,6 +179,10 @@ export class NitroCapability extends BaseCapability {
 
   async _start () {
     await super._start()
+
+    if (!this.isProduction) {
+      disableDevAccessControl()
+    }
 
     const command = this.config.application.commands[this.isProduction ? 'production' : 'development']
     if (command) {
@@ -440,6 +452,12 @@ export class NitroViteCapability extends ViteCapability {
       ? ensureTrailingSlash(cleanBasePath(this.config.application.basePath))
       : undefined
     this.registerGlobals({ basePath: this.#basePath })
+  }
+
+  async _startDevelopment () {
+    disableDevAccessControl()
+
+    return super._startDevelopment()
   }
 
   async _stop () {

@@ -33,6 +33,12 @@ async function verifyStandalone (t, configuration, _language, contents, _hmrUrl,
   await verifyHTMLViaHTTP(url, '/', contents)
 }
 
+async function verifyStandaloneNitro3 (t, configuration, _language, contents, _hmrUrl, _hmrProtocol, _handler, timeout) {
+  const { runtime, url } = await createRuntime(t, configuration, timeout)
+  await verifyHTMLViaHTTP(url, '/', contents)
+  await verifyJSONViaInject(runtime, 'frontend', 'GET', '/api/hello', 200, { hello: 'nitro' })
+}
+
 async function verifyVite (t, configuration, _language, contents, hmrUrl, hmrProtocol, handler, timeout) {
   const { root, runtime, url } = await createRuntime(t, configuration, timeout)
   await verifyHTMLViaHTTP(url, '/', contents)
@@ -86,6 +92,7 @@ async function verifyViteComposer (
   await verifyHTMLViaHTTP(url, pagePath, contents)
   await verifyHTMLViaInject(runtime, 'composer', prefix || '/', contents)
   await verifyJSONViaHTTP(url, apiPath, 200, { hello: 'nitro-vite' })
+  await verifyJSONViaInject(runtime, 'composer', 'GET', apiPath, 200, { hello: 'nitro-vite' })
   await verifyHMR(root, runtime, url, `${prefix}/${hmrUrl}`, hmrProtocol, handler)
   await verifyComposerRoutes(runtime, url, prefix)
 }
@@ -134,7 +141,7 @@ verifyDevelopmentMode([
   },
   {
     id: 'standalone-nitro-v3',
-    check: verifyStandalone,
+    check: verifyStandaloneNitro3,
     htmlContents: ['Hello from Nitro 3'],
     language: 'js'
   },
