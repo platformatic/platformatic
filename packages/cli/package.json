@@ -35,7 +35,7 @@
     "c8": "^12.0.0",
     "cleaner-spec-reporter": "^3.0.0",
     "eslint": "10",
-    "license-checker-rseidelsohn": "^5.0.1",
+    "license-checker-rseidelsohn": "^6.0.0",
     "neostandard": "^0.14.0",
     "typescript": "~6.0.3"
   },
