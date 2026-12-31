@@ -188,7 +188,7 @@ overrides:
   undici-oidc-interceptor>undici: ^8.5.0
   '@fastify/otel>@opentelemetry/instrumentation': 0.303.0
   vite@<6.4.4: 8.4.6
-  katex@<0.18.2: 0.19.4
+  katex@<0.18.2: 0.19.5
 
 importers:
 
@@ -7620,8 +7620,8 @@ packages:
     resolution: {integrity: sha512-cSVphrmWr6reVchuKQZdfSs4U9c5Y4hwZggPoz6cbVnTpAVgGRpEuQng86IyqLeGZlhTh+c4MAreB6KbdQDKHQ==}
     deprecated: use 'node:crypto' directly instead
 
-  katex@0.19.4:
-    resolution: {integrity: sha512-A6BFAST8DIJsneMOcyX59AYfUi7CMul1Mr37YVBLGtXNaSvhY0LBLZPffzlrLtWz2eAtV2DYrR6RkK1rvq2aXw==}
+  katex@0.19.5:
+    resolution: {integrity: sha512-S25t9vxEtuKec76SkvZRZCef14ft4/fhIqG9ony76PqBg3abLCl48uI0IhljR3kR0MgJ17WiulJ4mOlLha+yBw==}
     hasBin: true
 
   keygrip@1.1.0:
@@ -16031,7 +16031,7 @@ snapshots:
       elliptic: 6.6.1
       safe-buffer: 5.2.1
 
-  katex@0.19.4:
+  katex@0.19.5:
     dependencies:
       commander: 15.1.0
 
@@ -16465,7 +16465,7 @@ snapshots:
     dependencies:
       '@types/katex': 0.16.8
       devlop: 1.1.0
-      katex: 0.19.4
+      katex: 0.19.5
       micromark-factory-space: 2.1.0
       micromark-util-character: 2.1.1
       micromark-util-symbol: 2.0.1
