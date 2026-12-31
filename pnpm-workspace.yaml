@@ -113,7 +113,7 @@ overrides:
   'cacache@17>tar': 8.2.3
   # katex: platformatic (dev) > markdownlint-cli2@0.24.2 > markdownlint@0.42.2
   # > micromark-extension-math@3.1.0 wants katex@^0.16, which is vulnerable, and has no newer release.
-  'katex@<0.18.2': 0.19.4
+  'katex@<0.18.2': 0.19.5
 packageImportMethod: copy
 preferSymlinkedExecutables: true
 resolutionMode: highest
