@@ -3,6 +3,8 @@ import { buildSchema } from 'graphql'
 import { readFile } from 'node:fs/promises'
 import { CouldNotReadGraphQLSchemaFileError, InvalidGraphQLSchemaFileError } from './errors.js'
 
+export const kSubgraphCacheControl = Symbol('plt.gateway.subgraphCacheControl')
+
 const placeholderSdl = 'Query { _info: String }'
 const placeholderResolvers = { Query: { _info: '@platformatic/gateway' } }
 
@@ -23,12 +25,21 @@ const placeholderResolvers = { Query: { _info: '@platformatic/gateway' } }
 //   }
 // }
 
+function collectCacheControl (context, subgraphName, { headers }) {
+  const request = context.reply.request
+  const value = headers['cache-control']
+  request[kSubgraphCacheControl] ??= []
+  request[kSubgraphCacheControl].push(Array.isArray(value) ? value.join(', ') : value)
+}
+
 function toGatewayOptions (options, app) {
   return {
     logger: app.log,
     defaultArgsAdapter: options?.defaultArgsAdapter,
     addEntitiesResolvers: options?.addEntitiesResolvers,
     entities: options?.entities,
+    // The cache-control of each response of the applications to a request, for its own
+    onSubgraphResponse: options?.cacheControl ? collectCacheControl : undefined,
     onSubgraphError: (err, subgraphName) => {
       app.log.error({ err }, 'graphql composer error on subgraph ' + subgraphName)
 
