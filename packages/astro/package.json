@@ -43,7 +43,7 @@
     "cleaner-spec-reporter": "^3.0.0",
     "cookie": "^2.0.1",
     "eslint": "10",
-    "json-schema-to-typescript": "^17.0.0",
+    "json-schema-to-typescript": "^18.0.0",
     "neostandard": "^0.14.0",
     "tstyche": "^7.0.0",
     "typescript": "~6.0.3",

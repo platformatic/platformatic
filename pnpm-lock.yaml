@@ -257,8 +257,8 @@ importers:
         specifier: '10'
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -336,8 +336,8 @@ importers:
         specifier: ^7.1.0
         version: 7.2.0
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -398,8 +398,8 @@ importers:
         specifier: '10'
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -705,8 +705,8 @@ importers:
         specifier: '10'
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       mercurius:
         specifier: ^16.0.0
         version: 16.14.3(graphql@16.16.0)
@@ -1066,8 +1066,8 @@ importers:
         specifier: '10'
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -1287,8 +1287,8 @@ importers:
         specifier: '10'
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -1375,8 +1375,8 @@ importers:
         specifier: ^5.7.3
         version: 5.12.10
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -1427,8 +1427,8 @@ importers:
         specifier: '10'
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -1494,8 +1494,8 @@ importers:
         specifier: ^5.0.0
         version: 5.12.10
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       koa:
         specifier: ^2.15.3
         version: 2.16.4(supports-color@10.2.2)
@@ -1555,8 +1555,8 @@ importers:
         specifier: '10'
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -1631,8 +1631,8 @@ importers:
         specifier: ^5.1.17
         version: 5.2.11
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -1716,8 +1716,8 @@ importers:
         specifier: ^5.1.17
         version: 5.2.11
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -1918,8 +1918,8 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -2090,8 +2090,8 @@ importers:
         specifier: '10'
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -2459,8 +2459,8 @@ importers:
         specifier: ^5.0.0
         version: 5.12.10
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -2614,8 +2614,8 @@ importers:
         specifier: '10'
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -2690,8 +2690,8 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -2788,8 +2788,8 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0
       json-schema-to-typescript:
-        specifier: ^17.0.0
-        version: 17.0.2
+        specifier: ^18.0.0
+        version: 18.3.0
       neostandard:
         specifier: ^0.14.0
         version: 0.14.2(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -2819,12 +2819,6 @@ packages:
   '@angular-devkit/schematics@22.2.7':
     resolution: {integrity: sha512-a1h7xNqBLQVo1e5eCyOU3axSbA9AFU6nnSH5QhlNhggfMeZde+eBrueSt25xsewoxlKO8EvkVT3+knMUkDYiGQ==}
     engines: {node: ^22.22.3 || ^24.15.0 || >=26.0.0, npm: ^6.11.0 || ^7.5.6 || >=8.0.0, yarn: '>= 1.13.0'}
-
-  '@apidevtools/json-schema-ref-parser@16.1.8':
-    resolution: {integrity: sha512-HkDSHhDEe09zbW4nFr+Aky/6M0F20k9233yWRv3tfs+F4DJq/FwVyvVzVAcrHnpq5Np511fTLafUCy7gyf+p2Q==}
-    engines: {node: '>=22.19.0'}
-    peerDependencies:
-      '@types/json-schema': ^7.0.15
 
   '@assemblyscript/loader@0.19.23':
     resolution: {integrity: sha512-ulkCYfFbYj01ie1MDOyxv2F6SpRN1TOj7fQxbP07D6HmeR+gr2JLSmINKjga2emB+b1L2KGrFKBTc+e00p54nw==}
@@ -6471,9 +6465,6 @@ packages:
   '@types/katex@0.16.8':
     resolution: {integrity: sha512-trgaNyfU+Xh2Tc+ABIb44a5AYUpicB3uwirOioeOkNPPbmgRNtcWyDeeFRzjPZENO9Vq8gvVqfhaaXWLlevVwg==}
 
-  '@types/lodash@4.17.27':
-    resolution: {integrity: sha512-VenMRv/eKNrspX9v3H4dbmjsrnCOYdYBG3kxXKk3dG6X+urBGcj2Prww3xw1U5K4FV/mE4h5GbWd0szEKf+9ew==}
-
   '@types/luxon@3.7.6':
     resolution: {integrity: sha512-6KSjliQAXK8ZLgFQO4B7iE4Rpf/B3rItzCFuXezBY/XIAGxOdLd7vRNK9/StRPwiS/yJsVbB7HKpW46B8tcEuQ==}
 
@@ -9116,8 +9107,8 @@ packages:
     resolution: {integrity: sha512-HqMnbz0tz2DaEJ3ntsqtx3ezzZyDE7G56A/pPY/NGmrPu76UzsWquOpHFRAf5beTNXoH2LU5cQePVvRli1nchA==}
     engines: {node: '>=20'}
 
-  json-schema-to-typescript@17.0.2:
-    resolution: {integrity: sha512-qFGDQBaOLB+/gcCrtG4NkNHRYlbSZxtQFE80wDQMuqhRn/wI/B7oXGvKAFSbdRdQM3hIlRRiCzXj1wJz4ZHRWg==}
+  json-schema-to-typescript@18.3.0:
+    resolution: {integrity: sha512-5w1yTAW5ewz/246mxjNFZZ6Y+xxvI3eT4pGH5uEjTZ8xeGZMGZqcD2I7TN4yNEnR+0j8aN9ZhkhcfjYFkAkjOw==}
     engines: {node: '>=22.19.0'}
     hasBin: true
 
@@ -12573,11 +12564,6 @@ snapshots:
       rxjs: 7.8.2
     transitivePeerDependencies:
       - chokidar
-
-  '@apidevtools/json-schema-ref-parser@16.1.8(@types/json-schema@7.0.15)':
-    dependencies:
-      '@types/json-schema': 7.0.15
-      js-yaml: 5.6.1
 
   '@assemblyscript/loader@0.19.23': {}
 
@@ -16594,8 +16580,6 @@ snapshots:
 
   '@types/katex@0.16.8': {}
 
-  '@types/lodash@4.17.27': {}
-
   '@types/luxon@3.7.6': {}
 
   '@types/mdast@3.0.15':
@@ -19633,15 +19617,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  json-schema-to-typescript@17.0.2:
+  json-schema-to-typescript@18.3.0:
     dependencies:
-      '@apidevtools/json-schema-ref-parser': 16.1.8(@types/json-schema@7.0.15)
       '@types/json-schema': 7.0.15
-      '@types/lodash': 4.17.27
-      js-yaml: 5.5.1
-      lodash: 4.18.1
+      js-yaml: 5.6.1
       minimist: 1.2.8
-      prettier: 3.9.10
       tinyglobby: 0.2.17
 
   json-schema-traverse@0.4.1: {}
