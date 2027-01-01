@@ -194,6 +194,44 @@ test('updateMany will return the updated values', async () => {
   ])
 })
 
+test('updateMany returns an empty array when no row matches', async () => {
+  const mapper = await connect({
+    ...connInfo,
+    log: fakeLogger,
+    async onDatabaseLoad (db, sql) {
+      test.after(async () => {
+        await clear(db, sql)
+        db.dispose()
+      })
+      await clear(db, sql)
+
+      if (isSQLite) {
+        await db.query(sql`CREATE TABLE posts (
+          id INTEGER PRIMARY KEY,
+          title VARCHAR(42)
+        );`)
+      } else {
+        await db.query(sql`CREATE TABLE posts (
+          id SERIAL PRIMARY KEY,
+          title VARCHAR(42)
+        );`)
+      }
+
+      await db.query(sql`INSERT INTO posts (title) VALUES ('foo')`)
+    }
+  })
+
+  const entity = mapper.entities.post
+
+  const result = await entity.updateMany({
+    where: { title: { eq: 'missing' } },
+    input: { title: 'updated' }
+  })
+
+  deepEqual(result, [])
+  deepEqual(await entity.find({ fields: ['title'] }), [{ title: 'foo' }])
+})
+
 test('updateMany missing input', async () => {
   const mapper = await connect({
     ...connInfo,
