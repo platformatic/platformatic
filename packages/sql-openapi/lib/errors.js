@@ -30,3 +30,8 @@ export const UnknownFieldError = createError(
   'Unknown field "%s" in where.or',
   400
 )
+export const InvalidIsNullValueError = createError(
+  `${ERROR_PREFIX}_INVALID_IS_NULL_VALUE`,
+  'Invalid isNull value for field "%s" in where.or, expected true or false',
+  400
+)

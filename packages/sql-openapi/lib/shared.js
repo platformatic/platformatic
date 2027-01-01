@@ -285,13 +285,25 @@ export function rootEntityRoutes (
     return orParam
       .substring(1, orParam.length - 1)
       .split('|')
-      .map(v => v.split('='))
+      .map(v => {
+        // Split at the first '=' only, the value can contain '=' too
+        const i = v.indexOf('=')
+        return i === -1 ? [v] : [v.slice(0, i), v.slice(i + 1)]
+      })
       .map(([k, v]) => {
         const [field, modifier] = k.split('.')
         if (!whereFields.has(field)) {
           throw new errors.UnknownFieldError(field)
         }
-        if (modifier === 'in' || modifier === 'nin') {
+        if (modifier === 'isNull') {
+          // Same values as the boolean of where.<field>.isNull accepts
+          if (v !== 'true' && v !== 'false') {
+            throw new errors.InvalidIsNullValueError(field)
+          }
+          return { [field]: { isNull: v === 'true' } }
+        }
+        const isArrayField = entity.camelCasedFields[field].isArray
+        if (modifier === 'in' || modifier === 'nin' || (isArrayField && arrayFieldListModifiers.includes(modifier))) {
           // TODO handle escaping of ,
           v = v.split(',')
           /* istanbul ignore next */
