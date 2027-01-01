@@ -18,10 +18,7 @@ test('should not leave workers behind when closed while a replacement worker is 
   t.after(() => process.off('worker', trackWorker))
 
   const app = await createRuntime(join(fixturesDir, 'event-loop-delay'), {
-    $schema: 'https://schemas.platformatic.dev/@platformatic/runtime/3.75.1.json',
-    entrypoint: 'main',
-    server: { hostname: '127.0.0.1', port: 0 },
-    applications: [{ id: 'main', path: './services/main', config: 'platformatic.service.json' }],
+    applications: [{ id: 'main', path: './services/main' }],
     preload: join(fixturesDir, 'slow-boot', 'preload.mjs'),
     logger: { level: 'silent' }
   })

@@ -23,7 +23,10 @@ export function selectLeastInflight (targets) {
   return selected
 }
 
-// Returns undefined for round-robin, which is what the interceptor does on its own
+// Returns undefined for round-robin, which is what the interceptor does on its own.
+//
+// undici-thread-interceptor 2.x calls the selectTarget hook as (req, targets, ctx),
+// unlike 1.x which called it as (targets, hostname, opts), so the selector is adapted.
 export function createTargetSelector (loadBalancing) {
-  return loadBalancing === 'least-inflight' ? selectLeastInflight : undefined
+  return loadBalancing === 'least-inflight' ? (req, targets) => selectLeastInflight(targets) : undefined
 }

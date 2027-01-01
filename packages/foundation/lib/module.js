@@ -9,12 +9,10 @@ let platformaticPackageVersion
 
 export const defaultPackageManager = 'npm'
 
-// Keep this in sync with packages/create-wattpm/lib/index.js.
 // @platformatic/node is purposely missing as it's the fallback option.
 export const applicationTypes = [
   { name: '@platformatic/nest', label: 'NestJS', dependencies: ['@nestjs/core'] },
   { name: '@platformatic/next', label: 'Next.js', dependencies: ['next'] },
-  { name: '@platformatic/remix', label: 'Remix', dependencies: ['@remix-run/dev'] },
   { name: '@platformatic/astro', label: 'Astro', dependencies: ['astro'] },
   { name: '@platformatic/react-router', label: 'React Router', dependencies: ['@react-router/dev'] },
   { name: '@platformatic/nuxt', label: 'Nuxt', dependencies: ['nuxt'] },
@@ -26,7 +24,7 @@ export const applicationTypes = [
   {
     name: '@platformatic/gateway',
     label: 'Platformatic Gateway',
-    dependencies: ['@platformatic/gateway', '@platformatic/composer']
+    dependencies: ['@platformatic/gateway']
   },
   { name: '@platformatic/service', label: 'Platformatic Service', dependencies: ['@platformatic/service'] },
   { name: '@platformatic/db', label: 'Platformatic DB', dependencies: ['@platformatic/db'] },

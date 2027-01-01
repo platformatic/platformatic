@@ -124,9 +124,11 @@ export function generateUnhandledErrorResponse (error) {
 }
 
 function sanitizeError (error, transferList) {
-  let needsSanitization = false
+  const isAggregateError = error instanceof AggregateError
+  let needsSanitization = isAggregateError
 
-  for (const value of Object.values(error)) {
+  const values = isAggregateError ? [...Object.values(error), error.errors] : Object.values(error)
+  for (const value of values) {
     const valueType = typeof value
     if (valueType === 'function' || valueType === 'symbol') {
       needsSanitization = true
@@ -157,6 +159,7 @@ function sanitizeError (error, transferList) {
   if (error.stack) sanitized.stack = error.stack
   if (error.code) sanitized.code = error.code
   if (error.statusCode) sanitized.statusCode = error.statusCode
+  if (isAggregateError) sanitized.errors = sanitizeValue(error.errors, transferList)
 
   for (const [key, value] of Object.entries(error)) {
     if (key === 'message' || key === 'stack' || key === 'name' || key === 'code' || key === 'statusCode') continue
@@ -312,7 +315,7 @@ export class ITC extends EventEmitter {
   #handlers
   #unsanitizedResponses
   #listening
-  #handling
+  #activeRequests
   #closedResponse
   #closeAfterCurrentRequest
   #throwOnMissingHandler
@@ -339,7 +342,7 @@ export class ITC extends EventEmitter {
     this.#handlers = new Map()
     this.#unsanitizedResponses = new Set()
     this.#listening = false
-    this.#handling = false
+    this.#activeRequests = 0
     this.#closeAfterCurrentRequest = false
     this.#throwOnMissingHandler = throwOnMissingHandler ?? true
     this.#queuedPorts = []
@@ -513,7 +516,7 @@ export class ITC extends EventEmitter {
   }
 
   close () {
-    if (this.#handling) {
+    if (this.#activeRequests > 0) {
       this.#closeAfterCurrentRequest = true
       return
     }
@@ -671,16 +674,25 @@ export class ITC extends EventEmitter {
   }
 
   async #handleRequest (raw, context) {
-    // A handler registered with { sanitize: false } returns only cloneable data. Errors are always sanitized.
-    // This is read in the same tick #dispatchRequest picks the handler, so registering the message again while
-    // the handler runs doesn't change how its result is posted.
-    const skipSanitize = this.#unsanitizedResponses.has(raw.name)
-    const response = await this.#dispatchRequest(raw, context)
+    this.#activeRequests++
 
-    this._sendResponse(response, context, skipSanitize && response.error === null)
+    try {
+      // A handler registered with { sanitize: false } returns only cloneable data. Errors are always sanitized.
+      // This is read in the same tick #dispatchRequest picks the handler, so registering the message again while
+      // the handler runs doesn't change how its result is posted.
+      const skipSanitize = this.#unsanitizedResponses.has(raw.name)
+      const response = await this.#dispatchRequest(raw, context)
 
-    if (this.#closeAfterCurrentRequest) {
-      this.close()
+      this._sendResponse(response, context, skipSanitize && response.error === null)
+    } finally {
+      this.#activeRequests--
+
+      if (this.#closeAfterCurrentRequest && this.#activeRequests === 0) {
+        // Bypass overrides after all responses have been sent and close the transport.
+        // Post the responses still queued before the ports close.
+        this.#flushQueuedResponses()
+        this._close()
+      }
     }
   }
 
@@ -688,8 +700,6 @@ export class ITC extends EventEmitter {
     let request = null
     let handler = null
     let response = null
-
-    this.#handling = true
 
     try {
       request = parseRequest(raw)
@@ -718,10 +728,7 @@ export class ITC extends EventEmitter {
 
         response = generateResponse(request, failedError, null)
       }
-    } finally {
-      this.#handling = false
     }
-
     return response
   }
 

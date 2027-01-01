@@ -30,7 +30,7 @@ Framework integrations that let you run frontend applications alongside your API
 - **Next.js** - React applications with SSR/SSG
 - **Nitro** - Standalone Nitro and Nitro-powered Vite applications
 - **Astro** - Multi-framework static sites
-- **Remix** - Full-stack React applications
+- **React Router** - Full-stack React applications
 - **Vite** - Modern build tooling for any framework
 - **Node.js** - Generic Node.js applications
 

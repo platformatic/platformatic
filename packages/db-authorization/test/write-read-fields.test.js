@@ -28,7 +28,7 @@ async function buildApp (t) {
   t.after(() => app.close())
   await app.ready()
   // No ctx: authorization is skipped
-  await app.platformatic.entities.page.insert({ inputs: [{ title: 'one', userId: 42 }, { title: 'two', userId: 43 }] })
+  await app.platformatic.entities.page.insertMany({ inputs: [{ title: 'one', userId: 42 }, { title: 'two', userId: 43 }] })
   const token = await app.jwt.sign({ 'X-PLATFORMATIC-ROLE': 'user' })
   return { app, headers: { Authorization: `Bearer ${token}` } }
 }

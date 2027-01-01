@@ -93,14 +93,21 @@ test('MessagingITC exposes the workers and notifies changes', async t => {
 
   const first = createWorkers('first', [0, 1])
   const second = createWorkers('second', [0])
-  await broadcastWorkers(messaging, { first, second })
+  const internal = createWorkers('internal', [0]).map(worker => ({ ...worker, internal: true }))
+  await broadcastWorkers(messaging, { first, second, internal })
 
   deepStrictEqual(messaging.getWorkers(), { first, second })
   deepStrictEqual(messaging.getWorkers('first'), first)
+  deepStrictEqual(messaging.getWorkers('internal'), [])
+  strictEqual(messaging.getThreadId('internal'), internal[0].thread)
+  strictEqual(messaging.getThreadId('first'), first[0].thread)
+  strictEqual(messaging.getWorkerForAffinity('internal', 'key'), null)
   deepStrictEqual(events, [{ first, second }])
 
   unsubscribe()
   await broadcastWorkers(messaging, { first: first.slice(1) })
+  strictEqual(messaging.getThreadId('first'), first[1].thread)
+  throws(() => messaging.getThreadId('internal'), { code: 'PLT_RUNTIME_MESSAGING_ERROR' })
   deepStrictEqual(messaging.getWorkers('first'), first.slice(1))
   strictEqual(events.length, 1)
 })

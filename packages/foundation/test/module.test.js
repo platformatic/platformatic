@@ -242,11 +242,10 @@ test('detectApplicationType - should detect Next.js', async t => {
   equal(result.label, 'Next.js')
 })
 
-test('detectApplicationType - should detect Remix', async t => {
-  const packageJson = { devDependencies: { '@remix-run/dev': '^1.0.0' } }
+test('detectApplicationType - should not detect classic Remix as a Watt 4 capability', async t => {
+  const packageJson = { devDependencies: { '@remix-run/dev': '^2.0.0' } }
   const result = await detectApplicationType('/tmp', packageJson)
-  equal(result.name, '@platformatic/remix')
-  equal(result.label, 'Remix')
+  ok(result === null || result.name === '@platformatic/node')
 })
 
 test('detectApplicationType - should detect Astro', async t => {

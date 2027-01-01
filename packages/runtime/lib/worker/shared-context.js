@@ -1,4 +1,5 @@
 import { getITC } from '@platformatic/globals'
+import { workerData } from 'node:worker_threads'
 
 export class SharedContext {
   constructor () {
@@ -7,7 +8,8 @@ export class SharedContext {
 
   update (context, options = {}) {
     const itc = getITC()
-    return itc.send('updateSharedContext', { ...options, context })
+    const internalApplicationId = workerData.internal ? workerData.applicationConfig.id : undefined
+    return itc.send('updateSharedContext', { ...options, context, internalApplicationId })
   }
 
   get () {

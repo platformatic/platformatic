@@ -25,8 +25,6 @@ import {
 
 const { decode: unpack } = msgpack5({ mapExtension: MAP_EXTENSION_TYPE })
 
-process.setMaxListeners(100)
-
 setFixturesDir(resolve(import.meta.dirname, '../fixtures'))
 const configuration = 'caching-valkey'
 

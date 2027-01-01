@@ -31,7 +31,7 @@ async function buildApp (t, authOpts, { subscriptions = false, plugin } = {}) {
 
 async function seed (app, rows) {
   // No ctx: authorization is skipped
-  await app.platformatic.entities.page.insert({ inputs: rows })
+  await app.platformatic.entities.page.insertMany({ inputs: rows })
 }
 
 function bearer (token) {
@@ -208,24 +208,42 @@ test('save checks with comparison operators apply to the input', async t => {
   deepEqual((await app.platformatic.entities.page.find({})).map(r => r.userId), [43])
 })
 
-test('a save cannot create the row when it is deleted after the check', async t => {
+test('a save creates a row deleted after the check only with the insert permission', async t => {
   // Deletes the row after db-authorization has checked it, before sql-mapper updates it
   async function deleteBeforeUpdate (app) {
     app.platformatic.addEntityHooks('page', {
-      async save (original, opts) {
+      async update (original, opts) {
         const { db, sql } = app.platformatic
         await db.query(sql`DELETE FROM pages WHERE id = 1`)
         return original(opts)
       }
     })
   }
-  const app = await buildApp(t, { rules: [{ ...ownPagesRule, insert: false }] }, { plugin: deleteBeforeUpdate })
-  await seed(app, [{ title: 'mine', userId: 42 }])
-  const token = await app.jwt.sign({ 'X-PLATFORMATIC-USER-ID': 42, 'X-PLATFORMATIC-ROLE': 'user' })
 
-  const res = await app.inject({ method: 'PUT', url: '/pages/1', headers: bearer(token), body: { title: 'recreated' } })
-  equal(res.statusCode, 404, res.body)
-  deepEqual(await app.platformatic.entities.page.find({}), [], 'no row was inserted')
+  for (const operation of ['save', 'upsert']) {
+    for (const [insert, body] of [
+      [false, { id: 1, title: 'recreated', userId: 42 }],
+      // The insert falls back to the save rule: the checked field is missing
+      [undefined, { id: 1, title: 'recreated' }]
+    ]) {
+      await t.test(`${operation} with insert: ${insert}`, async t => {
+        const app = await buildApp(t, { rules: [{ ...ownPagesRule, insert }] }, {
+          async plugin (app) {
+            await deleteBeforeUpdate(app)
+            app.post('/write', (request, reply) => {
+              return app.platformatic.entities.page[operation]({ input: request.body, ctx: { app, reply } })
+            })
+          }
+        })
+        await seed(app, [{ title: 'mine', userId: 42 }])
+        const token = await app.jwt.sign({ 'X-PLATFORMATIC-USER-ID': 42, 'X-PLATFORMATIC-ROLE': 'user' })
+
+        const res = await app.inject({ method: 'POST', url: '/write', headers: bearer(token), body })
+        equal(res.statusCode, 403, res.body)
+        deepEqual(await app.platformatic.entities.page.find({}), [], 'no row was inserted')
+      })
+    }
+  }
 })
 
 test('the input of write operations must be an object without __proto__', async t => {
@@ -239,7 +257,7 @@ test('the input of write operations must be an object without __proto__', async 
         case 'save':
           return page.save({ input: value, fields: ['title'], ctx })
         case 'insert':
-          return page.insert({ inputs: value, fields: ['title'], ctx })
+          return page.insertMany({ inputs: value, fields: ['title'], ctx })
         default:
           return page.updateMany({ where: { id: { eq: 1 } }, input: value, fields: ['title'], ctx })
       }
@@ -254,6 +272,7 @@ test('the input of write operations must be an object without __proto__', async 
     ['save', '0'],
     ['save', '""'],
     ['save', 'false'],
+    ['save', 'null'],
     ['save', '{ "title": "a", "__proto__": { "id": 2 } }'],
     ['insert', '[0]'],
     ['insert', '"ab"'],

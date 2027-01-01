@@ -96,11 +96,11 @@ test('the shared health clamps the utilization and stops assigning slots when fu
 })
 
 test('an application can read the load of another application from the shared memory', async t => {
-  const configFile = join(fixturesDir, 'shared-health', 'platformatic.json')
+  const configFile = join(fixturesDir, 'shared-health', 'watt.config.mjs')
   const app = await createRuntime(configFile, null, { isProduction: true })
   t.after(() => app.close())
 
-  const entryUrl = await app.start()
+  const { 'observer:0': entryUrl } = await app.start()
 
   // Health checks are disabled in the fixture: asking for a reader is what starts the collection
   const idle = await waitForHealth(entryUrl, 'target', health => health.workers === 2)
@@ -134,11 +134,11 @@ test('an application can read the load of another application from the shared me
 })
 
 test('the shared health reports an application without running workers', async t => {
-  const configFile = join(fixturesDir, 'shared-health', 'platformatic.json')
+  const configFile = join(fixturesDir, 'shared-health', 'watt.config.mjs')
   const app = await createRuntime(configFile, null, { isProduction: true })
   t.after(() => app.close())
 
-  const entryUrl = await app.start()
+  const { 'observer:0': entryUrl } = await app.start()
 
   await waitForHealth(entryUrl, 'target', health => health.workers === 2)
   await app.stopApplication('target')

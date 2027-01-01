@@ -31,7 +31,7 @@ async function buildApp (t, authOpts, { subscriptions = false, plugin } = {}) {
 
 async function seed (app, rows) {
   // No ctx: authorization is skipped
-  await app.platformatic.entities.page.insert({ inputs: rows })
+  await app.platformatic.entities.page.insertMany({ inputs: rows })
 }
 
 function bearer (token) {

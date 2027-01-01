@@ -169,47 +169,11 @@ async function auth (app, opts) {
       // fields are specified
       checkSaveMandatoryFieldsInRules(type, rules)
 
+      const kPreparedWrite = Symbol('preparedWrite')
+
       // Fields returned when the caller does not select any, as the names used in rules
       const allFields = Object.keys(type.camelCasedFields)
       const primaryKeyFields = Array.from(type.primaryKeys, primaryKey => type.fields[primaryKey].camelcase)
-
-      // sql-mapper accepts both the camelCase field names and the database
-      // column names: rules use the former, so the latter are translated.
-      const columnToCamel = new Map()
-      for (const [column, field] of Object.entries(type.fields)) {
-        columnToCamel.set(column, field.camelcase)
-      }
-
-      // Returns a copy of the input with camelCase keys, so that defaults and
-      // checks cannot be overridden by the column name (e.g. `user_id` for `userId`)
-      function normalizeInput (input) {
-        // sql-mapper saves any other value (e.g. `0` or `''`) as an empty row,
-        // which no check would have been applied to
-        if (input === null || typeof input !== 'object' || Array.isArray(input)) {
-          throw new Unauthorized()
-        }
-        const normalized = {}
-        for (const key of Object.keys(input)) {
-          const field = columnToCamel.get(key) ?? key
-          // Assigning __proto__ would replace the prototype of the copy: its
-          // values would be hidden from the checks, but not from sql-mapper
-          if (field === '__proto__') {
-            throw new UnauthorizedField(key)
-          }
-          normalized[field] = input[key]
-        }
-        return normalized
-      }
-
-      function hasAllPrimaryKeys (input) {
-        const keyed = type.fixInput(input)
-        for (const key of type.primaryKeys) {
-          if (keyed[key] === undefined) {
-            return false
-          }
-        }
-        return true
-      }
 
       function useOriginal (skipAuth, ctx) {
         if (skipAuth === false && !ctx) {
@@ -217,6 +181,130 @@ async function auth (app, opts) {
         }
 
         return skipAuth || !ctx
+      }
+
+      // sql-mapper accepts both the camelCase field names and the database
+      // column names: rules use the former, so the latter are translated.
+      function normalizeWriteInput (input) {
+        // sql-mapper saves any other value (e.g. `0` or `''`) as an empty row,
+        // which no check would have been applied to
+        if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+          throw new Unauthorized()
+        }
+        const normalized = {}
+        for (const [key, value] of Object.entries(input)) {
+          // Assigning __proto__ would replace the prototype of the copy: its
+          // values would be hidden from the checks, but not from sql-mapper
+          if (key === '__proto__') {
+            throw new UnauthorizedField(key)
+          }
+          const field = Object.hasOwn(type.camelCasedFields, key)
+            ? type.camelCasedFields[key]
+            : Object.hasOwn(type.fields, key) && type.fields[key]
+          if (!field) {
+            // Preserve sql-mapper's public error for unknown input fields.
+            type.fixInput({ [key]: value })
+            throw new UnauthorizedField(key)
+          }
+          normalized[field.camelcase] = value
+        }
+        return normalized
+      }
+
+      // Finds the rule of the user, normalizes the inputs and applies the
+      // defaults. It does not authorize the write: see authorizeWrite.
+      async function prepareWrite (ctx, inputs) {
+        const request = getRequestFromContext(ctx)
+        const rule = await findRuleForRequestUser(ctx, rules, roleKey, anonymousRole, isRolePath, roleMergeStrategy)
+
+        if (!rule.save && !getInsertRule(rule)) {
+          throw new Unauthorized()
+        }
+
+        const isArray = Array.isArray(inputs)
+        let normalizedInputs = (isArray ? inputs : [inputs]).map(normalizeWriteInput)
+        // Only the fields set by the user are restricted by the rule's fields
+        const inputFields = normalizedInputs.map(input => Object.keys(input))
+
+        /* istanbul ignore else */
+        if (rule.defaults) {
+          for (const input of normalizedInputs) {
+            for (const key of Object.keys(rule.defaults)) {
+              const defaults = rule.defaults[key]
+              if (typeof defaults === 'function') {
+                input[key] = await defaults({ user: request.user, ctx, input })
+              } else {
+                input[key] = request.user?.[defaults]
+              }
+            }
+          }
+
+          // Defaults may use either database or API field names. Normalize once
+          // more so aliases cannot override authorization-owned values.
+          normalizedInputs = normalizedInputs.map(normalizeWriteInput)
+        }
+
+        return { ctx, request, rule, inputFields, inputs: isArray ? normalizedInputs : normalizedInputs[0] }
+      }
+
+      // Upserts prepare their input before choosing insert or update. That
+      // result is reused only for the same input and context so defaults run
+      // once, but each operation is always authorized with its own rule: an
+      // upsert whose row does not exist, or is deleted after it has been
+      // checked, is subject to the insert permission and checks.
+      async function authorizeWrite (ctx, fields, inputs, isInsert, preparedWrite) {
+        const reusable = preparedWrite && preparedWrite.ctx === ctx && preparedWrite.inputs === inputs
+        const write = reusable ? preparedWrite : await prepareWrite(ctx, inputs)
+        const { rule, request } = write
+        const operationRule = isInsert ? getInsertRule(rule) : rule.save
+
+        if (!operationRule) {
+          throw new Unauthorized()
+        }
+
+        checkReadableFields(rule, fields || allFields)
+        checkFieldsFromRule(operationRule, fields || allFields)
+        checkInputFromRuleFields(operationRule, write.inputFields)
+        checkInputFromRuleChecks(
+          operationRule,
+          Array.isArray(write.inputs) ? write.inputs : [write.inputs],
+          request.user,
+          isInsert
+        )
+        return write
+      }
+
+      async function authorizeUpsert (originalUpsert, opts = {}) {
+        const { input, ctx, skipAuth } = opts
+        if (useOriginal(skipAuth, ctx) || input === undefined) {
+          return originalUpsert(opts)
+        }
+
+        // The write is authorized by the update and insert hooks below
+        const preparedWrite = await prepareWrite(ctx, input)
+        return originalUpsert({
+          ...opts,
+          input: preparedWrite.inputs,
+          [kPreparedWrite]: preparedWrite
+        })
+      }
+
+      function hasAllPrimaryKeys (input) {
+        return primaryKeyFields.every(key => input[key] !== undefined)
+      }
+
+      async function checkRowIsWritable (ctx, request, rule, input, fields, tx) {
+        const whereConditions = {}
+        for (const key of primaryKeyFields) {
+          whereConditions[key] = { eq: input[key] }
+        }
+
+        const where = await fromRuleToWhere(ctx, rule.save, whereConditions, request.user)
+        const found = await type.find({ where, ctx, fields, tx })
+
+        if (found.length === 0) {
+          throw new Unauthorized()
+        }
       }
 
       app.platformatic.addEntityHooks(entityKey, {
@@ -249,90 +337,40 @@ async function auth (app, opts) {
           return originalCount({ ...restOpts, where, ctx })
         },
 
-        async save (originalSave, { input, ctx, fields, skipAuth, ...restOpts }) {
-          if (useOriginal(skipAuth, ctx)) {
-            return originalSave({ ctx, input, fields, ...restOpts })
-          }
-          const request = getRequestFromContext(ctx)
-          const rule = await findRuleForRequestUser(ctx, rules, roleKey, anonymousRole, isRolePath, roleMergeStrategy)
-          checkReadableFields(rule, fields || allFields)
+        upsert: authorizeUpsert,
+        save: authorizeUpsert,
 
-          if (!rule.save && !getInsertRule(rule)) {
-            throw new Unauthorized()
+        async insert (originalInsert, { input, ctx, fields, skipAuth, [kPreparedWrite]: preparedWrite, ...restOpts } = {}) {
+          if (useOriginal(skipAuth, ctx) || input === undefined) {
+            return originalInsert({ input, ctx, fields, ...restOpts })
           }
 
-          input = normalizeInput(input)
-          const inputFields = Object.keys(input)
-          await applyDefaults(rule, input, request.user, ctx)
-
-          // Primary keys are looked up after the defaults are applied, so that a
-          // default cannot turn an insert into an unchecked update
-          const isUpdate = hasAllPrimaryKeys(input)
-          // sql-mapper creates the record when no row has the primary keys, but
-          // then the check of the existing row below fails: an update cannot be
-          // used to bypass the `insert` permission
-          const operationRule = isUpdate ? rule.save : getInsertRule(rule)
-
-          if (!operationRule) {
-            throw new Unauthorized()
-          }
-          checkFieldsFromRule(operationRule, fields || allFields)
-          checkInputFromRuleFields(operationRule, [inputFields])
-          checkInputFromRuleChecks(operationRule, [input], request.user, !isUpdate)
-
-          if (isUpdate) {
-            const whereConditions = {}
-            const keyed = type.fixInput(input)
-            for (const key of type.primaryKeys) {
-              whereConditions[type.fields[key].camelcase] = { eq: keyed[key] }
-            }
-            const where = await fromRuleToWhere(ctx, rule.save, whereConditions, request.user)
-
-            const found = await type.find({
-              where,
-              ctx,
-              fields,
-              tx: restOpts.tx
-            })
-
-            if (found.length === 0) {
-              throw new Unauthorized()
-            }
-
-            // The row can be deleted after the check: sql-mapper must not create
-            // it then, as the insert permission and checks were not verified
-            return originalSave({ input, ctx, fields, ...restOpts, upsert: false })
-          }
-
-          return originalSave({ input, ctx, fields, ...restOpts })
+          const { inputs: normalizedInput } = await authorizeWrite(ctx, fields, input, true, preparedWrite)
+          return originalInsert({ input: normalizedInput, ctx, fields, ...restOpts })
         },
 
-        async insert (originalInsert, { inputs, ctx, fields, skipAuth, ...restOpts }) {
-          if (useOriginal(skipAuth, ctx)) {
-            return originalInsert({ inputs, ctx, fields, ...restOpts })
-          }
-          const request = getRequestFromContext(ctx)
-          const rule = await findRuleForRequestUser(ctx, rules, roleKey, anonymousRole, isRolePath, roleMergeStrategy)
-          const operationRule = getInsertRule(rule)
-
-          if (!operationRule) {
-            throw new Unauthorized()
+        async insertMany (originalInsertMany, { inputs, ctx, fields, skipAuth, ...restOpts } = {}) {
+          if (useOriginal(skipAuth, ctx) || inputs === undefined) {
+            return originalInsertMany({ inputs, ctx, fields, ...restOpts })
           }
 
-          checkFieldsFromRule(operationRule, fields || allFields)
           if (!Array.isArray(inputs)) {
             throw new Unauthorized()
           }
-          inputs = inputs.map(normalizeInput)
-          checkInputFromRuleFields(operationRule, inputs.map(input => Object.keys(input)))
+          const { inputs: normalizedInputs } = await authorizeWrite(ctx, fields, inputs, true)
+          return originalInsertMany({ inputs: normalizedInputs, ctx, fields, ...restOpts })
+        },
 
-          for (const input of inputs) {
-            await applyDefaults(rule, input, request.user, ctx)
+        async update (originalUpdate, { input, ctx, fields, skipAuth, [kPreparedWrite]: preparedWrite, ...restOpts } = {}) {
+          if (useOriginal(skipAuth, ctx) || input === undefined) {
+            return originalUpdate({ input, ctx, fields, ...restOpts })
           }
-          checkInputFromRuleChecks(operationRule, inputs, request.user, true)
 
-          checkReadableFields(rule, fields || allFields)
-          return originalInsert({ inputs, ctx, fields, ...restOpts })
+          const { request, rule, inputs: normalizedInput } = await authorizeWrite(ctx, fields, input, false, preparedWrite)
+          if (hasAllPrimaryKeys(normalizedInput)) {
+            await checkRowIsWritable(ctx, request, rule, normalizedInput, fields, restOpts.tx)
+          }
+          return originalUpdate({ input: normalizedInput, ctx, fields, ...restOpts })
         },
 
         async delete (originalDelete, { where, ctx, fields, skipAuth, ...restOpts }) {
@@ -341,8 +379,8 @@ async function auth (app, opts) {
           }
           const request = getRequestFromContext(ctx)
           const rule = await findRuleForRequestUser(ctx, rules, roleKey, anonymousRole, isRolePath, roleMergeStrategy)
-          checkReadableFields(rule, fields || allFields, where)
 
+          checkReadableFields(rule, fields || allFields, where)
           // delete returns the deleted rows and accepts a where clause from the
           // user, so the rule's fields restrict both, as they do for find.
           checkFieldsFromRule(rule.delete, fields || allFields)
@@ -358,16 +396,16 @@ async function auth (app, opts) {
           }
           const request = getRequestFromContext(ctx)
           const rule = await findRuleForRequestUser(ctx, rules, roleKey, anonymousRole, isRolePath, roleMergeStrategy)
-          checkReadableFields(rule, fields || allFields, where)
 
           if (!rule.updateMany) {
             throw new Unauthorized()
           }
+          checkReadableFields(rule, fields || allFields, where)
           // updateMany writes the input, filters with a where clause from the
           // user and returns the updated rows: the rule's fields restrict all three.
           checkFieldsFromRule(rule.updateMany, fields || allFields)
           if (restOpts.input !== undefined) {
-            restOpts.input = normalizeInput(restOpts.input)
+            restOpts.input = normalizeWriteInput(restOpts.input)
             checkInputFromRuleFields(rule.updateMany, [Object.keys(restOpts.input)])
             // The rows must still satisfy the rule's checks after the update
             checkInputFromRuleChecks(rule.updateMany, [restOpts.input], request.user)
@@ -604,20 +642,6 @@ function checkInputFromRuleFields (rule, inputFields) {
 // not specified, the `save` permission applies.
 function getInsertRule (rule) {
   return rule.insert !== undefined ? rule.insert : rule.save
-}
-
-async function applyDefaults (rule, input, user, ctx) {
-  if (!rule.defaults) {
-    return
-  }
-  for (const key of Object.keys(rule.defaults)) {
-    const defaults = rule.defaults[key]
-    if (typeof defaults === 'function') {
-      input[key] = await defaults({ user, ctx, input })
-    } else {
-      input[key] = user?.[defaults]
-    }
-  }
 }
 
 // The `checks` of a rule, as a list of [field, [[operator, user property]]]
