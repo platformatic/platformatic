@@ -161,3 +161,6 @@ export async function listViews (db, sql, schemas) {
 }
 
 export const hasILIKE = false
+
+// CAST does not accept TEXT in MySQL and MariaDB, CHAR without a length keeps the whole value
+export const textCastType = 'CHAR'

@@ -253,3 +253,5 @@ export async function listViews (db, sql) {
 }
 
 export const hasILIKE = false
+
+export const textCastType = 'TEXT'
