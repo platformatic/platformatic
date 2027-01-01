@@ -3,19 +3,20 @@
 Watt provides several commands to manage Platformatic runtime applications.
 You can stop, restart, and debug your applications in a local development environment.
 
-## Enabling application management API
+## Application management API
 
-Before you can Watt to manage your application, you need to enable
-the application management API in your application's configuration file. This will
-allow the CLI to communicate with your application.
+The CLI communicates with your application using its management API, which is enabled by default.
 
-To enable the application management API, add the following configuration to your application's `platformatic.json` file:
+If it has been disabled in your application's configuration file, remove the `managementApi` property or set it to `true`:
 
 ```json
 {
   "managementApi": true
 }
 ```
+
+The management API has no built-in authentication: any process that can connect to its socket can control the application.
+See the [`managementApi` reference](/docs/reference/runtime/configuration#managementapi) for more details.
 
 ## Installing
 
