@@ -295,6 +295,20 @@ test('vertical autoscaler should work properly when adding and removing applicat
     })
   }
 
+  // Count the workers from the beginning: on a slow machine the vertical autoscaler can
+  // upscale the applications before they are stressed, and it does not do it again.
+  const started = { 'application-1': 0, 'application-2': 0 }
+  const upscaled = Promise.withResolvers()
+
+  runtime.on('application:worker:started', ({ application }) => {
+    started[application]++
+
+    // The applications start with 1 and 2 workers
+    if (started['application-1'] > 1 && started['application-2'] > 2) {
+      upscaled.resolve()
+    }
+  })
+
   await runtime.start()
 
   // Add application-2
@@ -338,23 +352,9 @@ test('vertical autoscaler should work properly when adding and removing applicat
     // Add load on both application-1 and application-2
     const url = runtime.getUrl()
 
-    const promise = Promise.withResolvers()
-
-    const expected = new Set(['application-1', 'application-2'])
-    function listener ({ application }) {
-      expected.delete(application)
-
-      if (expected.size === 0) {
-        runtime.removeListener('application:worker:started', listener)
-        promise.resolve()
-      }
-    }
-
-    runtime.on('application:worker:started', listener)
-
     await request(url + '/application-1/stress')
     await request(url + '/application-2/stress')
-    await promise.promise
+    await upscaled.promise
   }
 
   // Remove application-1 - The vertical autoscaler should not blow up

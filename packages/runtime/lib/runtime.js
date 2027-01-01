@@ -90,6 +90,7 @@ import {
   kITC,
   kLastHealthCheckELU,
   kStderrMarker,
+  kWorkerDiscarded,
   kWorkerHealthSignals,
   kWorkerId,
   kWorkersBroadcast,
@@ -211,6 +212,8 @@ export class Runtime extends EventEmitter {
 
   #meshInterceptor
   #bootingWorkers = new Set()
+  // Applications which have been stopped or removed: none of their workers must be started again
+  #stoppedApplications = new Set()
   #dispatcher
 
   #managementApi
@@ -705,6 +708,7 @@ export class Runtime extends EventEmitter {
       }
 
       this.#applications.set(application.id, application)
+      this.#stoppedApplications.delete(application.id)
       this.#applicationRestartCounts.set(application.id, this.#applicationRestartCounts.get(application.id) ?? 0)
       setupInvocations.push([application])
       toStart.push(application.id)
@@ -748,10 +752,14 @@ export class Runtime extends EventEmitter {
       removed.push(details)
     }
 
+    // Do not scale the applications while they are being stopped
+    for (const application of applications) {
+      this.#dynamicWorkersScaler?.remove(application)
+    }
+
     await this.stopApplications(applications, silent, true)
 
     for (const application of applications) {
-      this.#dynamicWorkersScaler?.remove(application)
       await this.#scheduler?.removeApplicationJobs(application)
       this.#applications.delete(application)
       this.#applicationRestartCounts.delete(application)
@@ -855,6 +863,7 @@ export class Runtime extends EventEmitter {
       }
     }
 
+    this.#stoppedApplications.delete(id)
     this.emitAndNotify('application:starting', id)
 
     for (let i = 0; i < workers; i++) {
@@ -871,21 +880,30 @@ export class Runtime extends EventEmitter {
       throw new ApplicationNotFoundError(id, this.getApplicationsIds().join(', '))
     }
 
-    const workersIds = this.#workers.getKeys(id)
-    const workersCount = workersIds.length
-
+    this.#stoppedApplications.add(id)
     this.emitAndNotify('application:stopping', id)
     await this.#scheduler?.stopApplicationJobs(id)
 
-    if (typeof workersCount === 'number') {
+    // Stopping a worker can take a while. Look again for the ones which have been added in the meanwhile.
+    const seen = new Set()
+    let workersIds = this.#workers.getKeys(id)
+
+    while (workersIds.length > 0) {
+      const workersCount = workersIds.length
       const stopInvocations = []
+
       for (const workerId of workersIds) {
+        seen.add(workerId)
         const i = parseInt(workerId.split(':')[1])
         stopInvocations.push([workersCount, id, i, silent, undefined, dependents])
       }
 
       await executeInParallel(this.#stopWorker.bind(this), stopInvocations, this.#concurrency)
+      workersIds = this.#workers.getKeys(id).filter(workerId => !seen.has(workerId))
     }
+
+    // Replacements are not registered until they are initialized
+    await this.#discardBootingWorkers(id)
 
     this.emitAndNotify('application:stopped', id)
   }
@@ -2209,6 +2227,17 @@ export class Runtime extends EventEmitter {
       throw e
     }
 
+    // Workers which are still booting cannot provide the details, look for another one
+    if (!application[kConfig]) {
+      const initialized = this.#workers.getAll(id).find(worker => worker[kConfig])
+
+      if (!initialized && allowUnloaded) {
+        return { id, status: 'stopped' }
+      }
+
+      application = initialized ?? application
+    }
+
     const { entrypoint, localUrl, config, path } = application[kConfig]
 
     const sourceMaps = application[kConfig].sourceMaps ?? this.#config.sourceMaps
@@ -2743,7 +2772,7 @@ export class Runtime extends EventEmitter {
         }
 
         // Restart the application if it was started
-        if (started && this.#status === 'started') {
+        if (started && this.#canStartWorkers(applicationId)) {
           if (restartOnError > 0) {
             if (restartOnError < IMMEDIATE_RESTART_MAX_THRESHOLD) {
               this.logger.warn(`The ${errorLabel} is being restarted ...`)
@@ -2753,6 +2782,10 @@ export class Runtime extends EventEmitter {
 
             this.#restartCrashedWorker(config, applicationConfig, workersCount, applicationId, index, false, 0, portOffset).catch(
               err => {
+                if (this.#stoppedApplications.has(applicationId)) {
+                  return
+                }
+
                 this.logger.error({ err: ensureLoggableError(err) }, `${errorLabel} could not be restarted.`)
               }
             )
@@ -3025,9 +3058,9 @@ export class Runtime extends EventEmitter {
         throw error
       }
 
-      // The runtime was stopped or closed while the worker was being initialized (and exited because of that):
+      // The runtime or the application was stopped while the worker was being initialized (and exited because of that):
       // do not spawn a new worker, as nobody would ever stop it and it would keep the process alive.
-      if (this.#isStoppingOrStopped()) {
+      if (worker[kWorkerDiscarded] || this.#isStoppingOrStopped()) {
         this.#workers.delete(workerId)
         throw e
       }
@@ -3603,7 +3636,7 @@ export class Runtime extends EventEmitter {
 
       const restartOnError = this.#getApplicationRestartOnError(config, applicationConfig)
 
-      if (disableRestartAttempts || !restartOnError) {
+      if (disableRestartAttempts || !restartOnError || this.#stoppedApplications.has(id)) {
         throw error
       }
 
@@ -3715,6 +3748,10 @@ export class Runtime extends EventEmitter {
     this.#broadcastWorkers()
   }
 
+  #canStartWorkers (applicationId) {
+    return this.#status === 'started' && !this.#stoppedApplications.has(applicationId)
+  }
+
   #isStoppingOrStopped () {
     return (
       this.#status === 'stopping' ||
@@ -3739,8 +3776,11 @@ export class Runtime extends EventEmitter {
 
   // Replacements are not registered until they are initialized, so stopping the applications does not stop them.
   // They must be gone before the mesh is closed: a worker waiting to join it would keep the process alive.
-  async #discardBootingWorkers () {
-    const workers = [...this.#bootingWorkers].filter(worker => worker[kWorkerStatus] === 'boot')
+  async #discardBootingWorkers (applicationId) {
+    const workers = [...this.#bootingWorkers].filter(worker => {
+      return worker[kWorkerStatus] === 'boot' && (!applicationId || worker[kApplicationId] === applicationId)
+    })
+
     await Promise.all(workers.map(worker => this.#discardWorker(worker)))
   }
 
@@ -3748,6 +3788,7 @@ export class Runtime extends EventEmitter {
     // Marked synchronously, so that the exit handler ignores the worker and nobody else tries to stop it.
     // The other exit listeners must stay: the mesh interceptor relies on them to detect that the worker is gone.
     worker[kWorkerStatus] = 'exited'
+    worker[kWorkerDiscarded] = true
 
     try {
       await this.#meshInterceptor.unroute(worker[kApplicationId], worker, true)
@@ -3802,6 +3843,12 @@ export class Runtime extends EventEmitter {
         // If some processes were scheduled to restart
         // but the runtime is stopped, ignore it
         if (!this.#status.startsWith('start')) {
+          return
+        }
+
+        // The application was stopped or removed while waiting, nobody would ever stop the new worker
+        if (this.#stoppedApplications.has(id)) {
+          reject(new ApplicationNotStartedError(id))
           return
         }
 
@@ -3883,8 +3930,8 @@ export class Runtime extends EventEmitter {
       }
 
       for (let attempt = 1; ; attempt++) {
-        // Make sure the runtime hasn't been stopped while removing the old worker
-        if (this.#status !== 'started') {
+        // Make sure the runtime or the application hasn't been stopped while removing the old worker
+        if (!this.#canStartWorkers(applicationId)) {
           this.#workerPortOffsets.delete(newWorkerId)
           return
         }
@@ -3892,8 +3939,8 @@ export class Runtime extends EventEmitter {
         // Create a new worker with a new index, preserving any pinned port when stopBeforeStart is required.
         newWorker = await this.#setupWorker(configForNewWorker, applicationConfig, workersCount, applicationId, newIndex, false)
 
-        // Make sure the runtime hasn't been stopped in the meanwhile
-        if (this.#status !== 'started') {
+        // Make sure the runtime or the application hasn't been stopped in the meanwhile
+        if (!this.#canStartWorkers(applicationId)) {
           return this.#discardWorker(newWorker)
         }
 
@@ -3933,7 +3980,7 @@ export class Runtime extends EventEmitter {
 
         await sleep(restartOnError)
 
-        if (this.#status !== 'started') {
+        if (!this.#canStartWorkers(applicationId)) {
           throw startFailure.error
         }
 
@@ -3955,9 +4002,11 @@ export class Runtime extends EventEmitter {
 
       newWorker?.terminate?.()
 
-      // The runtime was stopped in the meanwhile, the new worker was meant to be discarded anyway.
+      // The runtime or the application was stopped in the meanwhile, the new worker was meant to be discarded anyway.
+      // The setup only fails with this code when the worker was discarded, as it is attempted again otherwise.
       // The failure of a previous attempt is still reported.
-      if (!startFailure && this.#isStoppingOrStopped()) {
+      const discarded = !newWorker && e.code === 'PLT_RUNTIME_APPLICATION_WORKER_EXIT'
+      if (!startFailure && (discarded || this.#isStoppingOrStopped())) {
         return
       }
 
