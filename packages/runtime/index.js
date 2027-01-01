@@ -64,6 +64,11 @@ function handleSignal (runtime, config) {
 export async function loadConfiguration (configOrRoot, sourceOrConfig, context) {
   const { root, source } = await resolve(configOrRoot, sourceOrConfig, 'runtime')
 
+  // Packaged applications resolve external files from the invocation directory.
+  if (context?.envFileRoot && typeof context.envFile === 'string') {
+    context.envFile = resolvePath(context.envFileRoot, context.envFile)
+  }
+
   // First of all, load the configuration without any validation
   const config = await utilsLoadConfiguration(source, null, {
     root,
@@ -73,7 +78,9 @@ export async function loadConfiguration (configOrRoot, sourceOrConfig, context) 
   if (config.envfile) {
     // The context is optional, so it might not have been provided at all
     context ??= {}
-    context.envFile = config.envfile
+    context.envFile = context.envFileRoot
+      ? context.envFile ?? resolvePath(context.envFileRoot, config.envfile)
+      : config.envfile
   }
 
   const mod = extractModuleFromSchemaUrl(config)

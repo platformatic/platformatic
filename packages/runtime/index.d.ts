@@ -490,6 +490,8 @@ export declare function loadConfiguration (
 // handlers are installed.
 export interface RuntimeCreateContext extends ConfigurationOptions<PlatformaticRuntimeConfig> {
   setupSignals?: boolean
+  /** Resolve a packaged runtime's configured envfile outside the bundle, with an explicit envFile taking priority. */
+  envFileRoot?: string
 }
 
 export function create (

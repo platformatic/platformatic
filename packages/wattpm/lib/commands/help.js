@@ -23,6 +23,7 @@ async function loadCommands () {
     'pprof',
     'repl',
     'snapshot',
+    'sea',
     'skill'
   ]) {
     const category = await import(`./${file}.js`)
