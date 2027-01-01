@@ -121,7 +121,34 @@ export const graphqlComposerOptions = {
       oneOf: [{ typeof: 'function' }, { type: 'string' }]
     },
     entities,
-    addEntitiesResolvers: { type: 'boolean', default: false }
+    addEntitiesResolvers: { type: 'boolean', default: false },
+    persistedQueries: {
+      type: 'object',
+      additionalProperties: { type: 'string' }
+    },
+    onlyPersisted: { type: 'boolean' },
+    persistedQueryProvider: {
+      anyOf: [
+        {
+          type: 'object',
+          properties: {
+            type: { type: 'string', const: 'automatic' },
+            maxSize: { type: 'integer', minimum: 1 }
+          },
+          required: ['type'],
+          additionalProperties: false
+        },
+        {
+          type: 'object',
+          properties: {
+            isPersistedQuery: { typeof: 'function' },
+            getHash: { typeof: 'function' },
+            getQueryFromHash: { typeof: 'function' }
+          },
+          required: ['isPersistedQuery', 'getHash', 'getQueryFromHash']
+        }
+      ]
+    }
   },
   additionalProperties: false
 }
